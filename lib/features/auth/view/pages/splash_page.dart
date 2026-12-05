@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
@@ -79,8 +80,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset('assets/images/resonate_logo.png', height: 1, width: 1, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                Image.asset('assets/images/alpha_mark.png', height: 150, width: 150, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                SvgPicture.asset('assets/svg/resonate_logo_white.svg', height: 150, width: 150, colorFilter: const ColorFilter.mode(Color(0xFF9147FF), BlendMode.srcIn)),
                 const SizedBox(height: 18),
                 const Text('ALPHA', style: TextStyle(color: Color(0xFF9B55FF), fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 5)),
               ],
