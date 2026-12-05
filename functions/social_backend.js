@@ -190,6 +190,9 @@ exports.verifyPlusPurchase = onCall({ secrets: [playServiceAccount] }, async (re
   const url = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token);
   const response = await client.request({ url, method: 'GET' }), purchase = response.data;
   const line = (purchase.lineItems || []).find((x) => x.productId === productId), expiry = Date.parse(line?.expiryTime || '');
+  const expectedAccount = crypto.createHash('sha256').update(uid).digest('hex');
+  const linkedAccount = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+  if (linkedAccount !== expectedAccount) throw new HttpsError('permission-denied', 'Purchase is not linked to this ALPHA account.');
   if (!line || purchase.subscriptionState !== 'SUBSCRIPTION_STATE_ACTIVE' || !Number.isFinite(expiry) || expiry <= Date.now()) throw new HttpsError('permission-denied', 'No active verified Plus purchase.');
   await user(uid).set({ plusActive: true, plusProductId: productId, plusExpiresAt: Timestamp.fromMillis(expiry), plusPurchaseTokenHash: crypto.createHash('sha256').update(token).digest('hex'), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   return { active: true, expiresAt: new Date(expiry).toISOString() };
@@ -248,6 +251,10 @@ exports.purchaseCurrencyPack = onCall({ secrets: [playServiceAccount] }, async (
   const verified = await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath, method: 'GET' });
   if (Number(verified.data.purchaseState) !== 0) {
     throw new HttpsError('permission-denied', 'Google Play purchase is not completed.');
+  }
+  const expectedAccount = crypto.createHash('sha256').update(uid).digest('hex');
+  if (verified.data.obfuscatedExternalAccountId !== expectedAccount) {
+    throw new HttpsError('permission-denied', 'Purchase is not linked to this ALPHA account.');
   }
   const tokenHash = crypto.createHash('sha256').update(purchaseToken).digest('hex');
   const receiptRef = db.collection('verifiedPurchases').doc(tokenHash);
