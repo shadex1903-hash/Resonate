@@ -6,6 +6,10 @@ on:
       - alpha/firebase-foundation
   workflow_dispatch:
 
+concurrency:
+  group: alpha-android-ci
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
