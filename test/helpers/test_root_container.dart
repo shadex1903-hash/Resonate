@@ -20,6 +20,7 @@ import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/friends/data/services/callkit_service.dart';
+import 'package:resonate/features/friends/data/repositories/friends_repository.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
@@ -782,6 +783,7 @@ Future<ProviderContainer> installTestRootContainer({
   FakeActivityRecorder? activityRecorder,
   List<Override> overrides = const [],
 }) async {
+  final testFirestore = firestore ?? FakeFirebaseFirestore();
   final container = ProviderContainer(
     overrides: [
       if (authRepository != null)
@@ -806,7 +808,10 @@ Future<ProviderContainer> installTestRootContainer({
         appwriteFunctionsProvider.overrideWithValue(functions),
       if (realtime != null)
         appwriteRealtimeProvider.overrideWithValue(realtime),
-      firestoreProvider.overrideWithValue(firestore ?? FakeFirebaseFirestore()),
+      firestoreProvider.overrideWithValue(testFirestore),
+      friendsRepositoryProvider.overrideWithValue(
+        FriendsRepository(firestore: testFirestore),
+      ),
       firebaseSocialRepositoryProvider.overrideWithValue(FakeFirebaseSocialRepository()),
       if (tables != null && storage != null && functions != null)
         storiesRepositoryProvider.overrideWithValue(
