@@ -8,8 +8,6 @@ import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/shell/data/app_bootstrap.dart';
 import 'package:resonate/routes/route_paths.dart';
-import 'package:resonate/utils/app_images.dart';
-import 'package:resonate/utils/colors.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
@@ -39,14 +37,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
   }
 
   Future<void> _run() async {
-    ref.read(appBootstrapProvider);
-
-    Timer(const Duration(milliseconds: 500), () {
-      if (mounted) _controller.forward();
-    });
-
-    await Future<void>.delayed(const Duration(milliseconds: 3000));
-    if (!mounted) return;
+    _controller.forward();
 
     AuthState authState;
     try {
@@ -67,6 +58,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
       _ => landingShown ? RoutePaths.welcome : RoutePaths.landing,
     };
     if (context.mounted) context.go(destination);
+    // Start notifications/call services after the first useful screen is shown.
+    unawaited(ref.read(appBootstrapProvider.future));
   }
 
   @override
@@ -78,43 +71,20 @@ class _SplashPageState extends ConsumerState<SplashPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColor.bgBlackColor,
+      backgroundColor: const Color(0xFF050719),
       body: SafeArea(
         child: Center(
           child: FadeTransition(
             opacity: _fade,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  height: UiSizes.height_200,
-                  width: UiSizes.width_140,
-                  child: Image.asset(
-                    AppImages.resonateLogoImage,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                SizedBox(width: UiSizes.width_5),
-                SizedBox(
-                  height: UiSizes.height_140,
-                  width: UiSizes.width_20,
-                  child: VerticalDivider(
-                    width: UiSizes.width_20,
-                    thickness: 1,
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                SizedBox(width: UiSizes.width_10),
-                SizedBox(
-                  height: UiSizes.height_200,
-                  width: UiSizes.width_140,
-                  child: Image.asset(
-                    AppImages.aossieLogoImage,
-                    fit: BoxFit.contain,
-                  ),
-                ),
+                Image.asset('assets/images/resonate_logo.png', height: 1, width: 1, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                Image.asset('assets/images/alpha_mark.png', height: 150, width: 150, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                const SizedBox(height: 18),
+                const Text('ALPHA', style: TextStyle(color: Color(0xFF9B55FF), fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 5)),
               ],
-            ),
+            )            ),
           ),
         ),
       ),
