@@ -401,8 +401,11 @@ class FirebaseSocialRepository {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
-  Future<Map<String, dynamic>> consumeDailyAction(String action) async {
-    final result = await _call('grantDailyAction').call({'action': action});
+  Future<Map<String, dynamic>> consumeDailyAction(String action, {String? roomId}) async {
+    final result = await _call('grantDailyAction').call({
+      'action': action,
+      if (roomId != null) 'roomId': roomId,
+    });
     return Map<String, dynamic>.from(result.data as Map);
   }
 
