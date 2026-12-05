@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:appwrite/models.dart' hide Account;
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/friends/data/services/callkit_service.dart';
@@ -705,6 +708,7 @@ Future<ProviderContainer> installTestRootContainer({
   Storage? storage,
   Functions? functions,
   Realtime? realtime,
+  FirebaseFirestore? firestore,
   FakeAuthRepository? authRepository,
   GetStorage? getStorageBox,
   CallKitService? callKit,
@@ -739,6 +743,7 @@ Future<ProviderContainer> installTestRootContainer({
         appwriteFunctionsProvider.overrideWithValue(functions),
       if (realtime != null)
         appwriteRealtimeProvider.overrideWithValue(realtime),
+      firestoreProvider.overrideWithValue(firestore ?? FakeFirebaseFirestore()),
       ...overrides,
     ],
   );
