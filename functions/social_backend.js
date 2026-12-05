@@ -385,6 +385,7 @@ exports.expireRoomTimers = onSchedule({
     }
     await roomDoc.ref.update({
       status: 'ended', endedAt: FieldValue.serverTimestamp(),
+      hostExpiresAt: FieldValue.delete(),
       participantCount: 0, updatedAt: FieldValue.serverTimestamp(),
     });
     try {
