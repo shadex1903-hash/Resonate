@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/models.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/model/appwrite_upcoming_room.dart';
 import 'package:resonate/features/shell/model/notification.dart';
 import 'package:resonate/utils/constants.dart';
@@ -15,95 +16,67 @@ part 'generated/upcoming_rooms_repository.g.dart';
 @Riverpod(keepAlive: true)
 UpcomingRoomsRepository upcomingRoomsRepository(Ref ref) =>
     UpcomingRoomsRepository(
-      tables: ref.watch(appwriteTablesProvider),
+      firestore: ref.watch(firestoreProvider),
       functions: ref.watch(appwriteFunctionsProvider),
     );
 
 class UpcomingRoomsRepository {
   UpcomingRoomsRepository({
-    required TablesDB tables,
+    FirebaseFirestore? firestore,
     required Functions functions,
-  }) : _tables = tables,
+    TablesDB? tables,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions;
 
-  final TablesDB _tables;
+  final FirebaseFirestore _firestore;
   final Functions _functions;
+
+  CollectionReference<Map<String, dynamic>> get _upcoming =>
+      _firestore.collection('upcomingRooms');
 
   Future<List<AppwriteUpcomingRoom>> loadUpcoming({
     required String userUid,
     required Set<String> hiddenRoomIds,
   }) async {
-    final list = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: upcomingRoomsTableId,
-    );
-
-    final visible = list.rows.where((r) => !hiddenRoomIds.contains(r.$id));
-    final upcomingFutures = visible.map(
-      (row) => _hydrateUpcomingRoom(row, userUid),
-    );
-    return Future.wait(upcomingFutures);
+    final list = await _upcoming.orderBy('scheduledDateTime').get();
+    final rooms = <AppwriteUpcomingRoom>[];
+    for (final doc in list.docs) {
+      if (hiddenRoomIds.contains(doc.id)) continue;
+      rooms.add(await _hydrateUpcomingRoom(doc, userUid));
+    }
+    return rooms;
   }
 
   Future<Set<String>> liveUpcomingRoomIds() async {
-    final list = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: upcomingRoomsTableId,
-    );
-    return list.rows.map((r) => r.$id).toSet();
+    final list = await _upcoming.get();
+    return list.docs.map((doc) => doc.id).toSet();
   }
 
   Future<AppwriteUpcomingRoom> _hydrateUpcomingRoom(
-    Row upcomingRoom,
+    QueryDocumentSnapshot<Map<String, dynamic>> room,
     String userUid,
   ) async {
-    try {
-      final subscribers = await _tables.listRows(
-        databaseId: databaseId,
-        tableId: subscribedUserTableId,
-        queries: [
-          Query.equal('upcomingRoomId', [upcomingRoom.$id]),
-        ],
-      );
-
-      final userIsCreator = upcomingRoom.data['creatorUid'] == userUid;
-      final subscriberAvatars = <String>[];
-      var hasUserSubscribed = false;
-      for (final doc in subscribers.rows) {
-        subscriberAvatars.add(doc.data['userProfileUrl'] as String);
-        if (!userIsCreator && doc.data['userID'] == userUid) {
-          hasUserSubscribed = true;
-        }
-      }
-
-      return AppwriteUpcomingRoom(
-        id: upcomingRoom.$id,
-        name: upcomingRoom.data['name'] as String,
-        isTime: upcomingRoom.data['isTime'] as bool,
-        scheduledDateTime: DateTime.parse(
-          upcomingRoom.data['scheduledDateTime'] as String,
-        ),
-        description: upcomingRoom.data['description'] as String,
-        totalSubscriberCount: subscribers.rows.length,
-        tags: List<String>.from(upcomingRoom.data['tags'] as List? ?? const []),
-        subscribersAvatarUrls: subscriberAvatars,
-        userIsCreator: userIsCreator,
-        hasUserSubscribed: hasUserSubscribed,
-      );
-    } catch (_) {
-      return AppwriteUpcomingRoom(
-        id: '',
-        name: 'Unknown',
-        isTime: false,
-        scheduledDateTime: DateTime.now(),
-        description: 'Error fetching upcomingRoom details',
-        totalSubscriberCount: 0,
-        tags: const [],
-        subscribersAvatarUrls: const [],
-        userIsCreator: false,
-        hasUserSubscribed: false,
-      );
+    final subscribers = await room.reference.collection('subscribers').get();
+    final avatars = <String>[];
+    var hasUserSubscribed = false;
+    for (final subscriber in subscribers.docs) {
+      final image = subscriber.data()['userProfileUrl'];
+      if (image is String && image.isNotEmpty) avatars.add(image);
+      if (subscriber.id == userUid) hasUserSubscribed = true;
     }
+    final data = room.data();
+    return AppwriteUpcomingRoom(
+      id: room.id,
+      name: data['name'] as String? ?? 'Unknown',
+      isTime: data['isTime'] as bool? ?? false,
+      scheduledDateTime: DateTime.parse(data['scheduledDateTime'] as String),
+      description: data['description'] as String? ?? '',
+      totalSubscriberCount: subscribers.docs.length,
+      tags: List<String>.from(data['tags'] as List? ?? const []),
+      subscribersAvatarUrls: avatars,
+      userIsCreator: data['creatorUid'] == userUid,
+      hasUserSubscribed: hasUserSubscribed,
+    );
   }
 
   Future<void> createUpcomingRoom({
@@ -113,18 +86,16 @@ class UpcomingRoomsRepository {
     required String scheduledDateTime,
     required String creatorUid,
   }) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: upcomingRoomsTableId,
-      rowId: ID.unique(),
-      data: {
-        'name': name,
-        'scheduledDateTime': scheduledDateTime,
-        'tags': tags,
-        'description': description,
-        'creatorUid': creatorUid,
-      },
-    );
+    await _upcoming.add({
+      'name': name,
+      'scheduledDateTime': scheduledDateTime,
+      'tags': tags,
+      'description': description,
+      'creatorUid': creatorUid,
+      'isTime': false,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> addSubscriber({
@@ -132,32 +103,19 @@ class UpcomingRoomsRepository {
     required String userUid,
     required String profileImageUrl,
   }) async {
-    // The row id is random, so nothing stops a second write creating a second
-    // subscriber row for the same user. The notifier guards the double tap;
-    // this covers a stale tile or a second device, where that guard cannot
-    // see the first write.
-    final existing = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: subscribedUserTableId,
-      queries: [
-        Query.equal('userID', userUid),
-        Query.equal('upcomingRoomId', upcomingRoomId),
-        Query.limit(1),
-      ],
-    );
-    if (existing.rows.isNotEmpty) return;
-
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: subscribedUserTableId,
-      rowId: ID.unique(),
-      data: {
+    final roomRef = _upcoming.doc(upcomingRoomId);
+    final subscriberRef = roomRef.collection('subscribers').doc(userUid);
+    await _firestore.runTransaction((transaction) async {
+      final room = await transaction.get(roomRef);
+      if (!room.exists) throw StateError('Planlanan oda bulunamadı.');
+      final existing = await transaction.get(subscriberRef);
+      if (existing.exists) return;
+      transaction.set(subscriberRef, {
         'userID': userUid,
-        'upcomingRoomId': upcomingRoomId,
         'userProfileUrl': profileImageUrl,
-      },
-    );
-
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
     await _notifyHostOfSubscriber(
       upcomingRoomId: upcomingRoomId,
       subscriberUid: userUid,
@@ -169,22 +127,13 @@ class UpcomingRoomsRepository {
     required String subscriberUid,
   }) async {
     try {
-      final room = await _tables.getRow(
-        databaseId: databaseId,
-        tableId: upcomingRoomsTableId,
-        rowId: upcomingRoomId,
-      );
-      final hostUid = room.data['creatorUid'] as String?;
+      final room = await _upcoming.doc(upcomingRoomId).get();
+      final hostUid = room.data()?['creatorUid'] as String?;
       if (hostUid == null || hostUid == subscriberUid) return;
-
-      final subscriber = await _tables.getRow(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        rowId: subscriberUid,
-      );
-      final username = (subscriber.data['username'] as String?) ?? '';
-      final roomName = (room.data['name'] as String?) ?? '';
-
+      final subscriber = await _firestore.collection('users').doc(subscriberUid).get();
+      final user = subscriber.data() ?? const <String, dynamic>{};
+      final username = user['username'] as String? ?? '';
+      final roomName = room.data()?['name'] as String? ?? '';
       await _functions.createExecution(
         functionId: sendSocialNotificationFunctionID,
         body: json.encode({
@@ -197,7 +146,7 @@ class UpcomingRoomsRepository {
             notificationType: NotificationType.subscribe,
             initiatorUsername: username,
             initiatorProfileImgUrl:
-                (subscriber.data['profileImageUrl'] as String?) ?? '',
+                user['profileImageUrl'] as String? ?? user['photoUrl'] as String? ?? '',
             subject: roomName,
             isTagInUpcomingRoom: true,
           ).toJson(),
@@ -212,43 +161,21 @@ class UpcomingRoomsRepository {
     required String upcomingRoomId,
     required String userUid,
   }) async {
-    final result = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: subscribedUserTableId,
-      queries: [
-        Query.and([
-          Query.equal('userID', userUid),
-          Query.equal('upcomingRoomId', upcomingRoomId),
-        ]),
-      ],
-    );
-    if (result.rows.isEmpty) return;
-    await _tables.deleteRow(
-      databaseId: databaseId,
-      tableId: subscribedUserTableId,
-      rowId: result.rows.first.$id,
-    );
+    await _upcoming
+        .doc(upcomingRoomId)
+        .collection('subscribers')
+        .doc(userUid)
+        .delete();
   }
 
   Future<void> deleteUpcomingRoom(String upcomingRoomId) async {
-    await _tables.deleteRow(
-      databaseId: databaseId,
-      tableId: upcomingRoomsTableId,
-      rowId: upcomingRoomId,
-    );
-    final subscribers = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: subscribedUserTableId,
-      queries: [
-        Query.equal('upcomingRoomId', [upcomingRoomId]),
-      ],
-    );
-    for (final sub in subscribers.rows) {
-      await _tables.deleteRow(
-        databaseId: databaseId,
-        tableId: subscribedUserTableId,
-        rowId: sub.$id,
-      );
+    final roomRef = _upcoming.doc(upcomingRoomId);
+    final subscribers = await roomRef.collection('subscribers').get();
+    final batch = _firestore.batch();
+    for (final subscriber in subscribers.docs) {
+      batch.delete(subscriber.reference);
     }
+    batch.delete(roomRef);
+    await batch.commit();
   }
 }
