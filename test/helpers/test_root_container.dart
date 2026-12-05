@@ -21,6 +21,9 @@ import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/friends/data/services/callkit_service.dart';
 import 'package:resonate/features/friends/data/repositories/friends_repository.dart';
+import 'package:resonate/features/friends/data/repositories/friend_call_repository.dart';
+import 'package:resonate/features/friends/data/repositories/pair_chat_repository.dart';
+import 'package:resonate/core/services/room_join_service.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
@@ -812,6 +815,21 @@ Future<ProviderContainer> installTestRootContainer({
       friendsRepositoryProvider.overrideWithValue(
         FriendsRepository(firestore: testFirestore),
       ),
+      if (functions != null)
+        friendCallRepositoryProvider.overrideWithValue(
+          FriendCallRepository(
+            firestore: testFirestore,
+            functions: functions,
+            roomJoin: RoomJoinService(functions: functions),
+          ),
+        ),
+      if (functions != null)
+        pairChatRepositoryProvider.overrideWithValue(
+          PairChatRepository(
+            firestore: testFirestore,
+            roomJoin: RoomJoinService(functions: functions),
+          ),
+        ),
       firebaseSocialRepositoryProvider.overrideWithValue(FakeFirebaseSocialRepository()),
       if (tables != null && storage != null && functions != null)
         storiesRepositoryProvider.overrideWithValue(
