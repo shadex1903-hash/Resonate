@@ -29,8 +29,20 @@ jobs:
           flutter-version: '3.38.1'
           channel: stable
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Firebase Functions dependencies
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+
       - name: Validate Firebase Functions syntax
-        run: node --check functions/index.js
+        working-directory: functions
+        run: |
+          node --check index.js
+          node --check social_backend.js
 
       - name: Resolve dependencies
         run: flutter pub get
