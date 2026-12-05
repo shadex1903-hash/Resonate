@@ -59,8 +59,10 @@ class ActivityStatusRepository {
     await for (final snapshot in _users.snapshots()) {
       for (final change in snapshot.docChanges) {
         if (change.type == DocumentChangeType.removed) continue;
+        final data = change.doc.data();
+        if (data == null) continue;
         final status = ActivityStatus.fromWire(
-          change.doc.data()['activityStatus'] as String?,
+          data['activityStatus'] as String?,
         );
         if (status != null) {
           yield (uid: change.doc.id, status: status);
