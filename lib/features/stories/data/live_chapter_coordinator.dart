@@ -151,6 +151,9 @@ class LiveChapter extends _$LiveChapter {
       final model = state.model;
       if (model == null || !ref.mounted) return;
       if (rows.any((row) => row['_chapterEnded'] == true)) {
+        // The host initiates its own teardown. A server-side ended marker
+        // must only eject listeners, not race the host's transcription/archive.
+        if (model.authorUid == ref.read(requireUserProvider).uid) return;
         await _attendeesSub?.cancel();
         _attendeesSub = null;
         await ref.read(liveKitControllerProvider.notifier).disconnect();
