@@ -43,25 +43,7 @@ class FriendCallCoordinator extends _$FriendCallCoordinator {
     }
 
     final repo = ref.read(friendCallRepositoryProvider);
-    final call = await repo.createCall(
-      callerName: amSender ? friend.senderName : friend.recieverName,
-      recieverName: amSender ? friend.recieverName : friend.senderName,
-      callerUsername: amSender
-          ? friend.senderUsername
-          : friend.recieverUsername,
-      recieverUsername: amSender
-          ? friend.recieverUsername
-          : friend.senderUsername,
-      callerUid: amSender ? friend.senderId : friend.recieverId,
-      recieverUid: amSender ? friend.recieverId : friend.senderId,
-      callerProfileImageUrl: amSender
-          ? friend.senderProfileImgUrl
-          : friend.recieverProfileImgUrl,
-      recieverProfileImageUrl: amSender
-          ? friend.recieverProfileImgUrl
-          : friend.senderProfileImgUrl,
-      livekitRoomId: friend.docId,
-    );
+    final call = await repo.createCall(recieverUid: recieverUid);
     final blockedBy = await repo.sendCallNotification(
       call: call,
     );
