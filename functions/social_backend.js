@@ -272,6 +272,16 @@ exports.sendGift = onCall(async (request) => {
   return { transactionId: ledger.id };
 });
 
+exports.clearRoomGiftWhenSpeakerDemoted = onDocumentUpdated('rooms/{roomId}/participants/{uid}', async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after || before.isSpeaker !== true || after.isSpeaker === true || !after.activeGift) return;
+  await event.data.after.ref.update({
+    activeGift: FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+});
+
 exports.grantDailyAction = onCall(async (request) => {
   const uid = uidOf(request), action = required(request.data?.action, 'action', 30);
   if (!['extensions', 'friendAdds', 'micEntries'].includes(action)) throw new HttpsError('invalid-argument', 'Invalid action.');
