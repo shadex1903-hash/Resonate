@@ -26,8 +26,12 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName', 'username', 'photoUrl', 'email', 'isProfileComplete',
           'bio', 'updatedAt', 'dob', 'interests',
-          'profileImageID', 'profileImageUrl'
-        ]);
+          'profileImageID', 'profileImageUrl', 'activityStatus'
+        ]) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activityStatus']) ||
+          request.resource.data.activityStatus in ['online', 'dnd', 'inroom', 'invisible', 'offline']
+        );
       allow delete: if owns(uid);
     }
 
