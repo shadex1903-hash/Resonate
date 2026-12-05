@@ -31,7 +31,7 @@ class LiveRooms extends _$LiveRooms {
             removeLocally(roomId);
             continue;
           }
-          final payload = change.doc.data();
+          final payload = change.doc.data() ?? <String, dynamic>{};
           final reported = List<String>.from(
             payload['reportedUsers'] as List? ?? const [],
           );
