@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -12,6 +16,8 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  StreamSubscription<String>? _tokenRefreshSubscription;
+  StreamSubscription<User?>? _authSubscription;
 
   static const _androidChannel = AndroidNotificationDetails(
     'alpha_notifications',
@@ -39,7 +45,12 @@ class NotificationService {
       },
     );
 
-    await _quietenPushServiceChannel();
+    await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
+    await _saveCurrentPushToken();
+    await _tokenRefreshSubscription?.cancel();
+    _tokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((_) => unawaited(_saveCurrentPushToken()));
+    await _authSubscription?.cancel();
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) => unawaited(_saveCurrentPushToken()));
     await _foregroundSubscription?.cancel();
     _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
       final title = message.notification?.title;
@@ -53,37 +64,28 @@ class NotificationService {
     });
   }
 
-  /// Claims the Appwrite push plugin's foreground-service channel at minimum
-  /// importance before the plugin creates it at `IMPORTANCE_LOW`.
-  ///
-  /// Android requires a foreground service to show a notification and there is
-  /// no way to suppress it, but at `Importance.min` it carries no status-bar
-  /// icon and collapses to the bottom of the shade instead of sitting at the
-  /// top of the list.
-  ///
-  /// The id must stay in step with `PushBackground.SERVICE_CHANNEL_ID` in the
-  /// appwrite package; a mismatch silently creates an unused channel and the
-  /// plugin's own stays at LOW.
-  ///
-  /// Only effective on a fresh install: Android ignores importance changes to
-  /// an existing channel, and restores the previous settings if one is deleted
-  /// and recreated under the same id. An install that has already run keeps
-  /// LOW until the user lowers it themselves.
-  Future<void> _quietenPushServiceChannel() async {
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    if (android == null) return;
-    await android.createNotificationChannel(
-      const AndroidNotificationChannel(
-        'appwrite-push-service',
-        'Background connection',
-        description: 'Keeps notifications arriving while Resonate is closed.',
-        importance: Importance.min,
-        showBadge: false,
-      ),
-    );
+  Future<void> _saveCurrentPushToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('pushTokens')
+        .doc(tokenId)
+        .set({
+          'token': token,
+          'platform': 'android',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+  }
+
+  Future<void> dispose() async {
+    await _foregroundSubscription?.cancel();
+    await _tokenRefreshSubscription?.cancel();
+    await _authSubscription?.cancel();
   }
 
   Future<void> show({
