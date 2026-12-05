@@ -215,6 +215,12 @@ class FirebaseProfileRepository {
     });
   }
 
+  Future<void> updateUsernameEmail(String username, String email) async {
+    await _firestore.collection('usernames').doc(username.toLowerCase()).update({
+      'email': email,
+    });
+  }
+
   Future<void> deleteUsername(String username) async {
     final uid = currentUid;
     if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
