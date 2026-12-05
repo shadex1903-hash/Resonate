@@ -529,3 +529,64 @@ exports.cleanupPairLiveKitRoom = onDocumentDeleted({
   batch.delete(roomRef);
   await batch.commit();
 });
+
+
+exports.createFriendCall = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  const uid = uidOf(request);
+  const receiverUid = required(request.data?.recieverUid, 'recieverUid', 150);
+  if (receiverUid === uid) throw new HttpsError('invalid-argument', 'Cannot call yourself.');
+  const [callerSnap, receiverSnap] = await Promise.all([user(uid).get(), user(receiverUid).get()]);
+  if (!callerSnap.exists || !receiverSnap.exists) throw new HttpsError('not-found', 'Caller or recipient profile not found.');
+  const caller = callerSnap.data(), receiver = receiverSnap.data();
+  const roomId = 'alpha_call_' + crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+  const { roomService } = livekitClients();
+  await roomService.createRoom({ name: roomId, emptyTimeout: 60, maxParticipants: 2 });
+  const roomRef = db.collection('rooms').doc(roomId);
+  const callRef = db.collection('friendCalls').doc();
+  const call = {
+    callerName: caller.displayName || caller.name || '',
+    recieverName: receiver.displayName || receiver.name || '',
+    callerUsername: caller.username || '',
+    recieverUsername: receiver.username || '',
+    callerUid: uid, recieverUid: receiverUid,
+    callerProfileImageUrl: caller.profileImageUrl || caller.photoUrl || '',
+    recieverProfileImageUrl: receiver.profileImageUrl || receiver.photoUrl || '',
+    livekitRoomId: roomId, callStatus: 'waiting',
+    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  };
+  try {
+    await db.runTransaction(async (tx) => {
+      tx.create(roomRef, {
+        name: roomId, description: 'Private friend call',
+        ownerUid: uid, capacity: 2, participantCount: 0,
+        isPrivate: true, status: 'live', tags: [],
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        reportedUsers: [],
+      });
+      tx.create(callRef, call);
+    });
+  } catch (error) {
+    try { await roomService.deleteRoom(roomId); } catch (_) {}
+    throw new HttpsError('internal', 'Could not create friend call.', { cause: String(error) });
+  }
+  return { callId: callRef.id, call: { ...call, callStatus: 'waiting' }, livekitRoomId: roomId };
+});
+
+exports.cleanupFriendCallRoom = onDocumentUpdated({
+  document: 'friendCalls/{callId}',
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (event) => {
+  const before = event.data?.before.data() || {}, after = event.data?.after.data() || {};
+  if (before.callStatus === after.callStatus || !['ended', 'declined'].includes(after.callStatus)) return;
+  const roomId = after.livekitRoomId;
+  if (!roomId) return;
+  try { await livekitClients().roomService.deleteRoom(roomId); } catch (_) {}
+  const roomRef = db.collection('rooms').doc(roomId);
+  const members = await roomRef.collection('participants').get();
+  const batch = db.batch();
+  members.docs.forEach((doc) => batch.delete(doc.ref));
+  batch.delete(roomRef);
+  await batch.commit();
+});
