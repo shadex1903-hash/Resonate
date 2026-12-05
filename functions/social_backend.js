@@ -459,7 +459,16 @@ exports.sendFriendCallNotification = onCall(async (request) => {
   await notify(receiverUid, {
     type: 'friendCall', title: 'Gelen arama',
     body: (caller.displayName || caller.username || 'Bir arkadaşın') + ' seni arıyor',
-    data: { callId, callerUid, livekitRoomId: call.data().livekitRoomId, type: 'friendCall' },
+    data: {
+      call_id: callId,
+      caller_uid: callerUid,
+      caller_name: call.data().callerName,
+      caller_username: call.data().callerUsername,
+      caller_profile_image_url: call.data().callerProfileImageUrl,
+      livekit_room_id: call.data().livekitRoomId,
+      type: 'incoming_call',
+      extra: JSON.stringify(call.data()),
+    },
   });
   return { blocked: false };
 });
