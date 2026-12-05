@@ -273,3 +273,34 @@ exports.purchaseCurrencyPack = onCall({ secrets: [playServiceAccount] }, async (
   await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath + ':consume', method: 'POST' });
   return { currency: pack.currency, amount: pack.amount };
 });
+
+
+exports.addFirebaseChapters = onCall(async (request) => {
+  const uid = uidOf(request), storyId = required(request.data?.storyId, 'storyId', 150);
+  const chapters = Array.isArray(request.data?.chapters) ? request.data.chapters : [];
+  if (!chapters.length || chapters.length > 30) throw new HttpsError('invalid-argument', 'Invalid chapters.');
+  const storyRef = db.collection('stories').doc(storyId), story = await storyRef.get();
+  if (!story.exists) throw new HttpsError('not-found', 'Story not found.');
+  if (story.data().creatorId !== uid) throw new HttpsError('permission-denied', 'Only creator can add chapters.');
+  const batch = db.batch();
+  let duration = Number(story.data().playDuration || 0);
+  chapters.forEach((chapter, index) => {
+    if (!chapter || typeof chapter !== 'object') throw new HttpsError('invalid-argument', 'Invalid chapter.');
+    const chapterId = required(chapter.id, 'chapter id', 150);
+    const ref = storyRef.collection('chapters').doc(chapterId);
+    const playDuration = Math.max(0, Number(chapter.playDuration) || 0);
+    duration += playDuration;
+    batch.create(ref, {
+      title: required(chapter.title, 'chapter title', 100),
+      description: typeof chapter.description === 'string' ? chapter.description.slice(0, 1000) : '',
+      coverImgUrl: required(chapter.coverImageUrl, 'chapter cover', 2048),
+      audioFileUrl: required(chapter.audioFileUrl, 'chapter audio', 2048),
+      lyrics: typeof chapter.lyrics === 'string' ? chapter.lyrics.slice(0, 50000) : '',
+      playDuration, tintColor: typeof chapter.tintColor === 'string' ? chapter.tintColor : 'ffcbc6c6',
+      order: Date.now() + index, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  batch.update(storyRef, { playDuration: duration, updatedAt: FieldValue.serverTimestamp() });
+  await batch.commit();
+  return { added: chapters.length };
+});
