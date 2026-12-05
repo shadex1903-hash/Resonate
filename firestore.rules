@@ -134,6 +134,41 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    match /pairRequests/{requestId} {
+      allow read: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'languageIso', 'isAnonymous', 'isRandom',
+          'userName', 'profileImageUrl', 'name', 'userRating',
+          'createdAt', 'updatedAt'
+        ]);
+      allow update: if owns(resource.data.uid) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'isRandom', 'updatedAt'
+        ]);
+      allow delete: if owns(resource.data.uid);
+    }
+
+    match /activePairs/{pairId} {
+      allow read: if signedIn() &&
+        (resource.data.uid1 == request.auth.uid ||
+         resource.data.uid2 == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.uid1 == request.auth.uid &&
+        request.resource.data.uid2 is string &&
+        request.resource.data.uid2 != request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'uid1', 'uid2', 'userName1', 'userName2',
+          'userDocId1', 'userDocId2', 'createdAt'
+        ]);
+      allow update: if false;
+      allow delete: if signedIn() &&
+        (resource.data.uid1 == request.auth.uid ||
+         resource.data.uid2 == request.auth.uid);
+    }
+
     match /upcomingRooms/{roomId} {
       allow read: if signedIn();
       allow create: if signedIn() &&
