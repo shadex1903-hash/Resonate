@@ -187,78 +187,176 @@ class ThemeModes {
   }
 
   static ThemeData setDarkTheme(ThemeModel theme) {
+    const background = Color(0xFF050719);
+    const panel = Color(0xFF101633);
+    const panelRaised = Color(0xFF171F43);
+    const muted = Color(0xFF9AA6D0);
+    const border = Color(0xFF293565);
+    const violet = Color(0xFF7138FF);
+    const gold = Color(0xFFFFC64A);
+
+    final scheme = ColorScheme.dark(
+      brightness: Brightness.dark,
+      primary: theme.primaryColor,
+      onPrimary: Colors.white,
+      primaryContainer: const Color(0xFF392078),
+      onPrimaryContainer: Colors.white,
+      secondary: theme.secondaryColor,
+      onSecondary: Colors.white,
+      secondaryContainer: panelRaised,
+      onSecondaryContainer: Colors.white,
+      tertiary: gold,
+      onTertiary: const Color(0xFF392400),
+      surface: background,
+      onSurface: Colors.white,
+      surfaceTint: Colors.transparent,
+      surfaceContainer: panel,
+      surfaceContainerHigh: panelRaised,
+      surfaceContainerHighest: const Color(0xFF202B58),
+      onSurfaceVariant: muted,
+      outline: border,
+      outlineVariant: const Color(0xFF1D2853),
+      error: const Color(0xFFFF5577),
+      onError: Colors.white,
+    );
+
     return ThemeData(
       fontFamily: 'Poppins',
-      scaffoldBackgroundColor: theme.surfaceColor,
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: background,
+      canvasColor: background,
+      colorScheme: scheme,
       extensions: const [ActivityStatusColors.dark, AchievementColors.dark],
-      colorScheme: ColorScheme.dark(
-        brightness: Brightness.dark,
-        primary: theme.primaryColor,
-        onPrimary: theme.onPrimaryColor,
-        secondary: theme.secondaryColor,
-        onSecondary: theme.onSecondaryColor,
-        surface: theme.surfaceColor,
-        onSurface: theme.onSurfaceColor,
-        surfaceTint: Colors.transparent,
-
-        surfaceContainerHighest: const Color(0xFF424242),
-        onSurfaceVariant: const Color(0xFFBDBDBD),
-        error: const Color(0xFFE53935),
-        onError: Colors.white,
-
-        secondaryContainer: const Color(0xFF616161),
-      ),
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
+        backgroundColor: background,
+        foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        backgroundColor: theme.surfaceColor,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontFamily: 'Poppins',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
       ),
+      cardTheme: CardThemeData(
+        color: panel,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: border, width: 0.8),
+        ),
+      ),
+      iconTheme: const IconThemeData(color: muted),
+      dividerTheme: const DividerThemeData(color: border, thickness: 0.7),
       textTheme: const TextTheme(
+        displayLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        headlineMedium: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        titleLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         bodyLarge: TextStyle(color: Colors.white),
-        titleMedium: TextStyle(color: Colors.white54),
+        bodyMedium: TextStyle(color: muted),
+        bodySmall: TextStyle(color: muted),
+        labelLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        labelMedium: TextStyle(color: muted),
       ),
-      dividerTheme: const DividerThemeData(color: Colors.white54),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFF090D25),
+        selectedItemColor: Color(0xFFB68CFF),
+        unselectedItemColor: muted,
+        elevation: 0,
+        type: BottomNavigationBarType.fixed,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF090D25),
+        indicatorColor: const Color(0xFF30205F),
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? Colors.white : muted,
+        )),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: violet,
+        foregroundColor: Colors.white,
+        elevation: 8,
+        shape: StadiumBorder(),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: panelRaised,
+        selectedColor: violet,
+        disabledColor: panel,
+        labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        secondaryLabelStyle: const TextStyle(color: Colors.white),
+        side: const BorderSide(color: border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: Colors.white,
+        unselectedLabelColor: muted,
+        indicatorColor: violet,
+        dividerColor: Colors.transparent,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: panel,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+        contentTextStyle: const TextStyle(color: muted, fontSize: 14),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: panel,
+        modalBackgroundColor: panel,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: border,
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: muted,
+        textColor: Colors.white,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: violet,
+        linearTrackColor: panelRaised,
+        circularTrackColor: panelRaised,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: theme.primaryColor,
-          foregroundColor: theme.onPrimaryColor,
+          backgroundColor: violet,
+          foregroundColor: Colors.white,
+          elevation: 0,
           fixedSize: const Size.fromHeight(48),
-          textStyle: TextStyle(
-            fontFamily: 'Poppins',
-            fontWeight: FontWeight.w500,
-            fontSize: UiSizes.size_16,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          textStyle: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: UiSizes.size_16),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          side: BorderSide(color: theme.primaryColor),
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: border),
           fixedSize: const Size.fromHeight(48),
-          textStyle: TextStyle(
-            fontFamily: 'Poppins',
-            fontWeight: FontWeight.w500,
-            fontSize: UiSizes.size_16,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          textStyle: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: UiSizes.size_16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: theme.primaryColor),
-        ),
-        fillColor: theme.secondaryColor,
         filled: true,
-        prefixIconColor: theme.onSecondaryColor,
-        hintStyle: TextStyle(color: theme.onSecondaryColor),
-        labelStyle: TextStyle(color: theme.onSecondaryColor),
-        floatingLabelStyle: TextStyle(color: theme.primaryColor),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: UiSizes.width_20,
-          vertical: UiSizes.height_20,
-        ),
+        fillColor: panelRaised,
+        hintStyle: const TextStyle(color: muted),
+        labelStyle: const TextStyle(color: muted),
+        prefixIconColor: muted,
+        contentPadding: EdgeInsets.symmetric(horizontal: UiSizes.width_20, vertical: UiSizes.height_20),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: violet, width: 1.4)),
       ),
     );
   }
