@@ -3,6 +3,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
+const { getStorage } = require('firebase-admin/storage');
 const { GoogleAuth } = require('google-auth-library');
 const crypto = require('node:crypto');
 
@@ -45,11 +46,15 @@ exports.createFirebaseStory = onCall(async (request) => {
   const title = required(data.title, 'title', 100);
   const category = required(data.category, 'category', 40);
   const cover = required(data.coverImageUrl, 'coverImageUrl', 2048);
+  const storyId = required(data.storyId, 'storyId', 150);
+  const ownedAssetPrefix = '/o/stories%2F' + uid + '%2F' + storyId + '%2F';
+  if (!cover.includes(ownedAssetPrefix)) throw new HttpsError('permission-denied', 'Story cover must belong to the current user.');
   const chapters = Array.isArray(data.chapters) ? data.chapters : [];
   if (!chapters.length || chapters.length > 30) throw new HttpsError('invalid-argument', 'Story must contain 1–30 chapters.');
   const profile = await user(uid).get();
   if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
-  const p = profile.data(), ref = db.collection('stories').doc(), batch = db.batch();
+  const p = profile.data(), ref = db.collection('stories').doc(storyId), batch = db.batch();
+  if ((await ref.get()).exists) throw new HttpsError('already-exists', 'Story id already exists.');
   batch.create(ref, {
     title, description: typeof data.description === 'string' ? data.description.slice(0, 2000) : '',
     category, coverImgUrl: cover, creatorId: uid, creatorName: p.displayName || p.name || '',
@@ -61,11 +66,14 @@ exports.createFirebaseStory = onCall(async (request) => {
   });
   chapters.forEach((c, i) => {
     if (!c || typeof c !== 'object') throw new HttpsError('invalid-argument', 'Invalid chapter.');
+    const chapterCover = required(c.coverImageUrl, 'chapter cover', 2048);
+    const chapterAudio = required(c.audioFileUrl, 'chapter audio', 2048);
+    if (!chapterCover.includes(ownedAssetPrefix) || !chapterAudio.includes(ownedAssetPrefix)) throw new HttpsError('permission-denied', 'Chapter media must belong to the current user.');
     batch.create(ref.collection('chapters').doc(String(c.id || i)), {
       title: required(c.title, 'chapter title', 100),
       description: typeof c.description === 'string' ? c.description.slice(0, 1000) : '',
-      coverImgUrl: required(c.coverImageUrl, 'chapter cover', 2048),
-      audioFileUrl: required(c.audioFileUrl, 'chapter audio', 2048),
+      coverImgUrl: chapterCover,
+      audioFileUrl: chapterAudio,
       lyrics: typeof c.lyrics === 'string' ? c.lyrics.slice(0, 50000) : '',
       playDuration: Math.max(0, Number(c.playDuration) || 0),
       tintColor: typeof c.tintColor === 'string' ? c.tintColor : 'ffcbc6c6',
@@ -117,6 +125,7 @@ exports.deleteFirebaseStory = onCall(async (request) => {
   if (story.data().creatorId !== uid) throw new HttpsError('permission-denied', 'Only creator can delete this story.');
   const [chapters, likes] = await Promise.all([ref.collection('chapters').get(), ref.collection('likes').get()]);
   const batch = db.batch(); chapters.docs.concat(likes.docs).forEach((d) => batch.delete(d.ref)); batch.delete(ref); await batch.commit();
+  try { await getStorage().bucket().deleteFiles({ prefix: 'stories/' + uid + '/' + id + '/' }); } catch (_) {}
   return { deleted: true };
 });
 
