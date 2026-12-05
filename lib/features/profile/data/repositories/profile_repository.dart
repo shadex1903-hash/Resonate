@@ -50,6 +50,9 @@ class ProfileRepository {
   final Realtime _realtime;
 
   Stream<void> followersChanged(String uid) {
+    if (_firebaseProfiles != null) {
+      return _firebaseProfiles.followersChanged(uid);
+    }
     final channel = 'databases.$databaseId.tables.$followersTableID.rows';
     final subscription = _realtime.subscribe([channel]);
     final controller = StreamController<void>();
@@ -66,6 +69,10 @@ class ProfileRepository {
 
   // Profile viewing
   Future<List<FollowerUserModel>> fetchFollowers(String userId) async {
+    if (_firebaseProfiles != null) {
+      final docs = await _firebaseProfiles.fetchFollowers(userId);
+      return docs.map(FollowerUserModel.fromJson).toList();
+    }
     try {
       final userRow = await _tables.getRow(
         databaseId: databaseId,
@@ -86,6 +93,20 @@ class ProfileRepository {
   }
 
   Future<UserProfileSummary> fetchProfileSummary(String uid) async {
+    if (_firebaseProfiles != null) {
+      final data = await _firebaseProfiles.getProfile(uid);
+      if (data == null) throw StateError('Kullanıcı profili bulunamadı.');
+      final ratingCount = (data['ratingCount'] as num?)?.toInt() ?? 0;
+      final ratingTotal = (data['ratingTotal'] as num?)?.toDouble() ?? 0;
+      return UserProfileSummary(
+        uid: uid,
+        name: data['displayName'] as String? ?? data['name'] as String? ?? '',
+        username: data['username'] as String? ?? '',
+        avatarUrl: data['profileImageUrl'] as String? ?? data['photoUrl'] as String? ?? '',
+        rating: ratingCount == 0 ? 0 : ratingTotal / ratingCount,
+        followerCount: await _firebaseProfiles.followerCount(uid),
+      );
+    }
     final (row, followers) = await (
       _tables.getRow(
         databaseId: databaseId,
@@ -119,6 +140,7 @@ class ProfileRepository {
   }
 
   Future<int> _followerCount(String uid) async {
+    if (_firebaseProfiles != null) return _firebaseProfiles.followerCount(uid);
     try {
       final result = await _tables.listRows(
         databaseId: databaseId,
@@ -138,18 +160,26 @@ class ProfileRepository {
 
  
   // For callers to build the follower rather than reaching for the Appwrite SDK
-  String newFollowerDocumentId() => ID.unique();
+  String newFollowerDocumentId() =>
+      _firebaseProfiles?.newFollowerDocumentId() ?? ID.unique();
 
   Future<void> followCreator(FollowerUserModel follower) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: followersTableID,
-      rowId: follower.docId,
-      data: {
-        ...follower.toJson(),
-        'followedUid': ?follower.followingUserId,
-      },
-    );
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.followUser(
+        documentId: follower.docId,
+        data: follower.toJson(),
+      );
+    } else {
+      await _tables.createRow(
+        databaseId: databaseId,
+        tableId: followersTableID,
+        rowId: follower.docId,
+        data: {
+          ...follower.toJson(),
+          'followedUid': ?follower.followingUserId,
+        },
+      );
+    }
 
     final followed = follower.followingUserId;
     if (followed == null || followed == follower.uid) return;
@@ -177,6 +207,10 @@ class ProfileRepository {
   }
 
   Future<void> unfollowCreator(String followerDocumentId) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.unfollowUser(followerDocumentId);
+      return;
+    }
     await _tables.deleteRow(
       databaseId: databaseId,
       tableId: followersTableID,
@@ -227,6 +261,10 @@ class ProfileRepository {
   }
 
   Future<void> deleteUsernameRow(String username) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.deleteUsername(username);
+      return;
+    }
     await _tables.deleteRow(
       databaseId: databaseId,
       tableId: usernameTableID,
@@ -240,6 +278,15 @@ class ProfileRepository {
     required String oldUsername,
     required String newUsername,
   }) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.changeUsername(
+        uid: uid,
+        email: email,
+        oldUsername: oldUsername,
+        newUsername: newUsername,
+      );
+      return;
+    }
     await createUsernameRow(username: newUsername, email: email);
     await deleteUsernameRow(oldUsername);
     await _tables.updateRow(
@@ -263,6 +310,10 @@ class ProfileRepository {
     required String name,
   }) async {
     await updateAccountName(name);
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.updateProfile(uid, {'displayName': name});
+      return;
+    }
     await _tables.updateRow(
       databaseId: databaseId,
       tableId: usersTableID,
@@ -295,6 +346,10 @@ class ProfileRepository {
 
   Future<void> deleteProfileImage(String fileId) async {
     try {
+      if (_firebaseProfiles != null) {
+        await _firebaseProfiles.deleteProfileImage(fileId);
+        return;
+      }
       await _storage.deleteFile(
         bucketId: userProfileImageBucketId,
         fileId: fileId,
@@ -309,6 +364,10 @@ class ProfileRepository {
     required String url,
     required String id,
   }) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.updateProfileImageRow(uid: uid, url: url, id: id);
+      return;
+    }
     await _tables.updateRow(
       databaseId: databaseId,
       tableId: usersTableID,
@@ -318,6 +377,10 @@ class ProfileRepository {
   }
 
   Future<void> clearProfileImageRow(String uid) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.clearProfileImageRow(uid);
+      return;
+    }
     await _tables.updateRow(
       databaseId: databaseId,
       tableId: usersTableID,
@@ -381,6 +444,7 @@ class ProfileRepository {
 
   // Change email
   Future<bool> isEmailAvailable(String email) async {
+    if (_firebaseProfiles != null) return _firebaseProfiles.isEmailAvailable(email);
     final docs = await _tables.listRows(
       databaseId: databaseId,
       tableId: usernameTableID,
@@ -407,6 +471,11 @@ class ProfileRepository {
     required String username,
     required String email,
   }) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles.updateUserEmail(uid, email);
+      await _firebaseProfiles.updateUsernameEmail(username, email);
+      return;
+    }
     await _tables.updateRow(
       databaseId: databaseId,
       tableId: usersTableID,
@@ -424,6 +493,10 @@ class ProfileRepository {
   // Delete account
   Future<void> deleteProfilePicture(String profileImageID) async {
     try {
+      if (_firebaseProfiles != null) {
+        await _firebaseProfiles.deleteProfileImage(profileImageID);
+        return;
+      }
       await _storage.deleteFile(
         bucketId: userProfileImageBucketId,
         fileId: profileImageID,
@@ -435,6 +508,10 @@ class ProfileRepository {
 
   Future<void> deleteUsersCollectionDocument(String uid) async {
     try {
+      if (_firebaseProfiles != null) {
+        await _firebaseProfiles.deleteUserProfile(uid);
+        return;
+      }
       await _tables.deleteRow(
         databaseId: databaseId,
         tableId: usersTableID,
@@ -447,6 +524,10 @@ class ProfileRepository {
 
   Future<void> deleteUsernamesCollectionDocument(String username) async {
     try {
+      if (_firebaseProfiles != null) {
+        await _firebaseProfiles.deleteUsername(username);
+        return;
+      }
       await _tables.deleteRow(
         databaseId: databaseId,
         tableId: usernameTableID,
