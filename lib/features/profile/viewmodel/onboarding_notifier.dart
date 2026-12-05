@@ -1,4 +1,6 @@
-import 'dart:async';\n\nimport 'package:resonate/features/auth/data/repositories/auth_repository.dart';
+import 'dart:async';
+
+import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/interests/model/interest.dart';
 import 'package:resonate/features/profile/data/repositories/profile_repository.dart';
@@ -13,14 +15,14 @@ class Onboarding extends _$Onboarding {
   OnboardingState build() => const OnboardingState();
 
   void setProfileImagePath(String path) => state = state.copyWith(
-    profileImagePath: path,
-    clearSelectedAvatar: true,
-  );
+        profileImagePath: path,
+        clearSelectedAvatar: true,
+      );
 
   void setSelectedAvatar(String url) => state = state.copyWith(
-    selectedAvatarUrl: url,
-    clearProfileImagePath: true,
-  );
+        selectedAvatarUrl: url,
+        clearProfileImagePath: true,
+      );
 
   void setUsernameChecking(bool value) =>
       state = state.copyWith(usernameChecking: value);
@@ -48,18 +50,28 @@ class Onboarding extends _$Onboarding {
     required String fallbackImageUrl,
   }) async {
     final user = ref.read(currentUserProvider);
-    if (user == null) return const OnboardingResult(OnboardingStatus.error);
-
-    final repo = ref.read(profileRepositoryProvider);
-
-    state = state.copyWith(isLoading: true);\n    try {\n    if (!await repo.isUsernameAvailable(username.trim()).timeout(const Duration(seconds: 12))) {
-      state = state.copyWith(usernameAvailable: false);
-      return OnboardingResult.usernameUnavailable;
+    if (user == null) {
+      return const OnboardingResult(
+        OnboardingStatus.error,
+        'Oturum bulunamadı. Lütfen yeniden giriş yap.',
+      );
     }
 
+    final repo = ref.read(profileRepositoryProvider);
     state = state.copyWith(isLoading: true);
     try {
-      await repo.createUsernameRow(username: username.trim(), email: user.email);
+      final available = await repo
+          .isUsernameAvailable(username.trim())
+          .timeout(const Duration(seconds: 12));
+      if (!available) {
+        state = state.copyWith(usernameAvailable: false);
+        return OnboardingResult.usernameUnavailable;
+      }
+
+      await repo.createUsernameRow(
+        username: username.trim(),
+        email: user.email,
+      );
 
       String imageUrl;
       String? imageId;
@@ -72,7 +84,7 @@ class Onboarding extends _$Onboarding {
         imageUrl = uploaded.url;
         imageId = uploaded.id;
       } else {
-        imageUrl = fallbackImageUrl;
+        imageUrl = state.selectedAvatarUrl ?? fallbackImageUrl;
       }
 
       await repo.updateAccountName(name.trim());
@@ -89,6 +101,11 @@ class Onboarding extends _$Onboarding {
       await repo.markProfileComplete();
       await ref.read(authRepositoryProvider).refresh();
       return OnboardingResult.success;
+    } on TimeoutException {
+      return const OnboardingResult(
+        OnboardingStatus.error,
+        'Kullanıcı adı kontrolü zaman aşımına uğradı. İnternet bağlantını kontrol edip tekrar dene.',
+      );
     } catch (e) {
       if (e.toString().contains('Invalid `documentId` param')) {
         return OnboardingResult.invalidUsernameFormat;
