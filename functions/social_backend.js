@@ -179,8 +179,22 @@ exports.joinLiveChapterRecord = onCall(async (request) => {
   return { joined: true };
 });
 exports.leaveLiveChapterRecord = onCall(async (request) => {
-  const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150), ref = db.collection('liveChapters').doc(id), member = ref.collection('attendees').doc(uid);
-  await db.runTransaction(async (tx) => { const [r, m] = await Promise.all([tx.get(ref), tx.get(member)]); if (!r.exists || !m.exists || r.data().authorUid === uid) return; tx.delete(member); tx.update(ref, { attendeeCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() }); });
+  const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150);
+  const ref = db.collection('liveChapters').doc(id), member = ref.collection('attendees').doc(uid);
+  const roomRef = db.collection('rooms').doc(id), roomMember = roomRef.collection('participants').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const [live, attendee, room, participant] = await Promise.all([
+      tx.get(ref), tx.get(member), tx.get(roomRef), tx.get(roomMember),
+    ]);
+    if (!live.exists || !attendee.exists || live.data().authorUid === uid) return;
+    tx.delete(member);
+    tx.update(ref, { attendeeCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+    if (room.exists && participant.exists) {
+      const count = Number(room.data().participantCount || 1);
+      tx.delete(roomMember);
+      tx.update(roomRef, { participantCount: Math.max(0, count - 1), updatedAt: FieldValue.serverTimestamp() });
+    }
+  });
   return { left: true };
 });
 exports.endLiveChapterRecord = onCall(async (request) => {
