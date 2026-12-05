@@ -63,9 +63,7 @@ void main() {
       authState: AuthState.authenticated(fakeAuthUser(uid: 'me')),
       functions: functions,
       firestore: firestore,
-      overrides: [
-        firebaseFunctionsProvider.overrideWithValue(moderationFunctions),
-      ],
+      firebaseFunctions: moderationFunctions,
     );
     final room = fakeAppwriteRoom(id: _roomId, myDocId: 'me');
     container.listen(roomSessionProvider(room), (_, _) {});
