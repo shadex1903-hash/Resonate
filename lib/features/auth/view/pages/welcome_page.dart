@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:resonate/features/auth/view/widgets/welcome_dialog.dart';
+import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
+import 'package:resonate/features/auth/model/auth_failure.dart';
+import 'package:resonate/shared/widgets/snackbar.dart';
+import 'package:resonate/utils/enums/log_type.dart';
 import 'package:resonate/features/auth/viewmodel/welcome_notifier.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/utils/ui_sizes.dart';
@@ -12,6 +16,17 @@ class WelcomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authSessionProvider);
+    ref.listen<AsyncValue>(authSessionProvider, (previous, next) {
+      next.whenOrNull(error: (error, _) {
+        final message = switch (error) {
+          AuthFailureUnknown(:final message) => message,
+          AuthFailureNetwork() => 'İnternet bağlantını kontrol edip tekrar dene.',
+          _ => error.toString(),
+        };
+        customSnackbar('ALPHA', message, LogType.error);
+      });
+    });
     return Scaffold(
       appBar: AppBar(),
       body: Container(
@@ -39,7 +54,7 @@ class WelcomePage extends ConsumerWidget {
               children: [
                 SvgPicture.asset(
                   'assets/svg/resonate_logo_white.svg',
-                  semanticsLabel: AppLocalizations.of(context)!.resonateLogo,
+                  semanticsLabel: 'ALPHA logo',
                   height: UiSizes.height_110,
                   colorFilter: ColorFilter.mode(
                     Theme.of(context).colorScheme.primary,
@@ -48,7 +63,7 @@ class WelcomePage extends ConsumerWidget {
                 ),
                 SizedBox(height: UiSizes.height_10),
                 Text(
-                  AppLocalizations.of(context)!.title,
+                  'ALPHA',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontSize: UiSizes.size_28,
@@ -57,7 +72,7 @@ class WelcomePage extends ConsumerWidget {
               ],
             ),
             Text(
-              AppLocalizations.of(context)!.resonateTagline,
+              'Enter a world of limitless\\nconversations.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -123,7 +138,7 @@ class WelcomePage extends ConsumerWidget {
                       tooltip:
                           AppLocalizations.of(context)!.continueWithGoogle,
                       icon: FontAwesomeIcons.google,
-                      onPressed: () =>
+                      onPressed: authState.isLoading ? () {} : () =>
                           ref.read(welcomeProvider.notifier).continueWithGoogle(),
                     ),
                     SizedBox(width: UiSizes.width_20),
@@ -131,7 +146,7 @@ class WelcomePage extends ConsumerWidget {
                       tooltip:
                           AppLocalizations.of(context)!.continueWithGitHub,
                       icon: FontAwesomeIcons.github,
-                      onPressed: () =>
+                      onPressed: authState.isLoading ? () {} : () =>
                           ref.read(welcomeProvider.notifier).continueWithGithub(),
                     ),
                   ],
@@ -171,7 +186,7 @@ class _OAuthButton extends StatelessWidget {
           side: const BorderSide(color: Color(0xFF39477D)),
         ),
         onPressed: onPressed,
-        icon: FaIcon(icon),
+        icon: authState.isLoading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : FaIcon(icon),
       ),
     );
   }
