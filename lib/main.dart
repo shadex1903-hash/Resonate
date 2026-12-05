@@ -28,8 +28,17 @@ Future<void> main() async {
 
   await GetStorage.init();
   await Firebase.initializeApp();
-  languageLocale =
-      await FlutterSecureStorage().read(key: "languageLocale") ?? "en";
+  final storedLocale =
+      await const FlutterSecureStorage().read(key: "languageLocale");
+  languageLocale = (storedLocale == null || storedLocale == "en")
+      ? "tr"
+      : storedLocale;
+  if (storedLocale == null || storedLocale == "en") {
+    await const FlutterSecureStorage().write(
+      key: "languageLocale",
+      value: "tr",
+    );
+  }
 
   runApp(const ProviderScope(child: MyApp()));
 }
