@@ -1,6 +1,7 @@
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/stories/data/repositories/recorded_chapters_repository.dart';
 import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
 import 'package:resonate/features/stories/model/story_tags.dart';
 import 'package:resonate/features/stories/data/category_stories.dart';
@@ -72,18 +73,14 @@ class CreateStory extends _$CreateStory {
     required List<Chapter> chapters,
     List<String> tags = const [],
   }) async {
-    await ref
-        .read(storiesRepositoryProvider)
-        .createStory(
-          user: ref.read(requireUserProvider),
-          title: title,
-          description: description,
-          category: category,
-          coverImgRef: coverImgRef,
-          storyPlayDuration: storyPlayDuration,
-          chapters: chapters,
-          tags: normalizeStoryTags(tags),
-        );
+    await ref.read(firebaseSocialRepositoryProvider).createStory(
+      title: title,
+      description: description,
+      category: category.name,
+      coverPath: coverImgRef,
+      chapters: chapters,
+      tags: normalizeStoryTags(tags),
+    );
     ref.invalidate(exploreStoriesProvider);
     ref.invalidate(categoryStoriesProvider(category));
   }
@@ -92,9 +89,7 @@ class CreateStory extends _$CreateStory {
     List<Chapter> chapters,
     String storyId,
   ) async {
-    await ref
-        .read(storiesRepositoryProvider)
-        .addChaptersToStory(chapters, storyId);
+    await ref.read(firebaseSocialRepositoryProvider).addChaptersToStory(chapters, storyId);
     ref.invalidate(exploreStoriesProvider);
   }
 }
