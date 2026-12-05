@@ -585,7 +585,10 @@ exports.createFriendCall = onCall({
     try { await roomService.deleteRoom(roomId); } catch (_) {}
     throw new HttpsError('internal', 'Could not create friend call.', { cause: String(error) });
   }
-  return { callId: callRef.id, call: { ...call, callStatus: 'waiting' }, livekitRoomId: roomId };
+  const responseCall = { ...call };
+  delete responseCall.createdAt;
+  delete responseCall.updatedAt;
+  return { callId: callRef.id, call: responseCall, livekitRoomId: roomId };
 });
 
 exports.cleanupFriendCallRoom = onDocumentUpdated({
