@@ -4,10 +4,12 @@ import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart'
 import 'package:resonate/core/services/room_join_service.dart';
 
 import '../../../helpers/test_root_container.mocks.dart';
+import 'fake_moderation_functions.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
   late MockFunctions functions;
+  late FakeRoomModerationFunctions moderationFunctions;
   late RoomsRepository repo;
 
   Future<void> seedRoom(
@@ -63,9 +65,11 @@ void main() {
   setUp(() {
     firestore = FakeFirebaseFirestore();
     functions = MockFunctions();
+    moderationFunctions = FakeRoomModerationFunctions(firestore);
     repo = RoomsRepository(
       firestore: firestore,
       functions: functions,
+      firebaseFunctions: moderationFunctions,
       roomJoin: RoomJoinService(functions: functions),
     );
   });
@@ -105,7 +109,7 @@ void main() {
     expect(participants.last.email, 'guest@example.com');
   });
 
-  test('participant updates and removals write to Firestore', () async {
+  test('participant updates write to Firestore and removals use trusted moderation', () async {
     await seedRoom('r1');
     await seedUser('guest');
     await seedParticipant('r1', 'guest');
@@ -142,6 +146,12 @@ void main() {
           .data()?['participantCount'],
       1,
     );
+    expect(moderationFunctions.calls.single.name, 'moderateRoomParticipant');
+    expect(moderationFunctions.calls.single.data, {
+      'roomId': 'r1',
+      'targetUid': 'guest',
+      'action': 'kick',
+    });
   });
 
   test('leaving decrements membership and removes the participant', () async {
