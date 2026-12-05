@@ -145,11 +145,11 @@ class WelcomePage extends ConsumerWidget {
                     SizedBox(width: UiSizes.width_20),
                     _OAuthButton(
                       tooltip:
-                          AppLocalizations.of(context)!.continueWithGitHub,
-                      icon: FontAwesomeIcons.github,
+                          'Apple ile devam et',
+                      icon: FontAwesomeIcons.apple,
                       isLoading: authState.isLoading,
                       onPressed: authState.isLoading ? () {} : () =>
-                          ref.read(welcomeProvider.notifier).continueWithGithub(),
+                          ref.read(welcomeProvider.notifier).continueWithApple(),
                     ),
                   ],
                 ),
