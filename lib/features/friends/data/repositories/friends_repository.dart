@@ -1,4 +1,5 @@
 import 'package:appwrite/appwrite.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
@@ -10,16 +11,22 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'generated/friends_repository.g.dart';
 
 @Riverpod(keepAlive: true)
-FriendsRepository friendsRepository(Ref ref) => FriendsRepository(firestore: ref.watch(firestoreProvider));
+FriendsRepository friendsRepository(Ref ref) => FriendsRepository(
+  firestore: ref.watch(firestoreProvider),
+  firebaseFunctions: ref.watch(firebaseFunctionsProvider),
+);
 
 class FriendsRepository {
   FriendsRepository({
     FirebaseFirestore? firestore,
     TablesDB? tables,
     Realtime? realtime,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+    FirebaseFunctions? firebaseFunctions,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _firebaseFunctions = firebaseFunctions;
 
   final FirebaseFirestore _firestore;
+  final FirebaseFunctions? _firebaseFunctions;
 
   CollectionReference<Map<String, dynamic>> get _requests =>
       _firestore.collection('friendRequests');
@@ -74,6 +81,15 @@ class FriendsRepository {
       senderRating: sender.ratingCount == 0 ? 0 : sender.ratingTotal / sender.ratingCount,
       recieverRating: recieverRating,
     );
+
+    final existingBeforeWrite = await reference.get();
+    if (existingBeforeWrite.exists) {
+      return FriendsModel.fromJson({'\$id': docId, ...existingBeforeWrite.data()!});
+    }
+    final functions = _firebaseFunctions;
+    if (functions != null) {
+      await functions.httpsCallable('grantDailyAction').call({'action': 'friendAdds'});
+    }
 
     Map<String, dynamic>? existingData;
     await _firestore.runTransaction((transaction) async {
