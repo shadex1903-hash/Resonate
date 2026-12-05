@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
@@ -88,7 +89,7 @@ class FriendCallRepository {
           'caller_uid': call.callerUid,
           'call_id': call.docId,
           'type': 'incoming_call',
-          'extra': call.toJson(),
+          'extra': jsonEncode(call.toJson()),
           'livekit_room_id': call.livekitRoomId,
         },
       },
