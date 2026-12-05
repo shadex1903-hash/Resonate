@@ -23,17 +23,23 @@ final firebaseStorageProvider = Provider<FirebaseStorage>(
 final firebaseProfileRepositoryProvider = Provider<FirebaseProfileRepository>(
   (ref) => FirebaseProfileRepository(
     ref.watch(firestoreProvider),
-    ref.watch(firebaseStorageProvider),
-    ref.watch(firebaseAuthProvider),
   ),
 );
 
 class FirebaseProfileRepository {
-  FirebaseProfileRepository(this._firestore, this._storage, this._auth);
+  FirebaseProfileRepository(
+    this._firestore, {
+    FirebaseStorage? storage,
+    FirebaseAuth? auth,
+  }) : _storageOverride = storage,
+       _authOverride = auth;
 
   final FirebaseFirestore _firestore;
-  final FirebaseStorage _storage;
-  final FirebaseAuth _auth;
+  final FirebaseStorage? _storageOverride;
+  final FirebaseAuth? _authOverride;
+
+  FirebaseStorage get _storage => _storageOverride ?? FirebaseStorage.instance;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
   String? get currentUid => _auth.currentUser?.uid;
 
