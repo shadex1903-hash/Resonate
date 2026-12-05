@@ -57,6 +57,13 @@ class _FakeModerationCallable extends Fake implements HttpsCallable {
       });
     }
 
-    return HttpsCallableResult<T>(null as T);
+    return _FakeCallableResult<T>(null as T);
   }
+}
+
+class _FakeCallableResult<T> extends Fake implements HttpsCallableResult<T> {
+  _FakeCallableResult(this.data);
+
+  @override
+  final T data;
 }
