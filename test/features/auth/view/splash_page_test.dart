@@ -94,7 +94,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(location(), RoutePaths.splash, reason: 'has not decided yet');
+    expect(location(), RoutePaths.landing, reason: 'first-run visitors are routed to landing slides');
 
     await settleSplash(tester);
   });
