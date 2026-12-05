@@ -672,3 +672,20 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
     return { secondsAdded: seconds, used: usage.extensions, limit, targetUid };
   });
 });
+
+
+exports.deleteFirebaseChapter = onCall(async (request) => {
+  const uid = uidOf(request), storyId = required(request.data?.storyId, 'storyId', 150);
+  const chapterId = required(request.data?.chapterId, 'chapterId', 150);
+  const storyRef = db.collection('stories').doc(storyId);
+  const chapterRef = storyRef.collection('chapters').doc(chapterId);
+  await db.runTransaction(async (tx) => {
+    const [story, chapter] = await Promise.all([tx.get(storyRef), tx.get(chapterRef)]);
+    if (!story.exists || story.data().creatorId !== uid) throw new HttpsError('permission-denied', 'Only creator can delete chapters.');
+    if (!chapter.exists) return;
+    const duration = Math.max(0, Number(story.data().playDuration || 0) - Number(chapter.data().playDuration || 0));
+    tx.delete(chapterRef);
+    tx.update(storyRef, { playDuration: duration, updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { deleted: true };
+});
