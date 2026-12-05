@@ -36,6 +36,8 @@ void main() {
       container.read(friendCallCoordinatorProvider.notifier).startCall(friend),
       throwsA(anything),
     );
-    expect((await firestore.collection('friendCalls').get()).docs, isEmpty);
+    final calls = await firestore.collection('friendCalls').get();
+    expect(calls.docs, hasLength(1));
+    expect(calls.docs.single.data()['callStatus'], 'declined');
   });
 }
