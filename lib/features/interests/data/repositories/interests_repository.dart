@@ -1,45 +1,38 @@
-import 'package:appwrite/appwrite.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/interests/model/interest.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
-import 'package:resonate/utils/constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/interests_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 InterestsRepository interestsRepository(Ref ref) =>
-    InterestsRepository(tables: ref.watch(appwriteTablesProvider));
+    InterestsRepository(firestore: ref.watch(firestoreProvider));
 
 class InterestsRepository {
-  InterestsRepository({required TablesDB tables}) : _tables = tables;
+  InterestsRepository({required FirebaseFirestore firestore})
+      : _firestore = firestore;
 
-  final TablesDB _tables;
-
+  final FirebaseFirestore _firestore;
   static const int matchPageSize = 25;
 
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
   Future<List<Interest>> loadInterests(String uid) async {
-    final row = await _tables.getRow(
-      databaseId: databaseId,
-      tableId: usersTableID,
-      rowId: uid,
-      queries: [
-        Query.select([r'$id', 'interests']),
-      ],
-    );
-    return Interest.fromWireList(row.data['interests']);
+    final snapshot = await _users.doc(uid).get();
+    return Interest.fromWireList(snapshot.data()?['interests']);
   }
 
   Future<void> setInterests({
     required String uid,
     required List<Interest> interests,
   }) async {
-    await _tables.updateRow(
-      databaseId: databaseId,
-      tableId: usersTableID,
-      rowId: uid,
-      data: {'interests': Interest.toWireList(interests)},
-    );
+    await _users.doc(uid).set({
+      'interests': Interest.toWireList(interests),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   Future<List<ResonateUser>> usersWithInterests(
@@ -48,17 +41,13 @@ class InterestsRepository {
     int limit = matchPageSize,
   }) async {
     if (interests.isEmpty) return const [];
-    final result = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: usersTableID,
-      queries: [
-        Query.contains('interests', Interest.toWireList(interests)),
-        if (excludeUid != null) Query.notEqual(r'$id', excludeUid),
-        Query.limit(limit),
-      ],
-    );
-    return result.rows
-        .map((row) => ResonateUser.fromRow(row.data, row.$id))
+    final query = _users
+        .where('interests', arrayContainsAny: Interest.toWireList(interests))
+        .limit(limit);
+    final result = await query.get();
+    return result.docs
+        .where((doc) => doc.id != excludeUid)
+        .map((doc) => ResonateUser.fromRow(doc.data(), doc.id))
         .toList();
   }
 }
