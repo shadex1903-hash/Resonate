@@ -1,76 +1,61 @@
-import 'dart:async';
-
-import 'package:appwrite/appwrite.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/model/poll.dart';
 import 'package:resonate/features/rooms/model/poll_vote.dart';
 import 'package:resonate/features/rooms/model/voter_profile.dart';
-import 'package:resonate/utils/constants.dart';
-import 'package:resonate/utils/realtime_event.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/room_polls_repository.g.dart';
 
 @Riverpod(keepAlive: true)
-RoomPollsRepository roomPollsRepository(Ref ref) => RoomPollsRepository(
-  tables: ref.watch(appwriteTablesProvider),
-  realtime: ref.watch(appwriteRealtimeProvider),
-);
+RoomPollsRepository roomPollsRepository(Ref ref) =>
+    RoomPollsRepository(firestore: ref.watch(firestoreProvider));
 
 class RoomPollsRepository {
-  RoomPollsRepository({
-    required TablesDB tables,
-    required Realtime realtime,
-  }) : _tables = tables,
-       _realtime = realtime;
+  RoomPollsRepository({required FirebaseFirestore firestore})
+      : _firestore = firestore;
 
-  final TablesDB _tables;
-  final Realtime _realtime;
-
+  final FirebaseFirestore _firestore;
   static const _pageSize = 100;
 
+  CollectionReference<Map<String, dynamic>> get _polls =>
+      _firestore.collection('roomPolls');
+  CollectionReference<Map<String, dynamic>> get _votes =>
+      _firestore.collection('roomPollVotes');
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
   Future<List<Poll>> loadPolls(String roomId) async {
-    final result = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: pollsTableId,
-      queries: [
-        Query.equal('roomId', roomId),
-        Query.orderAsc(r'$createdAt'),
-        Query.limit(_pageSize),
-      ],
-    );
-    return result.rows
-        .map((row) => Poll.fromJson({...row.data, r'$id': row.$id}))
+    final result = await _polls
+        .where('roomId', isEqualTo: roomId)
+        .orderBy('createdAt')
+        .limit(_pageSize)
+        .get();
+    return result.docs
+        .map((doc) => Poll.fromJson({...doc.data(), r'$id': doc.id}))
         .toList();
   }
 
   Future<List<PollVote>> loadVotes(String roomId) =>
-      _loadVotesWhere(Query.equal('roomId', roomId));
+      _loadVotesWhere(_votes.where('roomId', isEqualTo: roomId));
 
   Future<List<PollVote>> loadVotesForPoll(String pollId) =>
-      _loadVotesWhere(Query.equal('pollId', pollId));
+      _loadVotesWhere(_votes.where('pollId', isEqualTo: pollId));
 
-  // Votes can exceed one page in busy rooms, so follow the cursor.
-  Future<List<PollVote>> _loadVotesWhere(String filter) async {
+  Future<List<PollVote>> _loadVotesWhere(
+    Query<Map<String, dynamic>> query,
+  ) async {
     final votes = <PollVote>[];
-    String? cursor;
+    DocumentSnapshot<Map<String, dynamic>>? cursor;
     while (true) {
-      final result = await _tables.listRows(
-        databaseId: databaseId,
-        tableId: pollVotesTableId,
-        queries: [
-          filter,
-          Query.limit(_pageSize),
-          if (cursor != null) Query.cursorAfter(cursor),
-        ],
-      );
-      votes.addAll(
-        result.rows.map(
-          (row) => PollVote.fromJson({...row.data, r'$id': row.$id}),
-        ),
-      );
-      if (result.rows.length < _pageSize) break;
-      cursor = result.rows.last.$id;
+      var page = query.orderBy(FieldPath.documentId).limit(_pageSize);
+      if (cursor != null) page = page.startAfterDocument(cursor);
+      final result = await page.get();
+      votes.addAll(result.docs.map(
+        (doc) => PollVote.fromJson({...doc.data(), r'$id': doc.id}),
+      ));
+      if (result.docs.length < _pageSize) break;
+      cursor = result.docs.last;
     }
     return votes;
   }
@@ -79,113 +64,71 @@ class RoomPollsRepository {
     if (uids.isEmpty) return const [];
     final ids = uids.toList();
     final profiles = <VoterProfile>[];
-    for (var i = 0; i < ids.length; i += _pageSize) {
-      final end = i + _pageSize > ids.length ? ids.length : i + _pageSize;
+    for (var i = 0; i < ids.length; i += 30) {
+      final end = i + 30 > ids.length ? ids.length : i + 30;
       final chunk = ids.sublist(i, end);
-      final result = await _tables.listRows(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        queries: [
-          Query.equal(r'$id', chunk),
-          Query.select([r'$id', 'username', 'name', 'profileImageUrl']),
-          Query.limit(chunk.length),
-        ],
-      );
-      profiles.addAll(
-        result.rows.map(
-          (row) => VoterProfile(
-            uid: row.$id,
-            name:
-                (row.data['name'] as String?) ??
-                (row.data['username'] as String?) ??
-                '',
-            avatarUrl: row.data['profileImageUrl'] as String?,
-          ),
-        ),
-      );
+      final result = await _users.where(FieldPath.documentId, whereIn: chunk).get();
+      profiles.addAll(result.docs.map((doc) {
+        final data = doc.data();
+        return VoterProfile(
+          uid: doc.id,
+          name: (data['name'] as String?) ??
+              (data['username'] as String?) ??
+              '',
+          avatarUrl: data['profileImageUrl'] as String? ??
+              data['photoUrl'] as String?,
+        );
+      }));
     }
     return profiles;
   }
 
   Future<void> createPoll(Poll poll) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: pollsTableId,
-      rowId: poll.pollId,
-      data: poll.toJsonForUpload(),
-    );
+    await _polls.doc(poll.pollId).set({
+      ...poll.toJsonForUpload(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> closePoll(String pollId) async {
-    await _tables.updateRow(
-      databaseId: databaseId,
-      tableId: pollsTableId,
-      rowId: pollId,
-      data: {'isClosed': true},
-    );
+    await _polls.doc(pollId).update({'isClosed': true});
   }
 
   Future<void> castVote(PollVote vote) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: pollVotesTableId,
-      rowId: vote.voteId,
-      data: vote.toJsonForUpload(),
-    );
+    await _votes.doc(vote.voteId).set(vote.toJsonForUpload());
   }
 
   Future<void> changeVote(PollVote vote) async {
-    await _tables.updateRow(
-      databaseId: databaseId,
-      tableId: pollVotesTableId,
-      rowId: vote.voteId,
-      data: {'optionIndex': vote.optionIndex},
-    );
+    await _votes.doc(vote.voteId).update({'optionIndex': vote.optionIndex});
   }
 
-  Stream<({Poll poll, String action})> pollStream(String roomId) {
-    final channel = 'databases.$databaseId.tables.$pollsTableId.rows';
-    final subscription = _realtime.subscribe([channel]);
-    final controller = StreamController<({Poll poll, String action})>();
+  Stream<({Poll poll, String action})> pollStream(String roomId) =>
+      _polls.where('roomId', isEqualTo: roomId).snapshots().expand(
+        (snapshot) => snapshot.docChanges.map((change) => (
+          poll: Poll.fromJson({
+            ...change.doc.data()!,
+            r'$id': change.doc.id,
+          }),
+          action: switch (change.type) {
+            DocumentChangeType.added => 'create',
+            DocumentChangeType.modified => 'update',
+            DocumentChangeType.removed => 'delete',
+          },
+        )),
+      );
 
-    final sub = subscription.stream.listen((data) {
-      if (data.payload.isEmpty || data.payload['roomId'] != roomId) return;
-
-      final action = realtimeAction(data.events);
-
-      try {
-        controller.add((poll: Poll.fromJson(data.payload), action: action));
-      } catch (_) {}
-    });
-
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
-  }
-
-  Stream<({PollVote vote, String action})> voteStream(String roomId) {
-    final channel = 'databases.$databaseId.tables.$pollVotesTableId.rows';
-    final subscription = _realtime.subscribe([channel]);
-    final controller = StreamController<({PollVote vote, String action})>();
-
-    final sub = subscription.stream.listen((data) {
-      if (data.payload.isEmpty || data.payload['roomId'] != roomId) return;
-
-      final action = realtimeAction(data.events);
-
-      try {
-        controller.add(
-          (vote: PollVote.fromJson(data.payload), action: action),
-        );
-      } catch (_) {}
-    });
-
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
-  }
+  Stream<({PollVote vote, String action})> voteStream(String roomId) =>
+      _votes.where('roomId', isEqualTo: roomId).snapshots().expand(
+        (snapshot) => snapshot.docChanges.map((change) => (
+          vote: PollVote.fromJson({
+            ...change.doc.data()!,
+            r'$id': change.doc.id,
+          }),
+          action: switch (change.type) {
+            DocumentChangeType.added => 'create',
+            DocumentChangeType.modified => 'update',
+            DocumentChangeType.removed => 'delete',
+          },
+        )),
+      );
 }
