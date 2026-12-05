@@ -1,3 +1,4 @@
+import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/model/appwrite_upcoming_room.dart';
