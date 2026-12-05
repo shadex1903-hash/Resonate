@@ -14,9 +14,9 @@ class NotificationService {
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
 
   static const _androidChannel = AndroidNotificationDetails(
-    'Channel_ID',
-    'Main Channel',
-    channelDescription: 'Local notifications for Resonate',
+    'alpha_notifications',
+    'ALPHA notifications',
+    channelDescription: 'ALPHA social and room notifications',
     importance: Importance.max,
     priority: Priority.high,
   );
