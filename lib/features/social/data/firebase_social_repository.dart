@@ -134,6 +134,42 @@ class FirebaseSocialRepository {
     return stories;
   }
 
+  Future<List<Chapter>> fetchStoryChapters(String storyId) async {
+    final snapshot = await _db.collection('stories').doc(storyId)
+        .collection('chapters').orderBy('order').get();
+    return snapshot.docs.map((doc) {
+      final data = doc.data();
+      final tint = data['tintColor'] as String? ?? 'ffcbc6c6';
+      return Chapter(
+        chapterId: doc.id,
+        title: data['title'] as String? ?? '',
+        coverImageUrl: data['coverImgUrl'] as String? ?? '',
+        description: data['description'] as String? ?? '',
+        lyrics: data['lyrics'] as String? ?? '',
+        audioFileUrl: data['audioFileUrl'] as String? ?? '',
+        playDuration: (data['playDuration'] as num?)?.toInt() ?? 0,
+        tintColor: Color(int.parse('0x' + tint)),
+      );
+    }).toList();
+  }
+
+  Future<LiveChapterModel?> fetchLiveChapterForStory(String storyId) async {
+    final snapshot = await _db.collection('liveChapters')
+        .where('storyId', isEqualTo: storyId)
+        .where('status', isEqualTo: 'live').limit(1).get();
+    if (snapshot.docs.isEmpty) return null;
+    return LiveChapterModel.fromJson({
+      ...snapshot.docs.first.data(),
+      r'$id': snapshot.docs.first.id,
+    });
+  }
+
+  Future<void> deleteStoryChapter(String storyId, String chapterId) async {
+    await _call('deleteFirebaseChapter').call({
+      'storyId': storyId, 'chapterId': chapterId,
+    });
+  }
+
   Future<int> fetchLikesCount(String storyId) async {
     final doc = await _db.collection('stories').doc(storyId).get();
     return (doc.data()?['likes'] as num?)?.toInt() ?? 0;
