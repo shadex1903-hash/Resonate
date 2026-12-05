@@ -240,6 +240,10 @@ exports.joinLiveKitRoom = onCall({
     const memberRef = roomRef.collection('participants').doc(uid);
     const member = await tx.get(memberRef);
     if (member.exists) return;
+    const kicked = await tx.get(roomRef.collection('kickedUsers').doc(uid));
+    if (kicked.exists) {
+      throw new HttpsError('permission-denied', 'You have been removed from this room.');
+    }
     if (room.data().isLocked === true && room.data().ownerUid !== uid) {
       throw new HttpsError('permission-denied', 'This room is locked.');
     }
