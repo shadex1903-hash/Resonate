@@ -118,8 +118,13 @@ class LiveChapter extends _$LiveChapter {
     state = state.copyWith(model: data.copyWith(attendees: attendees.copyWith(
       users: updatedUsers, userIds: updatedUsers.map((e) => e.id).toList(),
     )));
-    await repo.joinLiveChapter(roomId);
     final join = await repo.joinLiveKitRoom(roomId);
+    try {
+      await repo.joinLiveChapter(roomId);
+    } catch (_) {
+      try { await repo.leaveLiveChapter(roomId); } catch (_) {}
+      rethrow;
+    }
     final connected = await ref
         .read(liveKitControllerProvider.notifier)
         .connect(
