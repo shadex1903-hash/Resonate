@@ -159,7 +159,9 @@ class LiveChapter extends _$LiveChapter {
 
   Future<void> turnOnMic() async {
     if (!state.isMicOn) {
-      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries');
+      final roomId = state.model?.id;
+      if (roomId == null) throw StateError('Live Chapter room is not active.');
+      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries', roomId: roomId);
     }
     await ref.read(liveKitControllerProvider.notifier).setMicrophoneEnabled(true);
     state = state.copyWith(isMicOn: true);
