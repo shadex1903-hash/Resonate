@@ -138,6 +138,7 @@ class WelcomePage extends ConsumerWidget {
                       tooltip:
                           AppLocalizations.of(context)!.continueWithGoogle,
                       icon: FontAwesomeIcons.google,
+                      isLoading: authState.isLoading,
                       onPressed: authState.isLoading ? () {} : () =>
                           ref.read(welcomeProvider.notifier).continueWithGoogle(),
                     ),
@@ -146,6 +147,7 @@ class WelcomePage extends ConsumerWidget {
                       tooltip:
                           AppLocalizations.of(context)!.continueWithGitHub,
                       icon: FontAwesomeIcons.github,
+                      isLoading: authState.isLoading,
                       onPressed: authState.isLoading ? () {} : () =>
                           ref.read(welcomeProvider.notifier).continueWithGithub(),
                     ),
@@ -165,11 +167,13 @@ class _OAuthButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    required this.isLoading,
   });
 
   final String tooltip;
   final FaIconData icon;
   final VoidCallback onPressed;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +190,16 @@ class _OAuthButton extends StatelessWidget {
           side: const BorderSide(color: Color(0xFF39477D)),
         ),
         onPressed: onPressed,
-        icon: authState.isLoading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : FaIcon(icon),
+        icon: isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : FaIcon(icon),
       ),
     );
   }
