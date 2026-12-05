@@ -76,9 +76,9 @@ class AuthRepository {
     _setSessionState(await AsyncValue.guard(loadCurrentUser));
   }
 
-  Future<void> dispose() async {
-    await _authSubscription.cancel();
-    await _sessionStateController.close();
+  void dispose() {
+    unawaited(_authSubscription.cancel());
+    unawaited(_sessionStateController.close());
   }
 
   Future<AuthState> loadCurrentUser() async {
