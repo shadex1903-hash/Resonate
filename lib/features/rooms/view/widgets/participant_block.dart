@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focused_menu/focused_menu.dart';
@@ -191,7 +192,21 @@ class ParticipantBlock extends ConsumerWidget {
         name: participant.name,
         avatarUrl: avatarUrl,
       ),
-      child: _card(context),
+      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('rooms')
+            .doc(room.id)
+            .collection('participants')
+            .doc(participant.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          final data = snapshot.data?.data();
+          final gift = participant.isSpeaker && data?['activeGift'] is Map
+              ? Map<String, dynamic>.from(data!['activeGift'] as Map)
+              : null;
+          return _card(context, giftEmoji: gift?['emoji'] as String?);
+        },
+      ),
     );
 
     if (!canOpenMenu) return card;
@@ -219,7 +234,7 @@ class ParticipantBlock extends ConsumerWidget {
     );
   }
 
-  Widget _card(BuildContext context) => SessionParticipantCard(
+  Widget _card(BuildContext context, {String? giftEmoji}) => SessionParticipantCard(
     uid: participant.uid,
     name: participant.name,
     role: _userRole(context),
@@ -227,5 +242,6 @@ class ParticipantBlock extends ConsumerWidget {
     featured: featured,
     isMicOn: participant.isSpeaker ? participant.isMicOn : null,
     handRaised: participant.hasRequestedToBeSpeaker,
+    giftEmoji: giftEmoji,
   );
 }
