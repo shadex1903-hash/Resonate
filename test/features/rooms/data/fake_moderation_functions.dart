@@ -43,6 +43,7 @@ class _FakeModerationCallable extends Fake implements HttpsCallable {
     if (action == 'kick') {
       final existing = await participant.get();
       if (existing.exists) {
+        await room.collection('kickedUsers').doc(targetUid).set({'uid': targetUid});
         await participant.delete();
         await room.update({
           'participantCount': FieldValue.increment(-1),
