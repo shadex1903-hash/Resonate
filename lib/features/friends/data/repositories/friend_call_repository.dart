@@ -2,7 +2,6 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
-import 'package:resonate/utils/constants.dart';
 import 'package:resonate/utils/enums/friend_call_status.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,20 +12,17 @@ part 'generated/friend_call_repository.g.dart';
 FriendCallRepository friendCallRepository(Ref ref) => FriendCallRepository(
   firestore: ref.watch(firestoreProvider),
   functions: ref.watch(firebaseFunctionsProvider),
-  roomJoin: ref.watch(roomJoinServiceProvider),
 );
 
 class FriendCallRepository {
   FriendCallRepository({
     FirebaseFirestore? firestore,
     required FirebaseFunctions functions,
-    TablesDB? tables,
-    Realtime? realtime,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions;
 
   final FirebaseFirestore _firestore;
-  final Functions _functions;
+  final FirebaseFunctions _functions;
 
   CollectionReference<Map<String, dynamic>> get _calls =>
       _firestore.collection('friendCalls');
