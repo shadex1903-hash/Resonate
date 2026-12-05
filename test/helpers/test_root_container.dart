@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:appwrite/models.dart' hide Account;
@@ -29,6 +32,7 @@ import 'package:resonate/features/achievements/model/user_stats.dart';
 import 'package:resonate/features/activity_status/data/my_activity_status.dart';
 import 'package:resonate/features/activity_status/data/user_activity_status.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/utils/enums/friend_request_status.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
@@ -347,6 +351,61 @@ class FakeGetStorage implements GetStorage {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     '${invocation.memberName} not stubbed in FakeGetStorage',
   );
+}
+
+class _UnusedFirebaseFunctions extends Fake implements FirebaseFunctions {}
+class _UnusedFirebaseAuth extends Fake implements FirebaseAuth {}
+class _UnusedFirebaseStorage extends Fake implements FirebaseStorage {}
+
+class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
+  FakeFirebaseSocialRepository()
+      : super(
+          firestore: FakeFirebaseFirestore(),
+          functions: _UnusedFirebaseFunctions(),
+          storage: _UnusedFirebaseStorage(),
+          auth: _UnusedFirebaseAuth(),
+        );
+
+  @override
+  Future<Map<String, dynamic>> createLiveKitRoom({
+    required String name,
+    String description = '',
+    int capacity = 4,
+  }) async => {
+    'livekit_room': {'name': 'room-1'},
+    'livekit_socket_url': 'wss://example.com',
+    'access_token': 'test-token',
+  };
+
+  @override
+  Future<String> createLiveChapter({
+    required String livekitRoomId,
+    required String storyId,
+    required String chapterTitle,
+    String chapterDescription = '',
+  }) async => livekitRoomId;
+
+  @override
+  Future<void> joinLiveChapter(String roomId) async {}
+
+  @override
+  Future<Map<String, dynamic>> joinLiveKitRoom(String roomId) async => {
+    'livekit_socket_url': 'wss://example.com',
+    'access_token': 'test-token',
+  };
+
+  @override
+  Stream<List<Map<String, dynamic>>> watchLiveChapterAttendees(String roomId) =>
+      const Stream.empty();
+
+  @override
+  Future<void> leaveLiveChapter(String roomId) async {}
+
+  @override
+  Future<void> endLiveChapter(String roomId) async {}
+
+  @override
+  Future<void> deleteLiveKitRoom(String roomId) async {}
 }
 
 class FakeLiveKitController extends LiveKitController {
@@ -744,6 +803,7 @@ Future<ProviderContainer> installTestRootContainer({
       if (realtime != null)
         appwriteRealtimeProvider.overrideWithValue(realtime),
       firestoreProvider.overrideWithValue(firestore ?? FakeFirebaseFirestore()),
+      firebaseSocialRepositoryProvider.overrideWithValue(FakeFirebaseSocialRepository()),
       ...overrides,
     ],
   );
