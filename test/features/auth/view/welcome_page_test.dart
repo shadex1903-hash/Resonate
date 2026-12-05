@@ -28,7 +28,7 @@ class CountingAuthRepository extends FakeAuthRepository {
   @override
   Future<void> loginWithApple() async {
     appleCalls++;
-    await super.loginWithApple();
+
   }
 }
 
