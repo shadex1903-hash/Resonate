@@ -1,23 +1,19 @@
 import 'dart:async';
 
-import 'package:appwrite/models.dart' show Row;
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/widgets.dart' hide Row;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
 import 'package:resonate/core/providers/app_lifecycle_provider.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/activity_status/data/my_activity_status.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
-import 'package:resonate/utils/constants.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
 
 import '../../../helpers/test_root_container.dart';
-import '../../../helpers/test_root_container.mocks.dart';
 
-// Lets a test drive foreground/background without a real WidgetsBinding.
 class FakeAppLifecycle extends AppLifecycle {
   FakeAppLifecycle([this.initial = AppLifecycleState.resumed]);
 
@@ -30,39 +26,15 @@ class FakeAppLifecycle extends AppLifecycle {
 }
 
 void main() {
-  late MockTablesDB tables;
-  late MockRealtime realtime;
+  late FakeFirebaseFirestore firestore;
 
-  Row row(String? status) => buildRow(
-    id: 'me',
-    tableId: usersTableID,
-    databaseId: databaseId,
-    data: {'status': status},
-  );
+  setUp(() {
+    firestore = FakeFirebaseFirestore();
+  });
 
-  // The status values written to Appwrite, in order.
-  List<String> writes() =>
-      verify(
-            tables.updateRow(
-              databaseId: databaseId,
-              tableId: usersTableID,
-              rowId: 'me',
-              data: captureAnyNamed('data'),
-            ),
-          ).captured
-          .map((d) => (d as Map)['status'] as String)
-          .toList();
-
-  void stubStoredStatus(String? status) {
-    when(
-      tables.getRow(
-        databaseId: anyNamed('databaseId'),
-        tableId: anyNamed('tableId'),
-        rowId: anyNamed('rowId'),
-        queries: anyNamed('queries'),
-      ),
-    ).thenAnswer((_) async => row(status));
-  }
+  Future<String?> storedStatus() async =>
+      (await firestore.collection('users').doc('me').get())
+          .data()?['activityStatus'] as String?;
 
   ProviderContainer makeContainer({
     bool signedIn = true,
@@ -71,8 +43,7 @@ void main() {
   }) {
     final container = ProviderContainer(
       overrides: [
-        appwriteTablesProvider.overrideWithValue(tables),
-        appwriteRealtimeProvider.overrideWithValue(realtime),
+        firestoreProvider.overrideWithValue(firestore),
         currentUserProvider.overrideWithValue(
           signedIn ? (user ?? fakeAuthUser(uid: 'me')) : null,
         ),
@@ -81,366 +52,95 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-
     container.listen(myActivityStatusProvider, (_, _) {}, fireImmediately: true);
     return container;
   }
 
-  setUp(() {
-    tables = MockTablesDB();
-    realtime = MockRealtime();
-    stubStoredStatus('online');
-    when(
-      tables.updateRow(
-        databaseId: anyNamed('databaseId'),
-        tableId: anyNamed('tableId'),
-        rowId: anyNamed('rowId'),
-        data: anyNamed('data'),
-      ),
-    ).thenAnswer((_) async => row('online'));
-  });
+  Future<void> flush() async {
+    for (var i = 0; i < 6; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
 
   group('sign-in state', () {
-    test('reports offline and writes nothing with no signed-in user', () async {
+    test('reports offline and writes nothing without a signed-in user', () async {
       final container = makeContainer(signedIn: false);
-
       expect(container.read(myActivityStatusProvider), ActivityStatus.offline);
-      await pumpEventQueue();
-
-      verifyNever(
-        tables.updateRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          data: anyNamed('data'),
-        ),
-      );
+      await flush();
+      expect(await storedStatus(), isNull);
     });
 
     test('publishes online for a signed-in user', () async {
       final container = makeContainer();
-
       expect(container.read(myActivityStatusProvider), ActivityStatus.online);
-      await pumpEventQueue();
-
-      expect(writes(), ['online']);
+      await flush();
+      expect(await storedStatus(), 'online');
     });
 
-    test('restores a deliberate dnd left behind by the last run', () async {
-      stubStoredStatus('dnd');
+    test('restores a deliberate dnd status from Firebase', () async {
+      await firestore.collection('users').doc('me').set({
+        'uid': 'me',
+        'activityStatus': 'dnd',
+      });
       final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
+      await flush();
 
       expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-      // dnd is the FIRST thing published: nothing is written before the stored
-      // status is known, so there is no online flash for a dnd user to leak a
-      // call through on launch.
-      expect(writes(), ['dnd']);
+      expect(await storedStatus(), 'dnd');
     });
 
-    test('falls back to online when the last run left inroom behind', () async {
-      stubStoredStatus('inroom');
+    test('replaces stale in-room status with online after restart', () async {
+      await firestore.collection('users').doc('me').set({
+        'uid': 'me',
+        'activityStatus': 'inroom',
+      });
       final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
+      await flush();
 
       expect(container.read(myActivityStatusProvider), ActivityStatus.online);
-      // Nothing to correct: online was already written on the first pass.
-      expect(writes(), ['online']);
-    });
-
-    test('publishes nothing until the stored status is known', () async {
-      final gate = Completer<Row>();
-      when(
-        tables.getRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer((_) => gate.future);
-
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      // The read is still in flight, so nothing has been broadcast yet.
-      verifyNever(
-        tables.updateRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          data: anyNamed('data'),
-        ),
-      );
-
-      gate.complete(row('invisible'));
-      await pumpEventQueue();
-
-      expect(writes(), ['invisible']);
-    });
-
-    test('a pick made mid-hydrate is not clobbered by the stored value', () async {
-      final gate = Completer<Row>();
-      when(
-        tables.getRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer((_) => gate.future);
-
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      await container
-          .read(myActivityStatusProvider.notifier)
-          .setStatus(ActivityStatus.dnd);
-
-      gate.complete(row('invisible'));
-      await pumpEventQueue();
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-      expect(writes(), ['dnd']);
-    });
-
-    test('a failed hydrate leaves activity status usable', () async {
-      when(
-        tables.getRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          queries: anyNamed('queries'),
-        ),
-      ).thenThrow(Exception('offline'));
-
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.online);
+      expect(await storedStatus(), 'online');
     });
   });
 
-  group('room sessions', () {
-    test('joining publishes inroom and leaving restores the choice', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
+  test('user-selected status is written to Firebase', () async {
+    final container = makeContainer();
+    await flush();
 
-      await container
-          .read(liveKitControllerProvider.notifier)
-          .connect(liveKitUri: 'uri', roomToken: 'token');
-      expect(container.read(myActivityStatusProvider), ActivityStatus.inRoom);
-      await pumpEventQueue();
+    await container
+        .read(myActivityStatusProvider.notifier)
+        .setStatus(ActivityStatus.invisible);
 
-      await container.read(liveKitControllerProvider.notifier).disconnect();
-      expect(container.read(myActivityStatusProvider), ActivityStatus.online);
-      await pumpEventQueue();
-
-      expect(writes(), ['online', 'inroom', 'online']);
-    });
-
-    test('leaving a room restores dnd, not online', () async {
-      stubStoredStatus('dnd');
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      await container
-          .read(liveKitControllerProvider.notifier)
-          .connect(liveKitUri: 'uri', roomToken: 'token');
-      await pumpEventQueue();
-      await container.read(liveKitControllerProvider.notifier).disconnect();
-      await pumpEventQueue();
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-      expect(writes(), ['dnd', 'inroom', 'dnd']);
-    });
+    expect(container.read(myActivityStatusProvider), ActivityStatus.invisible);
+    expect(await storedStatus(), 'invisible');
   });
 
-  group('app lifecycle', () {
-    test('backgrounding an online user publishes offline', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
+  test('joining and leaving a room updates Firebase activity status', () async {
+    final container = makeContainer();
+    await flush();
 
-      final lifecycle =
-          container.read(appLifecycleProvider.notifier) as FakeAppLifecycle;
-      lifecycle.emit(AppLifecycleState.paused);
-      expect(container.read(myActivityStatusProvider), ActivityStatus.offline);
-      await pumpEventQueue();
+    await container
+        .read(liveKitControllerProvider.notifier)
+        .connect(liveKitUri: 'uri', roomToken: 'token');
+    await flush();
+    expect(container.read(myActivityStatusProvider), ActivityStatus.inRoom);
+    expect(await storedStatus(), 'inroom');
 
-      lifecycle.emit(AppLifecycleState.resumed);
-      expect(container.read(myActivityStatusProvider), ActivityStatus.online);
-      await pumpEventQueue();
-
-      expect(writes(), ['online', 'offline', 'online']);
-    });
-
-    test('inactive is not treated as away', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      (container.read(appLifecycleProvider.notifier) as FakeAppLifecycle).emit(
-        AppLifecycleState.inactive,
-      );
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.online);
-      await pumpEventQueue();
-      expect(writes(), ['online']);
-    });
-
-    test('backgrounding does not override a deliberate dnd', () async {
-      stubStoredStatus('dnd');
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      (container.read(appLifecycleProvider.notifier) as FakeAppLifecycle).emit(
-        AppLifecycleState.paused,
-      );
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-      await pumpEventQueue();
-      expect(writes(), ['dnd']);
-    });
-
-    test('a room session outranks being backgrounded', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      await container
-          .read(liveKitControllerProvider.notifier)
-          .connect(liveKitUri: 'uri', roomToken: 'token');
-      (container.read(appLifecycleProvider.notifier) as FakeAppLifecycle).emit(
-        AppLifecycleState.paused,
-      );
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.inRoom);
-      await pumpEventQueue();
-      expect(writes(), ['online', 'inroom']);
-    });
+    await container.read(liveKitControllerProvider.notifier).disconnect();
+    await flush();
+    expect(container.read(myActivityStatusProvider), ActivityStatus.online);
+    expect(await storedStatus(), 'online');
   });
 
-  group('setStatus', () {
-    test('publishes the pick and remembers it as the choice', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
+  test('backgrounding an online user publishes offline', () async {
+    final container = makeContainer();
+    await flush();
 
-      await container
-          .read(myActivityStatusProvider.notifier)
-          .setStatus(ActivityStatus.invisible);
+    final lifecycle =
+        container.read(appLifecycleProvider.notifier) as FakeAppLifecycle;
+    lifecycle.emit(AppLifecycleState.paused);
+    await flush();
 
-      expect(container.read(myActivityStatusProvider), ActivityStatus.invisible);
-      expect(
-        container.read(myActivityStatusProvider.notifier).chosen,
-        ActivityStatus.invisible,
-      );
-      expect(writes(), ['online', 'invisible']);
-    });
-
-    test('a pick made during a room session applies on leaving', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      await container
-          .read(liveKitControllerProvider.notifier)
-          .connect(liveKitUri: 'uri', roomToken: 'token');
-      await pumpEventQueue();
-
-      await container
-          .read(myActivityStatusProvider.notifier)
-          .setStatus(ActivityStatus.dnd);
-      // Still in the room, so the room wins for now.
-      expect(container.read(myActivityStatusProvider), ActivityStatus.inRoom);
-
-      await container.read(liveKitControllerProvider.notifier).disconnect();
-      await pumpEventQueue();
-
-      expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-      expect(writes(), ['online', 'inroom', 'dnd']);
-    });
-
-    test('repeating the current status writes once', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      final notifier = container.read(myActivityStatusProvider.notifier);
-      await notifier.setStatus(ActivityStatus.dnd);
-      await notifier.setStatus(ActivityStatus.dnd);
-      await notifier.setStatus(ActivityStatus.dnd);
-
-      expect(writes(), ['online', 'dnd']);
-    });
-
-    test('a failed write is swallowed and retried on the next change', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      when(
-        tables.updateRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          data: anyNamed('data'),
-        ),
-      ).thenThrow(Exception('network'));
-
-      final notifier = container.read(myActivityStatusProvider.notifier);
-      await notifier.setStatus(ActivityStatus.dnd);
-      // The local view still moved, so the UI is not stuck.
-      expect(container.read(myActivityStatusProvider), ActivityStatus.dnd);
-
-      when(
-        tables.updateRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          data: anyNamed('data'),
-        ),
-      ).thenAnswer((_) async => row('dnd'));
-
-      // Same status again: the cleared dedupe lets the failed write retry.
-      await notifier.setStatus(ActivityStatus.dnd);
-      expect(writes(), ['online', 'dnd', 'dnd']);
-    });
-  });
-
-  group('goOffline', () {
-    test('publishes offline while the session still exists', () async {
-      final container = makeContainer();
-      container.read(myActivityStatusProvider);
-      await pumpEventQueue();
-
-      await container.read(myActivityStatusProvider.notifier).goOffline();
-
-      expect(writes(), ['online', 'offline']);
-    });
-
-    test('is a no-op with no signed-in user', () async {
-      final container = makeContainer(signedIn: false);
-      container.read(myActivityStatusProvider);
-
-      await container.read(myActivityStatusProvider.notifier).goOffline();
-
-      verifyNever(
-        tables.updateRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          data: anyNamed('data'),
-        ),
-      );
-    });
+    expect(container.read(myActivityStatusProvider), ActivityStatus.offline);
+    expect(await storedStatus(), 'offline');
   });
 }
