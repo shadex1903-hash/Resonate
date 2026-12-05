@@ -29,6 +29,9 @@ jobs:
           flutter-version: '3.38.1'
           channel: stable
 
+      - name: Validate Firebase Functions syntax
+        run: node --check functions/index.js
+
       - name: Resolve dependencies
         run: flutter pub get
 
