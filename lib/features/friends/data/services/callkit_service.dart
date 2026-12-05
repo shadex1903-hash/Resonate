@@ -87,7 +87,7 @@ class CallKitService {
         "livekit_room_id": data['livekit_room_id'],
         "call_id": data['call_id'],
       },
-      appName: "Resonate",
+      appName: "ALPHA",
       android: resonateCallAndroidParams(),
     );
     await FlutterCallkitIncoming.showCallkitIncoming(params);
