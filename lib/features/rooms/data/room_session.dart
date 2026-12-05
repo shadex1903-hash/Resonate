@@ -333,48 +333,27 @@ class RoomSession extends _$RoomSession {
     ParticipantRole role,
   ) async {
     final repo = ref.read(roomsRepositoryProvider);
-    final docId = await repo.getParticipantDocId(
+    final action = switch (role) {
+      ParticipantRole.moderator => 'moderator',
+      ParticipantRole.speaker => 'speaker',
+      ParticipantRole.listener => 'listener',
+    };
+    await repo.moderateParticipant(
       roomId: appwriteRoom.id,
-      participantUid: participant.uid,
+      targetUid: participant.uid,
+      action: action,
     );
-    if (docId == null) return; // participant already left
-    await repo.updateParticipantDoc(
-      roomId: appwriteRoom.id,
-      docId: docId,
-      data: {
-        'isModerator': role == ParticipantRole.moderator,
-        'isSpeaker': role != ParticipantRole.listener,
-        'hasRequestedToBeSpeaker': false,
-      },
-    );
-    if (!ref.mounted) return;
-    final current = state.value;
-    if (current == null) return;
-    final updated = current.participants
-        .map(
-          (p) => p.uid == participant.uid
-              ? p.copyWith(
-                  isModerator: role == ParticipantRole.moderator,
-                  isSpeaker: role != ParticipantRole.listener,
-                  hasRequestedToBeSpeaker: false,
-                )
-              : p,
-        )
-        .toList();
-    state = AsyncData(current.copyWith(participants: _sort(updated)));
   }
 
   Future<void> kickOutParticipant(
     AppwriteRoom appwriteRoom,
     Participant participant,
   ) async {
-    final repo = ref.read(roomsRepositoryProvider);
-    final docId = await repo.getParticipantDocId(
+    await ref.read(roomsRepositoryProvider).moderateParticipant(
       roomId: appwriteRoom.id,
-      participantUid: participant.uid,
+      targetUid: participant.uid,
+      action: 'kick',
     );
-    if (docId == null) return; // participant already left
-    await repo.kickParticipant(docId, roomId: appwriteRoom.id);
   }
 
   Future<bool> reportAndKick(
