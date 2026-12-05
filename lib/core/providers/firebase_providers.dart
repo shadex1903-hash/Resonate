@@ -258,5 +258,22 @@ class FirebaseProfileRepository {
   Future<void> updateUserEmail(String uid, String email) =>
       updateProfile(uid, {'email': email});
 
+  Future<void> changeEmailInAuth({
+    required String email,
+    required String password,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+    final credential = EmailAuthProvider.credential(
+      email: user.email!,
+      password: password,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updateEmail(email);
+    await user.sendEmailVerification();
+  }
+
   Future<void> deleteUserProfile(String uid) => _users.doc(uid).delete();
 }
