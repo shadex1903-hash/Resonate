@@ -781,7 +781,7 @@ class StoriesRepository {
       log("Failed to delete chapter cover image: ${e.message}");
     }
     try {
-      await _storage.deleteFile(
+      await _legacyStorage.deleteFile(
         bucketId: storyBucketId,
         fileId: 'audioFor${chapter.chapterId}',
       );
@@ -834,7 +834,7 @@ class StoriesRepository {
     }
 
     try {
-      await _storage.createFile(
+      await _legacyStorage.createFile(
         bucketId: storyBucketId,
         fileId: fileId,
         file: InputFile.fromPath(path: filePath),
