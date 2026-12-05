@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -111,6 +112,7 @@ class RoomsRepository {
   }) async {
     // Temporary trusted LiveKit issuer. Firestore is the source of truth for
     // room metadata and participants; token issuance stays server-side.
+    final capacity = 3 + math.Random().nextInt(2);
     final response = await _functions.execute(
       functionId: createRoomServiceId,
       body: {
@@ -118,6 +120,7 @@ class RoomsRepository {
         'description': description,
         'adminUid': adminUid,
         'tags': tags,
+        'capacity': capacity,
       },
     );
     final roomId = response['livekit_room']['name'] as String;
@@ -134,7 +137,7 @@ class RoomsRepository {
         'name': name,
         'description': description,
         'ownerUid': adminUid,
-        'capacity': 4,
+        'capacity': capacity,
         'participantCount': 1,
         'isPrivate': false,
         'createdAt': FieldValue.serverTimestamp(),
