@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
@@ -60,6 +61,24 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     super.dispose();
   }
 
+  Future<void> _setRoomLock(bool locked) async {
+    try {
+      await ref.read(roomsRepositoryProvider).setRoomLock(
+        roomId: room.id,
+        locked: locked,
+      );
+      if (!mounted) return;
+      customSnackbar(
+        locked ? 'Oda kilitlendi' : 'Oda açıldı',
+        locked ? 'Yeni katılımcılar odaya katılamaz.' : 'Katılım yeniden açıldı.',
+        LogType.success,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      customSnackbar('İşlem başarısız', error.toString(), LogType.error);
+    }
+  }
+
   Future<void> _confirmAndLeave() async {
     final actionLabel = room.isUserAdmin
         ? AppLocalizations.of(context)!.delete
@@ -97,10 +116,41 @@ class _RoomPageState extends ConsumerState<RoomPage> {
           const SessionAppBar(icon: Icons.arrow_back),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
-            child: SessionHeader(
-              title: room.name,
-              description: room.description,
-              tags: room.tags,
+            child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('rooms')
+                  .doc(room.id)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final locked = snapshot.data?.data()?['isLocked'] == true;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: SessionHeader(
+                        title: room.name,
+                        description: room.description,
+                        tags: room.tags,
+                      ),
+                    ),
+                    if (room.isUserAdmin)
+                      IconButton(
+                        tooltip: locked ? 'Oda kilidini aç' : 'Odayı kilitle',
+                        onPressed: snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : () => _setRoomLock(!locked),
+                        icon: Icon(
+                          locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                        ),
+                      ),
+                    if (locked && !room.isUserAdmin)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 10),
+                        child: Icon(Icons.lock_rounded),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
           SizedBox(height: UiSizes.height_16),
