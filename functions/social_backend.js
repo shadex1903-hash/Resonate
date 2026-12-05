@@ -10,6 +10,34 @@ const crypto = require('node:crypto');
 
 const db = getFirestore();
 const playServiceAccount = defineSecret('PLAY_SERVICE_ACCOUNT_JSON');
+
+const livekitUrlSecret = defineSecret('LIVEKIT_URL');
+const livekitApiKeySecret = defineSecret('LIVEKIT_API_KEY');
+const livekitApiSecretSecret = defineSecret('LIVEKIT_API_SECRET');
+const { RoomServiceClient, AccessToken, VideoGrant } = require('livekit-server-sdk');
+
+function livekitClients() {
+  const socketUrl = livekitUrlSecret.value();
+  const apiUrl = socketUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+  const apiKey = livekitApiKeySecret.value();
+  const apiSecret = livekitApiSecretSecret.value();
+  return {
+    socketUrl,
+    roomService: new RoomServiceClient(apiUrl, apiKey, apiSecret),
+    apiKey,
+    apiSecret,
+  };
+}
+
+async function createParticipantToken({ roomName, uid, canPublish = true }) {
+  const { socketUrl, apiKey, apiSecret } = livekitClients();
+  const token = new AccessToken(apiKey, apiSecret, { identity: uid, ttl: '2h' });
+  token.addGrant(new VideoGrant({
+    roomJoin: true, room: roomName, canPublish,
+    canSubscribe: true, canPublishData: true,
+  }));
+  return { livekit_socket_url: socketUrl, access_token: await token.toJwt() };
+}
 const FREE = { extensions: 15, friendAdds: 5, micEntries: 15 };
 const PLUS = { extensions: 30, friendAdds: 10, micEntries: 30 };
 const PLUS_PRODUCTS = new Set(['alpha_plus_monthly', 'alpha_plus_yearly']);
