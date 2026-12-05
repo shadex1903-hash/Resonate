@@ -171,8 +171,8 @@ exports.createLiveKitRoom = onCall({
     maxParticipants: capacity,
   });
 
+  const roomRef = db.collection('rooms').doc(roomName);
   try {
-    const roomRef = db.collection('rooms').doc(roomName);
     await db.runTransaction(async (tx) => {
       tx.create(roomRef, {
         name: name.trim(),
@@ -200,6 +200,13 @@ exports.createLiveKitRoom = onCall({
     const token = await createParticipantToken({ roomName, uid });
     return { livekit_room: { name: roomName }, ...token, myDocId: uid };
   } catch (error) {
+    try {
+      const members = await roomRef.collection('participants').get();
+      const cleanup = db.batch();
+      members.docs.forEach((doc) => cleanup.delete(doc.ref));
+      cleanup.delete(roomRef);
+      await cleanup.commit();
+    } catch (_) {}
     try { await roomService.deleteRoom(roomName); } catch (_) {}
     throw new HttpsError('internal', 'Could not create the room.', { cause: String(error) });
   }
@@ -241,8 +248,25 @@ exports.joinLiveKitRoom = onCall({
       updatedAt: FieldValue.serverTimestamp(),
     });
   });
-  const token = await createParticipantToken({ roomName: roomId, uid });
-  return { ...token, myDocId: uid };
+  try {
+    const token = await createParticipantToken({ roomName: roomId, uid });
+    return { ...token, myDocId: uid };
+  } catch (error) {
+    // Do not leave a Firestore seat reserved if LiveKit token issuance fails.
+    await db.runTransaction(async (tx) => {
+      const room = await tx.get(roomRef);
+      const memberRef = roomRef.collection('participants').doc(uid);
+      const member = await tx.get(memberRef);
+      if (!room.exists || !member.exists) return;
+      const count = Number(room.data().participantCount || 1);
+      tx.delete(memberRef);
+      tx.update(roomRef, {
+        participantCount: Math.max(1, count - 1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+    throw new HttpsError('internal', 'Could not issue a room token.', { cause: String(error) });
+  }
 });
 
 exports.deleteLiveKitRoom = onCall({
