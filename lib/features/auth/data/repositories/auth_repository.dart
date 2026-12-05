@@ -86,6 +86,7 @@ class AuthRepository {
     if (user == null) return const AuthState.unauthenticated();
 
     await _profiles.createProfileIfMissing(user: user);
+    await _profiles.syncVerifiedEmail(user);
     final profile = await _profiles.getProfile(user.uid) ?? const {};
     final isComplete = profile['isProfileComplete'] == true;
     final authUser = AuthUser(
