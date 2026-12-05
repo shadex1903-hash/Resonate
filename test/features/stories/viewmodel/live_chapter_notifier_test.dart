@@ -59,6 +59,12 @@ void main() {
 
   test('turnOnMic / turnOffMic flip the mic flag', () async {
     final container = await install();
+    await container.read(liveChapterProvider.notifier).startLiveChapter(
+      chapterTitle: 'Mic test',
+      chapterDescription: '',
+      storyId: 'story-1',
+      storyName: 'Story',
+    );
 
     await container.read(liveChapterProvider.notifier).turnOnMic();
     expect(container.read(liveChapterProvider).isMicOn, isTrue);
