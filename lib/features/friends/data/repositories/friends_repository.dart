@@ -89,7 +89,12 @@ class FriendsRepository {
     }
     final functions = _firebaseFunctions;
     if (functions != null) {
-      await functions.httpsCallable('grantDailyAction').call({'action': 'friendAdds'});
+      await functions.httpsCallable('createFriendRequest').call({
+        'receiverUid': recieverId,
+      });
+      final created = await reference.get();
+      if (!created.exists) throw StateError('Firebase did not create the friend request.');
+      return FriendsModel.fromJson({'\$id': docId, ...created.data()!});
     }
 
     Map<String, dynamic>? existingData;
@@ -116,6 +121,14 @@ class FriendsRepository {
   }
 
   Future<FriendsModel> acceptFriendRequest(FriendsModel friendModel) async {
+    final functions = _firebaseFunctions;
+    if (functions != null) {
+      await functions.httpsCallable('acceptFriendRequest').call({'requestId': friendModel.docId});
+      return friendModel.copyWith(
+        requestStatus: FriendRequestStatus.accepted,
+        users: [friendModel.senderId, friendModel.recieverId],
+      );
+    }
     final updated = friendModel.copyWith(
       requestStatus: FriendRequestStatus.accepted,
       users: [friendModel.senderId, friendModel.recieverId],
@@ -129,7 +142,14 @@ class FriendsRepository {
     return updated;
   }
 
-  Future<void> deleteFriendRow(String docId) => _requests.doc(docId).delete();
+  Future<void> deleteFriendRow(String docId) async {
+    final functions = _firebaseFunctions;
+    if (functions != null) {
+      await functions.httpsCallable('deleteFriendRequest').call({'requestId': docId});
+      return;
+    }
+    await _requests.doc(docId).delete();
+  }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> friendsStream(String uid) =>
       _requests.where('users', arrayContains: uid).snapshots();
