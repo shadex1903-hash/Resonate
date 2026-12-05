@@ -419,3 +419,66 @@ exports.sendFriendCallNotification = onCall(async (request) => {
   });
   return { blocked: false };
 });
+
+
+exports.joinPairLiveKitRoom = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  const uid = uidOf(request), pairId = required(request.data?.pairId, 'pairId', 150);
+  const pair = await db.collection('activePairs').doc(pairId).get();
+  if (!pair.exists || ![pair.data().uid1, pair.data().uid2].includes(uid)) {
+    throw new HttpsError('permission-denied', 'You are not a member of this pair.');
+  }
+  const roomName = 'alpha_pair_' + pairId;
+  const { roomService } = livekitClients();
+  let existing = await roomService.listRooms([roomName]);
+  if (!existing.length) {
+    try {
+      await roomService.createRoom({ name: roomName, emptyTimeout: 60, maxParticipants: 2 });
+    } catch (error) {
+      existing = await roomService.listRooms([roomName]);
+      if (!existing.length) throw error;
+    }
+  }
+  const roomRef = db.collection('rooms').doc(pairId);
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    const memberRef = roomRef.collection('participants').doc(uid);
+    const member = await tx.get(memberRef);
+    if (!room.exists) {
+      tx.create(roomRef, {
+        name: roomName, description: 'Private pair voice session',
+        ownerUid: pair.data().uid1, capacity: 2, participantCount: 0,
+        isPrivate: true, status: 'live', tags: [],
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        reportedUsers: [],
+      });
+    }
+    if (!member.exists) {
+      const currentCount = room.exists ? Number(room.data().participantCount || 0) : 0;
+      if (currentCount >= 2) throw new HttpsError('resource-exhausted', 'Pair room is full.');
+      tx.create(memberRef, {
+        uid, isAdmin: uid === pair.data().uid1, isModerator: false,
+        isSpeaker: true, isMicOn: false, hasRequestedToBeSpeaker: false,
+        joinedAt: FieldValue.serverTimestamp(),
+      });
+      tx.set(roomRef, { participantCount: currentCount + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+  });
+  const token = await createParticipantToken({ roomName, uid });
+  return { ...token, myDocId: uid };
+});
+
+exports.cleanupPairLiveKitRoom = onDocumentDeleted('activePairs/{pairId}', async (event) => {
+  const roomId = event.params.pairId;
+  const roomRef = db.collection('rooms').doc(roomId);
+  try {
+    const { roomService } = livekitClients();
+    await roomService.deleteRoom('alpha_pair_' + roomId);
+  } catch (_) {}
+  const members = await roomRef.collection('participants').get();
+  const batch = db.batch();
+  members.docs.forEach((doc) => batch.delete(doc.ref));
+  batch.delete(roomRef);
+  await batch.commit();
+});
