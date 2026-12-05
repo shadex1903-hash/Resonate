@@ -50,12 +50,12 @@ class RoomsRepository {
 
   Future<List<AppwriteRoom>> loadRooms(String userUid) async {
     final result = await _rooms
-        .where('status', isEqualTo: 'live')
         .orderBy('createdAt', descending: true)
         .limit(_pageSize)
         .get();
     final rooms = <AppwriteRoom>[];
     for (final doc in result.docs) {
+      if (doc.data()['status'] != 'live') continue;
       final room = await _buildRoom(doc, userUid);
       if (room != null && !room.reportedUsers.contains(userUid)) rooms.add(room);
     }
@@ -316,10 +316,18 @@ class RoomsRepository {
   }
 
   Future<void> kickParticipant(String docId, {required String roomId}) async {
-    await _rooms.doc(roomId).collection('participants').doc(docId).delete();
-    await _rooms.doc(roomId).update({
-      'participantCount': FieldValue.increment(-1),
-      'updatedAt': FieldValue.serverTimestamp(),
+    final roomRef = _rooms.doc(roomId);
+    final participantRef = roomRef.collection('participants').doc(docId);
+    await _firestore.runTransaction((transaction) async {
+      final room = await transaction.get(roomRef);
+      final participant = await transaction.get(participantRef);
+      if (!room.exists || !participant.exists) return;
+      final count = (room.data()?['participantCount'] as num?)?.toInt() ?? 1;
+      transaction.delete(participantRef);
+      transaction.update(roomRef, {
+        'participantCount': count > 1 ? count - 1 : 1,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 }
