@@ -66,6 +66,62 @@ class ThemeModes {
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: const TextStyle(
+          color: Color(0xFF18213A),
+          fontFamily: 'Poppins',
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFF65708A),
+          fontFamily: 'Poppins',
+          fontSize: 14,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: Colors.white,
+        showDragHandle: true,
+        dragHandleColor: Color(0xFFD5DCEC),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: Color(0xFF596783),
+        textColor: Color(0xFF18213A),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: theme.primaryColor,
+        unselectedLabelColor: const Color(0xFF8993A8),
+        indicatorColor: theme.primaryColor,
+        dividerColor: Colors.transparent,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFE7ECFF),
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          TextStyle(
+            color: states.contains(WidgetState.selected)
+                ? theme.primaryColor
+                : const Color(0xFF8993A8),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: theme.primaryColor,
+        linearTrackColor: const Color(0xFFE8ECF5),
+        circularTrackColor: const Color(0xFFE8ECF5),
+      ),
       appBarTheme: AppBarTheme(
         surfaceTintColor: Colors.transparent,
         backgroundColor: theme.surfaceColor,
