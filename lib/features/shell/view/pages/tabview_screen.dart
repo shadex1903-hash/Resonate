@@ -105,12 +105,44 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         appBar: AppBar(
           toolbarHeight: UiSizes.size_56,
           automaticallyImplyLeading: false,
-          title: Text(
-            AppLocalizations.of(context)!.title,
-            style: TextStyle(
-              fontSize: UiSizes.size_26,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: UiSizes.width_34,
+                height: UiSizes.height_34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF39C7FF), Color(0xFF7138FF)],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x557138FF),
+                      blurRadius: 14,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.graphic_eq_rounded,
+                  color: Colors.white,
+                  size: 23,
+                ),
+              ),
+              SizedBox(width: UiSizes.width_10),
+              Text(
+                'ALPHA',
+                style: TextStyle(
+                  fontSize: UiSizes.size_22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.4,
+                  color: Colors.white,
+                ),
+              ),
+            ],
           ),
           centerTitle: false,
           actions: [profileAvatar(context)],
@@ -188,9 +220,9 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: AnimatedBottomNavigationBar(
           height: UiSizes.size_56,
-          activeColor: Theme.of(context).colorScheme.primary,
-          backgroundColor: Theme.of(context).colorScheme.secondary,
-          inactiveColor: Theme.of(context).colorScheme.onSurface.withAlpha(30),
+          activeColor: const Color(0xFFB68CFF),
+          backgroundColor: const Color(0xFF090D25),
+          inactiveColor: const Color(0xFF8995C2),
           splashRadius: 0,
           shadow: const Shadow(color: Colors.transparent),
           iconSize: UiSizes.size_30,

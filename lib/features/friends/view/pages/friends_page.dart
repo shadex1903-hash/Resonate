@@ -53,11 +53,30 @@ class FriendsPage extends ConsumerWidget {
             itemCount: friends.length,
             itemBuilder: (context, index) {
               final friend = friends[index];
-              return FriendListTile(
-                friendModel: friend,
-                isRequest: false,
-                isProcessing: state.isBusy(friend.docId),
-                onCall: () => _call(ref, friend, l10n),
+              return Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [Color(0xFF171F43), Color(0xFF101633)],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFF293565),
+                    width: 0.8,
+                  ),
+                ),
+                child: FriendListTile(
+                  friendModel: friend,
+                  isRequest: false,
+                  isProcessing: state.isBusy(friend.docId),
+                  onCall: () => _call(ref, friend, l10n),
+                ),
               );
             },
           );

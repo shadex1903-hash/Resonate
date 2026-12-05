@@ -106,7 +106,34 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   width: double.maxFinite,
                   child: Column(
                     children: [
-                      _buildProfileHeader(context, authUser, profileData),
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.all(UiSizes.width_16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF21134F),
+                              Color(0xFF121A3B),
+                              Color(0xFF101633),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: const Color(0xFF59409A),
+                            width: 0.8,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x332D0E79),
+                              blurRadius: 20,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: _buildProfileHeader(context, authUser, profileData),
+                      ),
                       _buildEmailVerificationButton(context, authUser),
                       SizedBox(height: UiSizes.height_10),
                       _buildProfileButtons(context, authUser, profileData),

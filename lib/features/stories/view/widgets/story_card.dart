@@ -15,6 +15,7 @@ class StoryCard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => StoryPage(story: story)),
       ),
       child: Stack(
+        clipBehavior: Clip.antiAlias,
         children: [
           Container(
             width: UiSizes.width_180,
@@ -23,7 +24,34 @@ class StoryCard extends StatelessWidget {
                 image: NetworkImage(story.coverImageUrl),
                 fit: BoxFit.cover,
               ),
-              borderRadius: BorderRadius.circular(UiSizes.width_5),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFF8A55FF),
+                width: 1.2,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x553B16A8),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Color(0x00050719),
+                    Color(0xCC050719),
+                  ],
+                ),
+              ),
             ),
           ),
           Positioned(
