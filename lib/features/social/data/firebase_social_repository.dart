@@ -139,6 +139,31 @@ class FirebaseSocialRepository {
   Future<void> unlikeStory(String storyId) async { await _call('unlikeFirebaseStory').call({'storyId': storyId}); }
   Future<void> deleteStory(String storyId) async { await _call('deleteFirebaseStory').call({'storyId': storyId}); }
 
+  Future<Map<String, dynamic>> createLiveKitRoom({
+    required String name, String description = '', int capacity = 4,
+  }) async {
+    final result = await _call('createLiveKitRoom').call({
+      'name': name, 'description': description, 'capacity': capacity,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> joinLiveKitRoom(String roomId) async {
+    final result = await _call('joinLiveKitRoom').call({'roomId': roomId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<void> deleteLiveKitRoom(String roomId) async {
+    await _call('deleteLiveKitRoom').call({'roomId': roomId});
+  }
+
+  Stream<List<Map<String, dynamic>>> watchLiveChapterAttendees(String roomId) {
+    return _db.collection('liveChapters').doc(roomId).collection('attendees')
+        .snapshots().map((snapshot) => [
+      for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
+    ]);
+  }
+
   Future<String> createLiveChapter({
     required String livekitRoomId, required String storyId,
     required String chapterTitle, String chapterDescription = '',
