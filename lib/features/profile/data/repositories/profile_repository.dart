@@ -189,7 +189,7 @@ class ProfileRepository {
     String? currentUsername,
   }) async {
     if (_firebaseProfiles != null) {
-      return _firebaseProfiles!.isUsernameAvailable(
+      return _firebaseProfiles.isUsernameAvailable(
         username,
         currentUsername: currentUsername,
       );
@@ -215,7 +215,7 @@ class ProfileRepository {
     required String email,
   }) async {
     if (_firebaseProfiles != null) {
-      await _firebaseProfiles!.createUsername(username: username, email: email);
+      await _firebaseProfiles.createUsername(username: username, email: email);
       return;
     }
     await _tables.createRow(
@@ -252,7 +252,7 @@ class ProfileRepository {
 
   Future<void> updateAccountName(String name) async {
     if (_firebaseProfiles != null) {
-      await _firebaseProfiles!.updateAccountName(name);
+      await _firebaseProfiles.updateAccountName(name);
     } else {
       await _account.updateName(name: name);
     }
@@ -277,7 +277,7 @@ class ProfileRepository {
     required String imagePath,
   }) async {
     if (_firebaseProfiles != null) {
-      return _firebaseProfiles!.uploadProfileImage(
+      return _firebaseProfiles.uploadProfileImage(
         uid: uid,
         imagePath: imagePath,
       );
@@ -338,7 +338,7 @@ class ProfileRepository {
     List<Interest> interests = const [],
   }) async {
     if (_firebaseProfiles != null) {
-      await _firebaseProfiles!.createUserProfile(
+      await _firebaseProfiles.createUserProfile(
         uid: uid,
         name: name,
         username: username,
@@ -368,9 +368,9 @@ class ProfileRepository {
 
   Future<void> markProfileComplete() async {
     if (_firebaseProfiles != null) {
-      final uid = _firebaseProfiles!.currentUid;
+      final uid = _firebaseProfiles.currentUid;
       if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
-      await _firebaseProfiles!.markProfileComplete(uid);
+      await _firebaseProfiles.markProfileComplete(uid);
       return;
     }
     final existing = await _account.getPrefs();
