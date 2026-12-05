@@ -24,7 +24,7 @@ service cloud.firestore {
       allow update: if owns(uid) &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName', 'username', 'photoUrl', 'email', 'isProfileComplete',
+          'displayName', 'username', 'photoUrl', 'email', 'pendingEmail', 'isProfileComplete',
           'bio', 'updatedAt', 'dob', 'interests',
           'profileImageID', 'profileImageUrl', 'activityStatus'
         ]) &&
