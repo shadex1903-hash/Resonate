@@ -190,35 +190,13 @@ class ProfileRepository {
   }) => _firebaseProfiles.isUsernameAvailable(
     username,
     currentUsername: currentUsername,
-  );) async {
-    if (currentUsername != null && username.trim() == currentUsername.trim()) {
-      return true;
-    }
-    try {
-      await _tables.getRow(
-        databaseId: databaseId,
-        tableId: usernameTableID,
-        rowId: username,
-      );
-      return false;
-    } catch (e) {
-      log(e.toString());
-      return true;
-    }
-  }
+  );
 
   Future<void> createUsernameRow({
     required String username,
     required String email,
   }) async {
     await _firebaseProfiles.createUsername(username: username, email: email);
-  }) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: usernameTableID,
-      rowId: username,
-      data: {'email': email},
-    );
   }
 
   Future<void> deleteUsernameRow(String username) async {
@@ -261,26 +239,11 @@ class ProfileRepository {
     );
   }
 
-  // Profile picture
   Future<({String url, String id})> uploadProfileImage({
     required String uid,
     required String email,
     required String imagePath,
-  }) => _firebaseProfiles.uploadProfileImage(uid: uid, imagePath: imagePath);)> uploadProfileImage({
-    required String uid,
-    required String email,
-    required String imagePath,
-  }) async {
-    final id = uid + DateTime.now().millisecondsSinceEpoch.toString();
-    final file = await _storage.createFile(
-      bucketId: userProfileImageBucketId,
-      fileId: id,
-      file: InputFile.fromPath(path: imagePath, filename: '$email.jpeg'),
-    );
-    final url =
-        '$appwriteEndpoint/storage/buckets/$userProfileImageBucketId/files/${file.$id}/view?project=$appwriteProjectId';
-    return (url: url, id: id);
-  }
+  }) => _firebaseProfiles.uploadProfileImage(uid: uid, imagePath: imagePath);
 
   Future<void> deleteProfileImage(String fileId) async {
     try {
@@ -334,22 +297,7 @@ class ProfileRepository {
     email: email,
     profileImageID: profileImageID,
     interests: Interest.toWireList(interests),
-  );) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: usersTableID,
-      rowId: uid,
-      data: {
-        'name': name,
-        'username': username,
-        'profileImageUrl': profileImageUrl,
-        'dob': dob,
-        'email': email,
-        'profileImageID': profileImageID,
-        'interests': Interest.toWireList(interests),
-      },
-    );
-  }
+  );
 
   Future<void> markProfileComplete() async {
     final uid = _firebaseProfiles.currentUid;
