@@ -44,25 +44,60 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly([
           'name', 'description', 'ownerUid', 'capacity',
           'participantCount', 'isPrivate', 'createdAt', 'updatedAt',
-          'status', 'tags'
+          'status', 'tags', 'reportedUsers'
         ]) &&
         request.resource.data.capacity in [3, 4] &&
         request.resource.data.participantCount == 1;
-      allow update: if signedIn() &&
-        resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'description', 'capacity', 'participantCount',
-          'isPrivate', 'updatedAt', 'status', 'tags'
-        ]);
+
+      // Owners can edit room settings. Joining/leaving users may change only
+      // the count in the same atomic transaction as their membership change.
+      allow update: if signedIn() && (
+        (
+          resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'description', 'capacity', 'participantCount',
+            'isPrivate', 'updatedAt', 'status', 'tags', 'reportedUsers'
+          ])
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'participantCount', 'updatedAt'
+          ]) &&
+          request.resource.data.participantCount ==
+            resource.data.participantCount + 1 &&
+          getAfter(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid)).data.uid ==
+            request.auth.uid
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'participantCount', 'updatedAt'
+          ]) &&
+          request.resource.data.participantCount ==
+            resource.data.participantCount - 1 &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid)) &&
+          !existsAfter(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid))
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'reportedUsers', 'updatedAt'
+          ]) &&
+          request.resource.data.reportedUsers.hasAll(resource.data.reportedUsers)
+        )
+      );
+
       allow delete: if signedIn() &&
         resource.data.ownerUid == request.auth.uid;
 
       match /participants/{uid} {
         allow read: if signedIn();
         allow create: if owns(uid) &&
-          request.resource.data.uid == request.auth.uid;
-        allow update, delete: if owns(uid);
+          request.resource.data.uid == request.auth.uid &&
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'live' &&
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.participantCount <
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity;
+        allow update, delete: if owns(uid) ||
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid;
       }
 
       match /messages/{messageId} {
@@ -74,6 +109,12 @@ service cloud.firestore {
           ]);
         allow update, delete: if false;
       }
+    }
+
+    match /userReports/{reportId} {
+      allow create: if signedIn() &&
+        request.resource.data.reporterUid == request.auth.uid;
+      allow read, update, delete: if false;
     }
 
     match /friendRequests/{requestId} {
