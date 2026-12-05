@@ -1,72 +1,81 @@
-import 'package:resonate/utils/dev_log.dart';
-
-import 'package:appwrite/appwrite.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
-import 'package:resonate/core/services/execute_function.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/achievements/model/achievement_badge.dart';
 import 'package:resonate/features/achievements/model/user_stats.dart';
-import 'package:resonate/utils/constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/achievements_repository.g.dart';
 
 typedef ActivityResult = ({UserStats stats, List<String> newBadges});
+typedef RecordActivity = Future<Map<String, dynamic>> Function(
+  Map<String, dynamic> payload,
+);
 
 @Riverpod(keepAlive: true)
 AchievementsRepository achievementsRepository(Ref ref) =>
     AchievementsRepository(
-      tables: ref.watch(appwriteTablesProvider),
-      functions: ref.watch(appwriteFunctionsProvider),
+      firestore: ref.watch(firestoreProvider),
+      recordActivity: (payload) async {
+        final callable = FirebaseFunctions.instance.httpsCallable(
+          'recordAchievementActivity',
+        );
+        final result = await callable.call<Map<String, dynamic>>(payload);
+        return result.data;
+      },
     );
 
+/// Achievement reads are Firestore-backed. Mutations that award evidence or
+/// badges are callable-only so a modified client cannot mint achievements.
 class AchievementsRepository {
   AchievementsRepository({
-    required TablesDB tables,
-    required Functions functions,
-  }) : _tables = tables,
-       _functions = functions;
+    required FirebaseFirestore firestore,
+    required RecordActivity recordActivity,
+  }) : _firestore = firestore,
+       _recordActivity = recordActivity;
 
-  final TablesDB _tables;
-  final Functions _functions;
+  final FirebaseFirestore _firestore;
+  final RecordActivity _recordActivity;
 
-  static const _pageSize = 100;
+  DocumentReference<Map<String, dynamic>> _statsRef(String uid) =>
+      _firestore.collection('users').doc(uid).collection('stats').doc('summary');
 
   Future<UserStats> loadStats(String uid) async {
     try {
-      final row = await _tables.getRow(
-        databaseId: databaseId,
-        tableId: userStatsTableID,
-        rowId: uid,
-      );
-      return UserStats.fromMap(row.data);
-    } catch (e) {
-      log('AchievementsRepository: could not load stats for $uid: $e');
+      final snapshot = await _statsRef(uid).get();
+      return snapshot.exists
+          ? UserStats.fromMap(snapshot.data() ?? const {})
+          : UserStats.empty;
+    } catch (_) {
       return UserStats.empty;
     }
   }
 
   Future<List<AchievementBadge>> loadCatalogue() async {
     try {
-      final result = await _tables.listRows(
-        databaseId: databaseId,
-        tableId: achievementThresholdsTableID,
-        queries: [Query.limit(_pageSize)],
-      );
-      final badges = result.rows
-          .map((row) => AchievementBadge.fromMap(row.data))
+      final result = await _firestore
+          .collection('achievementCatalogue')
+          .orderBy('tier')
+          .limit(100)
+          .get();
+      final badges = result.docs
+          .map((doc) => AchievementBadge.fromMap({
+                'badgeId': doc.id,
+                ...doc.data(),
+              }))
           .nonNulls
           .toList();
       return badges.isEmpty ? kDefaultBadges : badges;
-    } catch (e) {
-      log('AchievementsRepository: could not load the catalogue: $e');
+    } catch (_) {
       return kDefaultBadges;
     }
   }
 
-  Future<ActivityResult> recordActivity({int interactions = 0}) => _record({
-    'action': 'activity',
-    if (interactions > 0) 'interactions': interactions,
-  });
+  Future<ActivityResult> recordActivity({int interactions = 0}) =>
+      _record({
+        'action': 'activity',
+        if (interactions > 0) 'interactions': interactions,
+      });
 
   Future<ActivityResult> recordRoomCredit(String roomId) =>
       _record({'action': 'roomCredit', 'roomId': roomId});
@@ -74,17 +83,15 @@ class AchievementsRepository {
   Future<ActivityResult> setShowcase({
     required List<String> displayedBadges,
     required String? avatarBadge,
-  }) => _record({
-    'action': 'display',
-    'displayedBadges': displayedBadges,
-    'avatarBadge': avatarBadge,
-  });
+  }) =>
+      _record({
+        'action': 'display',
+        'displayedBadges': displayedBadges,
+        'avatarBadge': avatarBadge,
+      });
 
-  Future<ActivityResult> _record(Map<String, dynamic> body) async {
-    final response = await _functions.execute(
-      functionId: recordActivityFunctionID,
-      body: body,
-    );
+  Future<ActivityResult> _record(Map<String, dynamic> payload) async {
+    final response = await _recordActivity(payload);
     final stats = response['stats'];
     return (
       stats: stats is Map<String, dynamic>
