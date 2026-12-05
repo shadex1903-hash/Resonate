@@ -297,13 +297,17 @@ exports.addFirebaseChapters = onCall(async (request) => {
     if (!chapter || typeof chapter !== 'object') throw new HttpsError('invalid-argument', 'Invalid chapter.');
     const chapterId = required(chapter.id, 'chapter id', 150);
     const ref = storyRef.collection('chapters').doc(chapterId);
+    const coverUrl = required(chapter.coverImageUrl, 'chapter cover', 2048);
+    const audioUrl = required(chapter.audioFileUrl, 'chapter audio', 2048);
+    const ownedPrefix = '/o/stories%2F' + uid + '%2F' + storyId + '%2F';
+    if (!coverUrl.includes(ownedPrefix) || !audioUrl.includes(ownedPrefix)) throw new HttpsError('permission-denied', 'Chapter media must belong to the current user.');
     const playDuration = Math.max(0, Number(chapter.playDuration) || 0);
     duration += playDuration;
     batch.create(ref, {
       title: required(chapter.title, 'chapter title', 100),
       description: typeof chapter.description === 'string' ? chapter.description.slice(0, 1000) : '',
-      coverImgUrl: required(chapter.coverImageUrl, 'chapter cover', 2048),
-      audioFileUrl: required(chapter.audioFileUrl, 'chapter audio', 2048),
+      coverImgUrl: coverUrl,
+      audioFileUrl: audioUrl,
       lyrics: typeof chapter.lyrics === 'string' ? chapter.lyrics.slice(0, 50000) : '',
       playDuration, tintColor: typeof chapter.tintColor === 'string' ? chapter.tintColor : 'ffcbc6c6',
       order: Date.now() + index, createdAt: FieldValue.serverTimestamp(),
