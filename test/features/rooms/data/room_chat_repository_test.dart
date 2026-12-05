@@ -71,7 +71,7 @@ void main() {
     // Wait for the initial Firestore snapshot before writing. This avoids a
     // race where the fake Firestore stream has not attached its query listener
     // yet when the first write occurs.
-    await repo.sendMessage(message(id: 'baseline'));
+    await repo.sendMessage(message: message(id: 'baseline'));
     final initialSnapshot = Completer<void>();
     final newMessage = Completer<RoomMessage>();
     final sub = repo.messageStream('r1').listen((event) {
@@ -84,7 +84,7 @@ void main() {
     });
 
     await initialSnapshot.future.timeout(const Duration(seconds: 5));
-    await repo.sendMessage(message());
+    await repo.sendMessage(message: message());
     final received = await newMessage.future.timeout(const Duration(seconds: 5));
     await sub.cancel();
 
