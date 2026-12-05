@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:resonate/utils/dev_log.dart';
 
 import 'package:appwrite/appwrite.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/interests/model/interest.dart';
@@ -458,7 +459,16 @@ class ProfileRepository {
     required String password,
   }) async {
     try {
+      if (_firebaseProfiles != null) {
+        await _firebaseProfiles.changeEmailInAuth(
+          email: email,
+          password: password,
+        );
+        return;
+      }
       await _account.updateEmail(email: email, password: password);
+    } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseException(e);
     } on AppwriteException catch (e) {
       throw _mapException(e);
     } catch (_) {
@@ -536,6 +546,14 @@ class ProfileRepository {
     } catch (e) {
       log(e.toString());
     }
+  }
+
+  ChangeEmailFailure _mapFirebaseException(FirebaseAuthException e) {
+    return switch (e.code) {
+      'wrong-password' || 'invalid-credential' => ChangeEmailFailure.invalidCredentials,
+      'weak-password' => ChangeEmailFailure.passwordTooShort,
+      _ => ChangeEmailFailure.unknown,
+    };
   }
 
   ChangeEmailFailure _mapException(AppwriteException e) {
