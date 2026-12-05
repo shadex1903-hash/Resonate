@@ -35,6 +35,8 @@ class FirebaseProfileRepository {
   final FirebaseStorage _storage;
   final FirebaseAuth _auth;
 
+  String? get currentUid => _auth.currentUser?.uid;
+
   CollectionReference<Map<String, dynamic>> get _users =>
       _firestore.collection('users');
 
@@ -102,12 +104,14 @@ class FirebaseProfileRepository {
     return !snapshot.exists;
   }
 
-  Future<void> createUsername({required String username, required String uid, required String email}) async {
+  Future<void> createUsername({required String username, String? uid, required String email}) async {
+    final ownerUid = uid ?? currentUid;
+    if (ownerUid == null) throw StateError('Firebase oturumu bulunamadı.');
     final reference = _firestore.collection('usernames').doc(username.trim().toLowerCase());
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (existing.exists) throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
-      transaction.set(reference, {'uid': uid, 'email': email, 'createdAt': FieldValue.serverTimestamp()});
+      transaction.set(reference, {'uid': ownerUid, 'email': email, 'createdAt': FieldValue.serverTimestamp()});
     });
   }
 
