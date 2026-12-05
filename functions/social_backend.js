@@ -348,36 +348,53 @@ exports.setRoomLock = onCall(async (request) => {
   return { locked };
 });
 
-exports.expireRoomTimers = onSchedule('every 1 minutes', async () => {
+exports.expireRoomTimers = onSchedule({
+  schedule: 'every 1 minutes',
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async () => {
   const now = Timestamp.now();
-  const [speakers, rooms] = await Promise.all([
+  const [speakers, expiredRooms] = await Promise.all([
     db.collectionGroup('participants').where('speakerExpiresAt', '<=', now).limit(200).get(),
-    db.collection('rooms').where('status', '==', 'live').where('hostExpiresAt', '<=', now).limit(50).get(),
+    db.collection('rooms').where('hostExpiresAt', '<=', now).limit(50).get(),
   ]);
-  const batches = [];
-  let batch = db.batch(), writes = 0;
+  const speakerBatches = [];
+  let speakerBatch = db.batch(), speakerWrites = 0;
   for (const doc of speakers.docs) {
     const data = doc.data();
     if (data.isSpeaker !== true || data.isAdmin === true) continue;
-    batch.update(doc.ref, {
+    speakerBatch.update(doc.ref, {
       isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
       speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    writes++;
-    if (writes === 450) { batches.push(batch.commit()); batch = db.batch(); writes = 0; }
+    if (++speakerWrites === 450) {
+      speakerBatches.push(speakerBatch.commit());
+      speakerBatch = db.batch();
+      speakerWrites = 0;
+    }
   }
-  for (const roomDoc of rooms.docs) {
-    const roomId = roomDoc.id, roomRef = roomDoc.ref;
-    const members = await roomRef.collection('participants').get();
-    for (const member of members.docs) batch.delete(member.ref);
-    batch.update(roomRef, { status: 'ended', endedAt: FieldValue.serverTimestamp(), participantCount: 0, updatedAt: FieldValue.serverTimestamp() });
-    writes += members.size + 1;
-    try { const { roomService } = livekitClients(); await roomService.deleteRoom(roomId); } catch (_) {}
-    if (writes >= 450) { batches.push(batch.commit()); batch = db.batch(); writes = 0; }
+  if (speakerWrites > 0) speakerBatches.push(speakerBatch.commit());
+
+  for (const roomDoc of expiredRooms.docs) {
+    if (roomDoc.data().status !== 'live') continue;
+    const members = await roomDoc.ref.collection('participants').get();
+    for (let offset = 0; offset < members.docs.length; offset += 450) {
+      const batch = db.batch();
+      members.docs.slice(offset, offset + 450).forEach((member) => batch.delete(member.ref));
+      await batch.commit();
+    }
+    await roomDoc.ref.update({
+      status: 'ended', endedAt: FieldValue.serverTimestamp(),
+      participantCount: 0, updatedAt: FieldValue.serverTimestamp(),
+    });
+    try {
+      const { roomService } = livekitClients();
+      await roomService.deleteRoom(roomDoc.id);
+    } catch (_) {
+      // Firestore status is authoritative; LiveKit may already have ended it.
+    }
   }
-  if (writes > 0) batches.push(batch.commit());
-  await Promise.all(batches);
+  await Promise.all(speakerBatches);
 });
 
 exports.clearRoomGiftWhenSpeakerDemoted = onDocumentUpdated('rooms/{roomId}/participants/{uid}', async (event) => {
