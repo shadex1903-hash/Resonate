@@ -496,8 +496,7 @@ class ProfileRepository {
     required String email,
   }) async {
     if (_firebaseProfiles != null) {
-      await _firebaseProfiles.updateUserEmail(uid, email);
-      await _firebaseProfiles.updateUsernameEmail(username, email);
+      await _firebaseProfiles.markPendingEmail(uid, email);
       return;
     }
     await _tables.updateRow(
