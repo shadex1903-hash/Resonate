@@ -33,7 +33,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _dobController = TextEditingController();
-  final _debouncer = Debouncer(milliseconds: 800);
+  final _debouncer = Debouncer(milliseconds: 500);\n  int _usernameCheckGeneration = 0;
 
   @override
   void dispose() {
@@ -52,6 +52,65 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ref.read(onboardingProvider.notifier).setProfileImagePath(path);
   }
 
+  Future<void> _showAvatarOptions() async {
+    final l10n = AppLocalizations.of(context)!;
+    const seeds = ['Luna', 'Atlas', 'Mira', 'Nova', 'Arin', 'Deniz', 'Ege', 'Ada'];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Profil fotoğrafı seç', style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 210,
+                child: GridView.builder(
+                  itemCount: seeds.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                  ),
+                  itemBuilder: (_, index) {
+                    final url = 'https://api.dicebear.com/9.x/adventurer/png?seed=${seeds[index]}&size=160';
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(48),
+                      onTap: () => Navigator.pop(sheetContext, url),
+                      child: CircleAvatar(
+                        backgroundColor: Theme.of(sheetContext).colorScheme.secondaryContainer,
+                        backgroundImage: NetworkImage(url),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(sheetContext, '__gallery__'),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text('Galeriden fotoğraf seç'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    if (selected == '__gallery__') {
+      await _pickImage();
+    } else {
+      ref.read(onboardingProvider.notifier).setSelectedAvatar(selected);
+    }
+  }
+
   Future<void> _chooseDate() async {
     final pickedDate = await showDatePicker(
       context: context,
@@ -66,25 +125,44 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   void _onUsernameChanged(String value, AppLocalizations l10n) {
     dismissCustomSnackbar();
+    final generation = ++_usernameCheckGeneration;
     final notifier = ref.read(onboardingProvider.notifier);
-    if (value.isValidUsername()) {
-      notifier.setUsernameChecking(true);
-      _debouncer.run(() async {
-        final available = await notifier.isUsernameAvailable(value.trim());
+    notifier.setUsernameAvailable(false);
+    if (!value.isValidUsername()) {
+      notifier.setUsernameChecking(false);
+      return;
+    }
+    notifier.setUsernameChecking(true);
+    _debouncer.run(() async {
+      try {
+        final available = await notifier
+            .isUsernameAvailable(value.trim())
+            .timeout(const Duration(seconds: 8));
+        if (!mounted || generation != _usernameCheckGeneration) return;
         notifier.setUsernameAvailable(available);
-        notifier.setUsernameChecking(false);
         if (!available) {
           customSnackbar(
             l10n.usernameUnavailable,
             l10n.usernameInvalidOrTaken,
             LogType.error,
-            snackbarDuration: 1,
+            snackbarDuration: 2,
           );
         }
-      });
-    } else {
-      notifier.setUsernameAvailable(false);
-    }
+      } catch (_) {
+        if (!mounted || generation != _usernameCheckGeneration) return;
+        notifier.setUsernameAvailable(false);
+        customSnackbar(
+          'Bağlantı hatası',
+          'Kullanıcı adı şu anda kontrol edilemiyor. İnternetini kontrol edip tekrar dene.',
+          LogType.error,
+          snackbarDuration: 3,
+        );
+      } finally {
+        if (mounted && generation == _usernameCheckGeneration) {
+          notifier.setUsernameChecking(false);
+        }
+      }
+    });
   }
 
   void _toggleInterest(Interest interest, AppLocalizations l10n) {
@@ -183,9 +261,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 ),
                 SizedBox(height: UiSizes.height_60),
                 Semantics(
-                  label: l10n.uploadProfilePicture,
+                  label: 'Avatar veya galeriden fotoğraf seç',
                   child: GestureDetector(
-                    onTap: _pickImage,
+                    onTap: _showAvatarOptions,
                     child: CircleAvatar(
                       backgroundColor: Theme.of(context).colorScheme.secondary,
                       backgroundImage: (state.profileImagePath == null)
