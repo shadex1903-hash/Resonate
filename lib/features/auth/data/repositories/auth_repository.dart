@@ -235,11 +235,20 @@ class AuthRepository {
     required String verificationId,
   }) async {
     await _auth.currentUser?.reload();
-    return _auth.currentUser?.emailVerified == true ? 'true' : 'false';
+    final user = _auth.currentUser;
+    if (user?.emailVerified == true) {
+      await _profiles.syncVerifiedEmail(user!);
+      await refresh();
+    }
+    return user?.emailVerified == true ? 'true' : 'false';
   }
 
   Future<void> markUserVerified({required String uid}) async {
     await _auth.currentUser?.reload();
+    final user = _auth.currentUser;
+    if (user?.emailVerified == true) {
+      await _profiles.syncVerifiedEmail(user!);
+    }
     await refresh();
   }
 
