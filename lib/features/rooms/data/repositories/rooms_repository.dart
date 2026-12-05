@@ -315,7 +315,10 @@ class RoomsRepository {
     });
   }
 
-  Future<void> kickParticipant(String docId, {required String roomId}) async {
+  Future<void> kickParticipant(String docId, {String? roomId}) async {
+    if (roomId == null || roomId.isEmpty) {
+      throw ArgumentError('roomId is required for a Firebase participant removal.');
+    }
     final roomRef = _rooms.doc(roomId);
     final participantRef = roomRef.collection('participants').doc(docId);
     await _firestore.runTransaction((transaction) async {
