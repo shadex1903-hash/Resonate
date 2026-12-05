@@ -272,6 +272,114 @@ exports.sendGift = onCall(async (request) => {
   return { transactionId: ledger.id };
 });
 
+exports.moderateRoomParticipant = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  const actorUid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const targetUid = required(request.data?.targetUid, 'targetUid', 150);
+  const action = required(request.data?.action, 'action', 20);
+  if (!['listener', 'speaker', 'moderator', 'kick'].includes(action) || actorUid === targetUid) {
+    throw new HttpsError('invalid-argument', 'Invalid moderation action.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  const actorRef = roomRef.collection('participants').doc(actorUid);
+  const targetRef = roomRef.collection('participants').doc(targetUid);
+  const result = await db.runTransaction(async (tx) => {
+    const [room, actor, target] = await Promise.all([tx.get(roomRef), tx.get(actorRef), tx.get(targetRef)]);
+    if (!room.exists || room.data().status !== 'live' || !actor.exists || !target.exists) {
+      throw new HttpsError('not-found', 'Room or participant not found.');
+    }
+    const isOwner = room.data().ownerUid === actorUid;
+    const isModerator = actor.data().isModerator === true || actor.data().isAdmin === true;
+    if (!isOwner && !isModerator) throw new HttpsError('permission-denied', 'Moderator permission required.');
+    if (target.data().isAdmin === true || (target.data().isModerator === true && !isOwner)) {
+      throw new HttpsError('permission-denied', 'You cannot moderate this participant.');
+    }
+    if (!isOwner && action === 'moderator') {
+      throw new HttpsError('permission-denied', 'Only the host can appoint moderators.');
+    }
+    if (action === 'kick') {
+      const count = Number(room.data().participantCount || 1);
+      tx.delete(targetRef);
+      tx.update(roomRef, { participantCount: Math.max(1, count - 1), updatedAt: FieldValue.serverTimestamp() });
+      return { kicked: true };
+    }
+    const targetProfile = await tx.get(user(targetUid));
+    const plus = targetProfile.exists && targetProfile.data().plusActive === true &&
+      targetProfile.data().plusExpiresAt?.toMillis?.() > Date.now();
+    const seconds = plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS;
+    const isSpeaker = action !== 'listener';
+    tx.update(targetRef, {
+      isModerator: action === 'moderator',
+      isSpeaker,
+      isMicOn: false,
+      hasRequestedToBeSpeaker: false,
+      speakerExpiresAt: isSpeaker ? Timestamp.fromMillis(Date.now() + seconds * 1000) : FieldValue.delete(),
+      activeGift: isSpeaker ? (target.data().activeGift || null) : FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { kicked: false, role: action, speakerExpiresInSeconds: isSpeaker ? seconds : 0 };
+  });
+  if (result.kicked) {
+    try {
+      const { roomService } = livekitClients();
+      await roomService.removeParticipant(roomId, targetUid);
+    } catch (_) {
+      // The Firestore membership removal remains authoritative; LiveKit may
+      // already have disconnected the participant.
+    }
+  }
+  return result;
+});
+
+exports.setRoomLock = onCall(async (request) => {
+  const uid = uidOf(request), roomId = required(request.data?.roomId, 'roomId', 150);
+  const locked = request.data?.locked;
+  if (typeof locked !== 'boolean') throw new HttpsError('invalid-argument', 'locked must be boolean.');
+  const roomRef = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    if (!room.exists || room.data().ownerUid !== uid || room.data().status !== 'live') {
+      throw new HttpsError('permission-denied', 'Only the host can change the room lock.');
+    }
+    tx.update(roomRef, { isLocked: locked, updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { locked };
+});
+
+exports.expireRoomTimers = onSchedule('every 1 minutes', async () => {
+  const now = Timestamp.now();
+  const [speakers, rooms] = await Promise.all([
+    db.collectionGroup('participants').where('speakerExpiresAt', '<=', now).limit(200).get(),
+    db.collection('rooms').where('status', '==', 'live').where('hostExpiresAt', '<=', now).limit(50).get(),
+  ]);
+  const batches = [];
+  let batch = db.batch(), writes = 0;
+  for (const doc of speakers.docs) {
+    const data = doc.data();
+    if (data.isSpeaker !== true || data.isAdmin === true) continue;
+    batch.update(doc.ref, {
+      isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
+      speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    writes++;
+    if (writes === 450) { batches.push(batch.commit()); batch = db.batch(); writes = 0; }
+  }
+  for (const roomDoc of rooms.docs) {
+    const roomId = roomDoc.id, roomRef = roomDoc.ref;
+    const members = await roomRef.collection('participants').get();
+    for (const member of members.docs) batch.delete(member.ref);
+    batch.update(roomRef, { status: 'ended', endedAt: FieldValue.serverTimestamp(), participantCount: 0, updatedAt: FieldValue.serverTimestamp() });
+    writes += members.size + 1;
+    try { const { roomService } = livekitClients(); await roomService.deleteRoom(roomId); } catch (_) {}
+    if (writes >= 450) { batches.push(batch.commit()); batch = db.batch(); writes = 0; }
+  }
+  if (writes > 0) batches.push(batch.commit());
+  await Promise.all(batches);
+});
+
 exports.clearRoomGiftWhenSpeakerDemoted = onDocumentUpdated('rooms/{roomId}/participants/{uid}', async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
