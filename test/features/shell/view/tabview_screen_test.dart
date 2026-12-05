@@ -142,7 +142,7 @@ void main() {
 
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(ExplorePage), findsNothing);
-      expect(find.text('Resonate'), findsOneWidget);
+      expect(find.text('ALPHA'), findsOneWidget);
     });
 
     testWidgets('the search tab shows explore', (tester) async {
