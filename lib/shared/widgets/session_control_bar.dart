@@ -45,11 +45,14 @@ class SessionControlBar extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final control in controls) _ControlDisc(control: control),
-          ],
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final control in controls) _ControlDisc(control: control),
+            ],
+          ),
         ),
       ),
     );
