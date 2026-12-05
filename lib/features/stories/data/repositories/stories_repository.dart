@@ -526,17 +526,15 @@ class StoriesRepository {
     required String lyricsFilePath,
   }) async {
     final firebase = _firebaseSocial;
-    if (firebase != null) return firebase.buildChapterFromFiles(
-      title: title, description: description, coverImgPath: coverImgPath,
-      audioFilePath: audioFilePath, lyricsFilePath: lyricsFilePath,
-    );
-    var lyrics = '';
-    required String title,
-    required String description,
-    required String coverImgPath,
-    required String audioFilePath,
-    required String lyricsFilePath,
-  }) async {
+    if (firebase != null) {
+      return firebase.buildChapterFromFiles(
+        title: title,
+        description: description,
+        coverImgPath: coverImgPath,
+        audioFilePath: audioFilePath,
+        lyricsFilePath: lyricsFilePath,
+      );
+    }
     var lyrics = '';
     if (lyricsFilePath.isNotEmpty) {
       lyrics = await io.File(lyricsFilePath).readAsString();
