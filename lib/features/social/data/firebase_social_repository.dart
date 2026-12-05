@@ -11,6 +11,7 @@ import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
 import 'package:resonate/features/stories/model/story_detail_state.dart';
+import 'package:resonate/features/stories/model/live_chapter_model.dart';
 import 'package:resonate/features/stories/model/story_search_state.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
 
