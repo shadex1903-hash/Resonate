@@ -780,6 +780,7 @@ Future<ProviderContainer> installTestRootContainer({
   Functions? functions,
   Realtime? realtime,
   FirebaseFirestore? firestore,
+  FirebaseFunctions? firebaseFunctions,
   FakeAuthRepository? authRepository,
   GetStorage? getStorageBox,
   CallKitService? callKit,
@@ -816,7 +817,9 @@ Future<ProviderContainer> installTestRootContainer({
         appwriteFunctionsProvider.overrideWithValue(functions),
       if (realtime != null)
         appwriteRealtimeProvider.overrideWithValue(realtime),
-      firebaseFunctionsProvider.overrideWithValue(_UnusedFirebaseFunctions()),
+      firebaseFunctionsProvider.overrideWithValue(
+        firebaseFunctions ?? _UnusedFirebaseFunctions(),
+      ),
       firestoreProvider.overrideWithValue(testFirestore),
       friendsRepositoryProvider.overrideWithValue(
         FriendsRepository(firestore: testFirestore),
