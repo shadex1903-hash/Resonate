@@ -1,5 +1,4 @@
 import 'package:resonate/features/stories/data/repositories/recorded_chapters_repository.dart';
-import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
 import 'package:resonate/features/stories/model/story_tags.dart';
@@ -22,7 +21,7 @@ class CreateStory extends _$CreateStory {
     required String audioFilePath,
     required String lyricsFilePath,
   }) => ref
-      .read(storiesRepositoryProvider)
+      .read(firebaseSocialRepositoryProvider)
       .buildChapterFromFiles(
         title: title,
         description: description,
@@ -39,7 +38,7 @@ class CreateStory extends _$CreateStory {
     required String audioFilePath,
     required String lyrics,
   }) => ref
-      .read(storiesRepositoryProvider)
+      .read(firebaseSocialRepositoryProvider)
       .buildRecordedChapter(
         chapterId: chapterId,
         title: title,
