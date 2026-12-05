@@ -5,13 +5,13 @@ class ThemeList {
   static const List<ThemeModel> themesList = [
     ThemeModel(
       name: "Classic",
-      primaryColor: Color(0xFF365CFF),
+      primaryColor: Color(0xFF7138FF),
       onPrimaryColor: Colors.white,
-      secondaryColor: Color(0xFFEEF1FA),
-      onSecondaryColor: Color(0xFF65708A),
-      surfaceColor: Color(0xFFF7F8FC),
-      onSurfaceColor: Color(0xFF18213A),
-      themeMode: ThemeMode.light,
+      secondaryColor: Color(0xFF171F43),
+      onSecondaryColor: Color(0xFF9AA6D0),
+      surfaceColor: Color(0xFF050719),
+      onSurfaceColor: Colors.white,
+      themeMode: ThemeMode.dark,
     ),
     ThemeModel(
       name: "Time",
