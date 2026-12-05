@@ -41,6 +41,17 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      - name: Build release QA APK
+        run: flutter build apk --release
+
+      - name: Upload release QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALPHA-release-qa-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
