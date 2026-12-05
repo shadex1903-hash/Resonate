@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:developer' as developer;
-
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:resonate/utils/dev_log.dart';
-import 'package:resonate/core/providers/push_providers.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/auth/data/services/notification_service.dart';
