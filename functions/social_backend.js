@@ -1,4 +1,5 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
@@ -316,4 +317,75 @@ exports.addFirebaseChapters = onCall(async (request) => {
   batch.update(storyRef, { playDuration: duration, updatedAt: FieldValue.serverTimestamp() });
   await batch.commit();
   return { added: chapters.length };
+});
+
+
+exports.notifyOnFollow = onDocumentCreated('followers/{followerId}', async (event) => {
+  const data = event.data?.data() || {};
+  const target = data.followingUserId;
+  const sender = data.followerUserId;
+  if (!target || !sender || target === sender) return;
+  await notify(target, {
+    type: 'follow', title: 'Yeni takipçi',
+    body: (data.followerUsername || 'Bir kullanıcı') + ' seni takip etmeye başladı',
+    data: { senderUid: sender, type: 'follow' },
+  });
+});
+
+exports.notifyOnFriendRequest = onDocumentCreated('friendRequests/{requestId}', async (event) => {
+  const data = event.data?.data() || {};
+  if (!data.toUid || !data.fromUid) return;
+  const sender = (await user(data.fromUid).get()).data() || {};
+  await notify(data.toUid, {
+    type: 'friendRequest', title: 'Arkadaşlık isteği',
+    body: (sender.username || sender.displayName || 'Bir kullanıcı') + ' sana arkadaşlık isteği gönderdi',
+    data: { senderUid: data.fromUid, requestId: event.params.requestId, type: 'friendRequest' },
+  });
+});
+
+exports.notifyOnFriendAccepted = onDocumentUpdated('friendRequests/{requestId}', async (event) => {
+  const before = event.data?.before.data() || {}, after = event.data?.after.data() || {};
+  if (before.status === 'accepted' || after.status !== 'accepted' || !after.fromUid) return;
+  const accepter = (await user(after.toUid).get()).data() || {};
+  await notify(after.fromUid, {
+    type: 'friendAccepted', title: 'İstek kabul edildi',
+    body: (accepter.username || accepter.displayName || 'Bir kullanıcı') + ' arkadaşlık isteğini kabul etti',
+    data: { senderUid: after.toUid, requestId: event.params.requestId, type: 'friendAccepted' },
+  });
+});
+
+exports.notifyOnFriendCall = onDocumentCreated('friendCalls/{callId}', async (event) => {
+  const data = event.data?.data() || {};
+  if (!data.recieverUid || !data.callerUid) return;
+  const caller = (await user(data.callerUid).get()).data() || {};
+  await notify(data.recieverUid, {
+    type: 'friendCall', title: 'Gelen arama',
+    body: (caller.displayName || caller.username || 'Bir arkadaşın') + ' seni arıyor',
+    data: { callId: event.params.callId, callerUid: data.callerUid, type: 'friendCall' },
+  });
+});
+
+exports.notifyOnUpcomingRoomSubscriber = onDocumentCreated('upcomingRooms/{roomId}/subscribers/{uid}', async (event) => {
+  const subscriber = event.data?.data() || {};
+  const room = await db.collection('upcomingRooms').doc(event.params.roomId).get();
+  if (!room.exists) return;
+  const owner = room.data().creatorUid;
+  if (!owner || owner === event.params.uid) return;
+  await notify(owner, {
+    type: 'upcomingRoomSubscriber', title: 'Etkinliğine katılım var',
+    body: (subscriber.username || subscriber.name || 'Bir kullanıcı') + ' planlanan odana katılacak',
+    data: { roomId: event.params.roomId, subscriberUid: event.params.uid, type: 'upcomingRoomSubscriber' },
+  });
+});
+
+exports.notifyOnRoomMention = onDocumentCreated('rooms/{roomId}/messages/{messageId}', async (event) => {
+  const data = event.data?.data() || {};
+  const mentions = Array.isArray(data.mentionedUids) ? [...new Set(data.mentionedUids)] : [];
+  const targets = mentions.filter((uid) => typeof uid === 'string' && uid !== data.creatorId);
+  const sender = (await user(data.creatorId).get()).data() || {};
+  await Promise.all(targets.map((targetUid) => notify(targetUid, {
+    type: 'roomMention', title: 'Odada senden bahsedildi',
+    body: (sender.username || sender.displayName || 'Bir kullanıcı') + ': ' + String(data.content || '').slice(0, 160),
+    data: { roomId: event.params.roomId, messageId: event.params.messageId, type: 'roomMention' },
+  })));
 });
