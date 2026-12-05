@@ -313,6 +313,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /users/{uid}/pushTokens/{tokenId} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() > 0 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform in ['android', 'iOS', 'macOS', 'windows', 'linux', 'fuchsia'];
+      allow delete: if owns(uid);
+    }
+
     match /achievementCatalogue/{badgeId} {
       allow read: if signedIn();
       allow write: if false;
