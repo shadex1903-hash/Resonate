@@ -63,11 +63,9 @@ jobs:
         run: flutter test
 
       - name: Build debug APK
-        if: always()
         run: flutter build apk --debug
 
       - name: Build release QA APK
-        if: always()
         run: flutter build apk --release
 
       - name: Upload release QA APK
