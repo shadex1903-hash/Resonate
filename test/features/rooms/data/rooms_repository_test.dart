@@ -146,6 +146,11 @@ void main() {
           .data()?['participantCount'],
       1,
     );
+    expect(
+      (await firestore.collection('rooms').doc('r1').collection('kickedUsers').doc('guest').get()).exists,
+      true,
+    );
+    expect((await firestore.collection('users').doc('guest').get()).exists, true);
     expect(moderationFunctions.calls.single.name, 'moderateRoomParticipant');
     expect(moderationFunctions.calls.single.data, {
       'roomId': 'r1',
