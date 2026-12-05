@@ -17,7 +17,7 @@ class CountingAuthRepository extends FakeAuthRepository {
   CountingAuthRepository() : super(const AuthState.unauthenticated());
 
   int googleCalls = 0;
-  int githubCalls = 0;
+  int appleCalls = 0;
 
   @override
   Future<void> loginWithGoogle() async {
@@ -26,9 +26,9 @@ class CountingAuthRepository extends FakeAuthRepository {
   }
 
   @override
-  Future<void> loginWithGithub() async {
-    githubCalls++;
-    await super.loginWithGithub();
+  Future<void> loginWithApple() async {
+    appleCalls++;
+    await super.loginWithApple();
   }
 }
 
@@ -91,11 +91,11 @@ void main() {
     testWidgets('introduces the app', (tester) async {
       await pumpWelcome(tester);
 
-      expect(find.text('Resonate'), findsOneWidget);
+      expect(find.text('ALPHA'), findsOneWidget);
       expect(find.textContaining('Enter a world of limitless'), findsOneWidget);
     });
 
-    testWidgets('offers email and both OAuth providers', (tester) async {
+    testWidgets('offers email, Google and Apple providers', (tester) async {
       await pumpWelcome(tester);
 
       expect(
@@ -103,7 +103,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(FontAwesomeIcons.google.data), findsOneWidget);
-      expect(find.byIcon(FontAwesomeIcons.github.data), findsOneWidget);
+      expect(find.byIcon(FontAwesomeIcons.apple.data), findsOneWidget);
     });
   });
 
@@ -144,13 +144,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(auth.googleCalls, 1);
-      expect(auth.githubCalls, 0);
+      expect(auth.appleCalls, 0);
     });
 
-    testWidgets('GitHub asks for a GitHub session', (tester) async {
+    testWidgets('Apple asks for an Apple session', (tester) async {
       await pumpWelcome(tester);
 
-      await tester.tap(find.byIcon(FontAwesomeIcons.github.data));
+      await tester.tap(find.byIcon(FontAwesomeIcons.apple.data));
       await tester.pumpAndSettle();
 
       expect(auth.githubCalls, 1);
@@ -161,7 +161,7 @@ void main() {
       await pumpWelcome(tester);
 
       expect(find.byTooltip('Continue with Google'), findsOneWidget);
-      expect(find.byTooltip('Continue with GitHub'), findsOneWidget);
+      expect(find.byTooltip('Apple ile devam et'), findsOneWidget);
     });
   });
 }
