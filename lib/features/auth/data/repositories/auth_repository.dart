@@ -282,8 +282,14 @@ class AuthRepository {
         return const AuthFailure.passwordTooShort();
       case 'network-request-failed':
         return const AuthFailure.network();
+      case 'operation-not-allowed':
+        return const AuthFailure.unknown('Bu giriş yöntemi Firebase Console > Authentication > Sign-in method bölümünde etkinleştirilmemiş.');
+      case 'too-many-requests':
+        return const AuthFailure.unknown('Çok fazla deneme yapıldı. Bir süre bekleyip tekrar dene.');
+      case 'app-not-authorized':
+        return const AuthFailure.unknown('Android uygulama imza SHA-1/SHA-256 değerleri Firebase projesinde kayıtlı değil.');
       default:
-        return AuthFailure.unknown(e.message ?? e.code);
+        return AuthFailure.unknown('${e.code}: ${e.message ?? 'Firebase Authentication hatası'}');
     }
   }
 }
