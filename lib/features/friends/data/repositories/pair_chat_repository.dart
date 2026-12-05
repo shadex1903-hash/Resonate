@@ -2,7 +2,6 @@ import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
-import 'package:resonate/features/friends/model/friends_failure.dart';
 import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
 import 'package:resonate/core/services/room_join_service.dart';
