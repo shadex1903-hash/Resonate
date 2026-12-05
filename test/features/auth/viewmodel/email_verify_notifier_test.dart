@@ -28,34 +28,13 @@ class _FakeRepo extends FakeAuthRepository {
   }
 
   @override
+  @override
   Future<({String verificationId})> verifyOtp({
     required String email,
     required String userOtp,
   }) async {
     verifyOtpCount++;
-    return (
-      verificationId: 'vid_$email',
-      // The notifier only reads verificationId.
-      execution: Execution.fromMap({
-        '\$id': 'e1',
-        '\$createdAt': DateTime.now().toIso8601String(),
-        '\$updatedAt': DateTime.now().toIso8601String(),
-        '\$permissions': ['any'],
-        'functionId': 'f',
-        'deploymentId': 'd',
-        'trigger': 'http',
-        'status': 'completed',
-        'requestMethod': 'POST',
-        'requestPath': '/',
-        'requestHeaders': [],
-        'responseStatusCode': 200,
-        'responseBody': '',
-        'responseHeaders': [],
-        'logs': '',
-        'errors': '',
-        'duration': 0.0,
-      }),
-    );
+    return (verificationId: 'vid_$email');
   }
 
   @override
