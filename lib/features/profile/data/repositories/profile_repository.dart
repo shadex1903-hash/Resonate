@@ -34,7 +34,7 @@ class ProfileRepository {
     required Account account,
     required Functions functions,
     required Realtime realtime,
-    required FirebaseProfileRepository firebaseProfiles,
+    FirebaseProfileRepository? firebaseProfiles,
   }) : _firebaseProfiles = firebaseProfiles,
        _tables = tables,
        _storage = storage,
@@ -42,7 +42,7 @@ class ProfileRepository {
        _functions = functions,
        _realtime = realtime;
 
-  final FirebaseProfileRepository _firebaseProfiles;
+  final FirebaseProfileRepository? _firebaseProfiles;
   final TablesDB _tables;
   final Storage _storage;
   final Account _account;
@@ -187,16 +187,43 @@ class ProfileRepository {
   Future<bool> isUsernameAvailable(
     String username, {
     String? currentUsername,
-  }) => _firebaseProfiles.isUsernameAvailable(
-    username,
-    currentUsername: currentUsername,
-  );
+  }) async {
+    if (_firebaseProfiles != null) {
+      return _firebaseProfiles!.isUsernameAvailable(
+        username,
+        currentUsername: currentUsername,
+      );
+    }
+    if (currentUsername != null && username.trim() == currentUsername.trim()) {
+      return true;
+    }
+    try {
+      await _tables.getRow(
+        databaseId: databaseId,
+        tableId: usernameTableID,
+        rowId: username,
+      );
+      return false;
+    } catch (e) {
+      log(e.toString());
+      return true;
+    }
+  }
 
   Future<void> createUsernameRow({
     required String username,
     required String email,
   }) async {
-    await _firebaseProfiles.createUsername(username: username, email: email);
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles!.createUsername(username: username, email: email);
+      return;
+    }
+    await _tables.createRow(
+      databaseId: databaseId,
+      tableId: usernameTableID,
+      rowId: username,
+      data: {'email': email},
+    );
   }
 
   Future<void> deleteUsernameRow(String username) async {
@@ -223,8 +250,13 @@ class ProfileRepository {
     );
   }
 
-  Future<void> updateAccountName(String name) =>
-      _firebaseProfiles.updateAccountName(name);
+  Future<void> updateAccountName(String name) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles!.updateAccountName(name);
+    } else {
+      await _account.updateName(name: name);
+    }
+  }
 
   Future<void> updateDisplayName({
     required String uid,
@@ -243,7 +275,23 @@ class ProfileRepository {
     required String uid,
     required String email,
     required String imagePath,
-  }) => _firebaseProfiles.uploadProfileImage(uid: uid, imagePath: imagePath);
+  }) async {
+    if (_firebaseProfiles != null) {
+      return _firebaseProfiles!.uploadProfileImage(
+        uid: uid,
+        imagePath: imagePath,
+      );
+    }
+    final id = uid + DateTime.now().millisecondsSinceEpoch.toString();
+    final file = await _storage.createFile(
+      bucketId: userProfileImageBucketId,
+      fileId: id,
+      file: InputFile.fromPath(path: imagePath, filename: '$email.jpeg'),
+    );
+    final url =
+        '$appwriteEndpoint/storage/buckets/$userProfileImageBucketId/files/${file.$id}/view?project=$appwriteProjectId';
+    return (url: url, id: id);
+  }
 
   Future<void> deleteProfileImage(String fileId) async {
     try {
@@ -288,21 +336,47 @@ class ProfileRepository {
     required String email,
     String? profileImageID,
     List<Interest> interests = const [],
-  }) => _firebaseProfiles.createUserProfile(
-    uid: uid,
-    name: name,
-    username: username,
-    profileImageUrl: profileImageUrl,
-    dob: dob,
-    email: email,
-    profileImageID: profileImageID,
-    interests: Interest.toWireList(interests),
-  );
+  }) async {
+    if (_firebaseProfiles != null) {
+      await _firebaseProfiles!.createUserProfile(
+        uid: uid,
+        name: name,
+        username: username,
+        profileImageUrl: profileImageUrl,
+        dob: dob,
+        email: email,
+        profileImageID: profileImageID,
+        interests: Interest.toWireList(interests),
+      );
+      return;
+    }
+    await _tables.createRow(
+      databaseId: databaseId,
+      tableId: usersTableID,
+      rowId: uid,
+      data: {
+        'name': name,
+        'username': username,
+        'profileImageUrl': profileImageUrl,
+        'dob': dob,
+        'email': email,
+        'profileImageID': profileImageID,
+        'interests': Interest.toWireList(interests),
+      },
+    );
+  }
 
   Future<void> markProfileComplete() async {
-    final uid = _firebaseProfiles.currentUid;
-    if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
-    await _firebaseProfiles.markProfileComplete(uid);
+    if (_firebaseProfiles != null) {
+      final uid = _firebaseProfiles!.currentUid;
+      if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
+      await _firebaseProfiles!.markProfileComplete(uid);
+      return;
+    }
+    final existing = await _account.getPrefs();
+    await _account.updatePrefs(
+      prefs: {...existing.data, 'isUserProfileComplete': true},
+    );
   }
 
   // Change email
