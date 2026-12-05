@@ -410,7 +410,9 @@ class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
   Future<Map<String, dynamic>> consumeDailyAction(String action, {String? roomId}) async => {'used': 1, 'limit': 15, 'seconds': 300};
 
   @override
-  Future<void> leaveLiveChapter(String roomId) async => leaveLiveChapterCalls.add(roomId);
+  Future<void> leaveLiveChapter(String roomId) async {
+    leaveLiveChapterCalls.add(roomId);
+  }
 
   @override
   Future<void> endLiveChapter(String roomId) async {}
