@@ -354,17 +354,6 @@ exports.notifyOnFriendAccepted = onDocumentUpdated('friendRequests/{requestId}',
   });
 });
 
-exports.notifyOnFriendCall = onDocumentCreated('friendCalls/{callId}', async (event) => {
-  const data = event.data?.data() || {};
-  if (!data.recieverUid || !data.callerUid) return;
-  const caller = (await user(data.callerUid).get()).data() || {};
-  await notify(data.recieverUid, {
-    type: 'friendCall', title: 'Gelen arama',
-    body: (caller.displayName || caller.username || 'Bir arkadaşın') + ' seni arıyor',
-    data: { callId: event.params.callId, callerUid: data.callerUid, type: 'friendCall' },
-  });
-});
-
 exports.notifyOnUpcomingRoomSubscriber = onDocumentCreated('upcomingRooms/{roomId}/subscribers/{uid}', async (event) => {
   const subscriber = event.data?.data() || {};
   const room = await db.collection('upcomingRooms').doc(event.params.roomId).get();
@@ -407,4 +396,26 @@ exports.notifyUpcomingRoomSubscribers = onCall(async (request) => {
     data: { roomId, type: 'upcomingRoom' },
   })));
   return { notified: targets.length };
+});
+
+exports.sendFriendCallNotification = onCall(async (request) => {
+  const callerUid = uidOf(request);
+  const receiverUid = required(request.data?.receiverUid, 'receiverUid', 150);
+  const callId = required(request.data?.callId, 'callId', 150);
+  const callRef = db.collection('friendCalls').doc(callId);
+  const call = await callRef.get();
+  if (!call.exists || call.data().callerUid !== callerUid || call.data().recieverUid !== receiverUid) {
+    throw new HttpsError('permission-denied', 'Call does not belong to this caller and recipient.');
+  }
+  const receiver = await user(receiverUid).get();
+  if (!receiver.exists) throw new HttpsError('not-found', 'Recipient not found.');
+  const status = receiver.data().activityStatus || 'online';
+  if (['dnd', 'invisible', 'offline'].includes(status)) return { blocked: true, reason: status };
+  const caller = (await user(callerUid).get()).data() || {};
+  await notify(receiverUid, {
+    type: 'friendCall', title: 'Gelen arama',
+    body: (caller.displayName || caller.username || 'Bir arkadaşın') + ' seni arıyor',
+    data: { callId, callerUid, livekitRoomId: call.data().livekitRoomId, type: 'friendCall' },
+  });
+  return { blocked: false };
 });
