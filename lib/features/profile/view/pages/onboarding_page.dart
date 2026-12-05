@@ -53,7 +53,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 
   Future<void> _showAvatarOptions() async {
-    final l10n = AppLocalizations.of(context)!;
     const seeds = ['Luna', 'Atlas', 'Mira', 'Nova', 'Arin', 'Deniz', 'Ege', 'Ada'];
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -266,12 +265,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                     onTap: _showAvatarOptions,
                     child: CircleAvatar(
                       backgroundColor: Theme.of(context).colorScheme.secondary,
-                      backgroundImage: (state.profileImagePath == null)
-                          ? NetworkImage(
-                              ref.watch(userProfileImagePlaceholderUrlProvider),
-                            )
-                          : FileImage(File(state.profileImagePath!))
-                              as ImageProvider,
+                      backgroundImage: state.profileImagePath != null
+                          ? FileImage(File(state.profileImagePath!))
+                          : state.selectedAvatarUrl != null
+                              ? NetworkImage(state.selectedAvatarUrl!)
+                              : NetworkImage(
+                                  ref.watch(userProfileImagePlaceholderUrlProvider),
+                                ),
                       radius: UiSizes.width_80,
                       child: Align(
                         alignment: Alignment.bottomRight,
