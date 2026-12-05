@@ -168,6 +168,54 @@ service cloud.firestore {
       }
     }
 
+    // Room polls are shared only with current room participants.
+    match /roomPolls/{pollId} {
+      function pollRoomParticipant() {
+        return signedIn() &&
+          exists(/databases/$(database)/documents/rooms/$(resource.data.roomId)/participants/$(request.auth.uid));
+      }
+      allow read: if pollRoomParticipant();
+      allow create: if signedIn() &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.roomId is string &&
+        exists(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)/participants/$(request.auth.uid)) &&
+        request.resource.data.keys().hasOnly([
+          'pollId', 'roomId', 'question', 'options', 'createdBy', 'isClosed', 'createdAt'
+        ]) &&
+        request.resource.data.options is list &&
+        request.resource.data.options.size() >= 2 &&
+        request.resource.data.options.size() <= 10;
+      allow update: if pollRoomParticipant() &&
+        resource.data.createdBy == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isClosed']) &&
+        request.resource.data.isClosed is bool;
+      allow delete: if false;
+    }
+
+    match /roomPollVotes/{voteId} {
+      function voteRoomParticipant() {
+        return signedIn() &&
+          exists(/databases/$(database)/documents/rooms/$(resource.data.roomId)/participants/$(request.auth.uid));
+      }
+      allow read: if voteRoomParticipant();
+      allow create: if signedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.roomId is string &&
+        request.resource.data.pollId is string &&
+        exists(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)/participants/$(request.auth.uid)) &&
+        exists(/databases/$(database)/documents/roomPolls/$(request.resource.data.pollId)) &&
+        get(/databases/$(database)/documents/roomPolls/$(request.resource.data.pollId)).data.roomId == request.resource.data.roomId &&
+        request.resource.data.optionIndex is int &&
+        request.resource.data.keys().hasOnly(['pollId', 'roomId', 'uid', 'optionIndex']);
+      allow update: if voteRoomParticipant() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optionIndex']) &&
+        request.resource.data.optionIndex is int;
+      allow delete: if voteRoomParticipant() &&
+        resource.data.uid == request.auth.uid;
+    }
+
     match /userReports/{reportId} {
       allow create: if signedIn() &&
         request.resource.data.reporterUid == request.auth.uid;
