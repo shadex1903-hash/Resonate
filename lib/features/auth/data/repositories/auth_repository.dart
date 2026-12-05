@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_failure.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
@@ -142,6 +143,15 @@ class AuthRepository {
       await user.sendEmailVerification();
     } on firebase.FirebaseAuthException catch (e) {
       throw _mapException(e);
+    } on FirebaseException catch (e) {
+      // Authentication may already have created the account before the
+      // Firestore profile transaction fails. Keep the account recoverable:
+      // the next sign-in runs createProfileIfMissing again.
+      throw AuthFailure.unknown(
+        'Hesap oluşturuldu ancak kullanıcı profili kaydedilemedi '
+        '(Firestore: ${e.code}). İnternet bağlantısını ve Firestore '
+        'kurallarını kontrol edip aynı hesapla tekrar giriş yap.',
+      );
     }
   });
 
