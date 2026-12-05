@@ -19,6 +19,7 @@ FriendsRepository friendsRepository(Ref ref) => FriendsRepository(
 class FriendsRepository {
   FriendsRepository({
     FirebaseFirestore? firestore,
+    Functions? functions,
     TablesDB? tables,
     Realtime? realtime,
     FirebaseFunctions? firebaseFunctions,
