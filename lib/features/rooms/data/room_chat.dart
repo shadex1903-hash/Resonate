@@ -25,6 +25,7 @@ const _notificationDetails = NotificationDetails(android: _androidChannel);
 @riverpod
 class RoomChatMessages extends _$RoomChatMessages {
   StreamSubscription? _messageSub;
+  final List<({RoomMessage message, String action})> _messageBuffer = [];
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
@@ -38,60 +39,74 @@ class RoomChatMessages extends _$RoomChatMessages {
       await _messageSub?.cancel();
     });
 
-    final repo = ref.read(roomChatRepositoryProvider);
-    final messages = await repo.loadMessages(roomId);
+    _messageBuffer.clear();
+    // Subscribe before loading so messages arriving during the initial query
+    // are buffered and replayed after the initial state is available.
     _subscribe(roomId, roomName, isUpcoming);
-    return messages;
+    final messages = await ref.read(roomChatRepositoryProvider).loadMessages(roomId);
+    var initial = messages;
+    for (final event in _messageBuffer) {
+      initial = _applyMessageEvent(initial, event);
+    }
+    _messageBuffer.clear();
+    return initial;
   }
 
   void _subscribe(String roomId, String roomName, bool isUpcoming) {
     final repo = ref.read(roomChatRepositoryProvider);
     _messageSub = repo.messageStream(roomId).listen((event) {
       final current = state.value;
-      if (current == null) return;
+      if (current == null) {
+        _messageBuffer.add(event);
+        return;
+      }
+      final updated = _applyMessageEvent(current, event);
+      state = AsyncData(updated);
 
-      if (event.action == 'create') {
-        final existingIndex = current.indexWhere(
-          (m) => m.messageId == event.message.messageId,
-        );
-        final List<RoomMessage> list;
-        if (existingIndex >= 0) {
-          list = [...current];
-          list[existingIndex] = event.message;
-        } else {
-          list = [...current, event.message];
-        }
-        state = AsyncData(list);
-
-        final fromSelf =
-            event.message.creatorId == ref.read(requireUserProvider).uid;
-        if (!isUpcoming && !fromSelf) {
+      final fromSelf =
+          event.message.creatorId == ref.read(requireUserProvider).uid;
+      if (!isUpcoming && !fromSelf) {
+        if (event.action == 'create') {
           _notify(
             'Message received in $roomName',
             '${event.message.creatorName} said: ${event.message.content}',
           );
-        }
-      } else if (event.action == 'update') {
-        final updated = current.map((m) {
-          if (m.messageId != event.message.messageId) return m;
-          return m.copyWith(
-            content: event.message.content,
-            isEdited: event.message.isEdited,
-            isDeleted: event.message.isDeleted,
-          );
-        }).toList();
-        state = AsyncData(updated);
-
-        final fromSelf =
-            event.message.creatorId == ref.read(requireUserProvider).uid;
-        if (!isUpcoming && !fromSelf) {
+        } else if (event.action == 'update') {
           _notify(
             'Message Edited in $roomName',
-            '${event.message.creatorName} updated his message: ${event.message.content}',
+            '${event.message.creatorName} updated their message: ${event.message.content}',
           );
         }
       }
     });
+  }
+
+  List<RoomMessage> _applyMessageEvent(
+    List<RoomMessage> current,
+    ({RoomMessage message, String action}) event,
+  ) {
+    final index = current.indexWhere(
+      (message) => message.messageId == event.message.messageId,
+    );
+    if (event.action == 'create') {
+      if (index >= 0) {
+        final updated = [...current];
+        updated[index] = event.message;
+        return updated;
+      }
+      return [...current, event.message];
+    }
+    if (event.action == 'update' && index >= 0) {
+      final updated = [...current];
+      updated[index] = current[index].copyWith(
+        content: event.message.content,
+        isEdited: event.message.isEdited,
+        isDeleted: event.message.isDeleted,
+        status: event.message.status,
+      );
+      return updated;
+    }
+    return current;
   }
 
   void _notify(String title, String body) {
