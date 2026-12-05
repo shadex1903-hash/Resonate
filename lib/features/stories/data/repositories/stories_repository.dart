@@ -47,6 +47,10 @@ class StoriesRepository {
   final TablesDB? _tables;
   TablesDB get _legacyTables => _tables ??
       (throw StateError('Appwrite story fallback is unavailable; use Firebase story services.'));
+  Storage get _legacyStorage => _storage ??
+      (throw StateError('Appwrite story storage is unavailable; use Firebase Storage.'));
+  Functions get _legacyFunctions => _functions ??
+      (throw StateError('Appwrite story functions are unavailable; use Firebase Functions.'));
   final Storage? _storage;
   final Functions? _functions;
   final MeiliSearchClient? _meili;
@@ -71,7 +75,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchRecommendedStories(currentUid);
     try {
-      final result = await _tables!.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         // Newest first. Without an order Appwrite returns the oldest rows,
@@ -635,7 +639,7 @@ class StoriesRepository {
     // Notify followers
     if (user.followers.isNotEmpty) {
       try {
-        await _functions.createExecution(
+        await _legacyFunctions.createExecution(
           functionId: sendStoryNotificationFunctionID,
           body: json.encode({
             'creatorId': user.uid,
@@ -769,7 +773,7 @@ class StoriesRepository {
 
   Future<void> deleteChapter(Chapter chapter) async {
     try {
-      await _storage.deleteFile(
+      await _legacyStorage.deleteFile(
         bucketId: storyBucketId,
         fileId: chapter.chapterId,
       );
