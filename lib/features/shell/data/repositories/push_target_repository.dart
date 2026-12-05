@@ -52,17 +52,18 @@ class PushTargetRepository {
 
   Future<void> _saveToken(String uid, String token) async {
     final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
-    await _firestore
+    final reference = _firestore
         .collection('users')
         .doc(uid)
         .collection('pushTokens')
-        .doc(tokenId)
-        .set({
-          'token': token,
-          'platform': defaultTargetPlatform.name,
-          'updatedAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        .doc(tokenId);
+    final existing = await reference.get();
+    await reference.set({
+      'token': token,
+      'platform': defaultTargetPlatform.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   /// Removes only this account's registration. The device token remains valid
