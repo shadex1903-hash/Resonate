@@ -246,6 +246,10 @@ exports.verifyPlusPurchase = onCall({ secrets: [playServiceAccount] }, async (re
   if (linkedAccount !== expectedAccount) throw new HttpsError('permission-denied', 'Purchase is not linked to this ALPHA account.');
   if (!line || purchase.subscriptionState !== 'SUBSCRIPTION_STATE_ACTIVE' || !Number.isFinite(expiry) || expiry <= Date.now()) throw new HttpsError('permission-denied', 'No active verified Plus purchase.');
   await user(uid).set({ plusActive: true, plusProductId: productId, plusExpiresAt: Timestamp.fromMillis(expiry), plusPurchaseTokenHash: crypto.createHash('sha256').update(token).digest('hex'), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (purchase.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING') {
+    const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptions/';
+    await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(token) + ':acknowledge', method: 'POST', data: {} });
+  }
   return { active: true, expiresAt: new Date(expiry).toISOString() };
 });
 exports.expirePlusEntitlements = onSchedule('every 60 minutes', async () => {
