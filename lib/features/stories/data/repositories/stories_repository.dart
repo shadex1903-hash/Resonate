@@ -45,6 +45,8 @@ class StoriesRepository {
        _firebaseSocial = firebaseSocial;
 
   final TablesDB? _tables;
+  TablesDB get _legacyTables => _tables ??
+      (throw StateError('Appwrite story fallback is unavailable; use Firebase story services.'));
   final Storage? _storage;
   final Functions? _functions;
   final MeiliSearchClient? _meili;
@@ -90,7 +92,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchStoriesByCategory(category.name, currentUid);
     try {
-      final result = await _tables.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         queries: [
@@ -115,7 +117,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchCreatedStories(creatorId, viewerUid: viewerUid);
     try {
-      final result = await _tables.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         queries: [Query.equal('creatorId', creatorId)],
@@ -131,7 +133,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchLikedStories(uid, viewerUid: viewerUid);
     try {
-      final likeDocs = await _tables.listRows(
+      final likeDocs = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: likeTableId,
         queries: [
@@ -162,7 +164,7 @@ class StoriesRepository {
     for (var i = 0; i < ids.length; i += _pageSize) {
       final end = i + _pageSize > ids.length ? ids.length : i + _pageSize;
       final chunk = ids.sublist(i, end);
-      final result = await _tables.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         queries: [Query.equal(r'$id', chunk), Query.limit(chunk.length)],
@@ -222,7 +224,7 @@ class StoriesRepository {
   Future<List<Chapter>> fetchChaptersForStory(String storyId) async {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchStoryChapters(storyId);
-    final result = await _tables.listRows(
+    final result = await _legacyTables.listRows(
       databaseId: databaseId,
       tableId: chapterTableId,
       queries: [Query.equal('storyId', storyId)],
@@ -246,7 +248,7 @@ class StoriesRepository {
   Future<int> fetchLikesCount(String storyId) async {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchLikesCount(storyId);
-    final doc = await _tables.getRow(
+    final doc = await _legacyTables.getRow(
       databaseId: databaseId,
       tableId: storyTableId,
       rowId: storyId,
@@ -260,7 +262,7 @@ class StoriesRepository {
   Future<bool> checkIfStoryLikedByUser(String storyId, String uid) async {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.checkIfStoryLikedByUser(storyId, uid);
-    final result = await _tables.listRows(
+    final result = await _legacyTables.listRows(
       databaseId: databaseId,
       tableId: likeTableId,
       queries: [
@@ -273,14 +275,14 @@ class StoriesRepository {
   Future<LiveChapterModel?> fetchLiveChapterForStory(String storyId) async {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchLiveChapterForStory(storyId);
-    final liveDocs = await _tables.listRows(
+    final liveDocs = await _legacyTables.listRows(
       databaseId: databaseId,
       tableId: liveChaptersTableId,
       queries: [Query.equal('storyId', storyId)],
     );
     if (liveDocs.rows.isEmpty) return null;
 
-    final attendeesDoc = await _tables.getRow(
+    final attendeesDoc = await _legacyTables.getRow(
       databaseId: databaseId,
       tableId: liveChapterAttendeesTableId,
       rowId: liveDocs.rows.first.$id,
@@ -316,7 +318,7 @@ class StoriesRepository {
     }
 
     try {
-      final result = await _tables.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         queries: [
@@ -386,7 +388,7 @@ class StoriesRepository {
             .toList();
       }
 
-      final result = await _tables.listRows(
+      final result = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: usersTableID,
         queries: [
@@ -413,7 +415,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.likeStory(story.storyId);
     try {
-      await _tables.createRow(
+      await _legacyTables.createRow(
         databaseId: databaseId,
         tableId: likeTableId,
         rowId: ID.unique(),
@@ -428,7 +430,7 @@ class StoriesRepository {
       throw StoriesFailure.unknown(e.message ?? 'Failed to like story');
     }
     try {
-      await _tables.incrementRowColumn(
+      await _legacyTables.incrementRowColumn(
         databaseId: databaseId,
         tableId: storyTableId,
         rowId: story.storyId,
@@ -444,7 +446,7 @@ class StoriesRepository {
   Future<void> _notifyLiked(Story story, String likerUid) async {
     if (story.creatorId == likerUid) return; // no self-notifications
     try {
-      final liker = await _tables.getRow(
+      final liker = await _legacyTables.getRow(
         databaseId: databaseId,
         tableId: usersTableID,
         rowId: likerUid,
@@ -478,7 +480,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.unlikeStory(story.storyId);
     try {
-      final likeDocs = await _tables.listRows(
+      final likeDocs = await _legacyTables.listRows(
         databaseId: databaseId,
         tableId: likeTableId,
         queries: [
@@ -492,12 +494,12 @@ class StoriesRepository {
       );
       // Nothing to undo, so the counter stays where it is.
       if (likeDocs.rows.isEmpty) return;
-      await _tables.deleteRow(
+      await _legacyTables.deleteRow(
         databaseId: databaseId,
         tableId: likeTableId,
         rowId: likeDocs.rows.first.$id,
       );
-      await _tables.decrementRowColumn(
+      await _legacyTables.decrementRowColumn(
         databaseId: databaseId,
         tableId: storyTableId,
         rowId: story.storyId,
@@ -607,7 +609,7 @@ class StoriesRepository {
     await pushChaptersToStory(chapters, storyId);
 
     try {
-      await _tables.createRow(
+      await _legacyTables.createRow(
         databaseId: databaseId,
         tableId: storyTableId,
         rowId: storyId,
@@ -683,7 +685,7 @@ class StoriesRepository {
       };
 
       try {
-        await _tables.createRow(
+        await _legacyTables.createRow(
           databaseId: databaseId,
           tableId: chapterTableId,
           rowId: chapter.chapterId,
@@ -692,7 +694,7 @@ class StoriesRepository {
       } on AppwriteException catch (e) {
         if (e.code == 409) {
           log("Chapter row '${chapter.chapterId}' already exists; updating it");
-          await _tables.updateRow(
+          await _legacyTables.updateRow(
             databaseId: databaseId,
             tableId: chapterTableId,
             rowId: chapter.chapterId,
@@ -718,7 +720,7 @@ class StoriesRepository {
     try {
       final all = await fetchChaptersForStory(storyId);
       final total = all.fold(0, (sum, c) => sum + c.playDuration);
-      await _tables.updateRow(
+      await _legacyTables.updateRow(
         databaseId: databaseId,
         tableId: storyTableId,
         rowId: storyId,
@@ -755,7 +757,7 @@ class StoriesRepository {
     }
 
     try {
-      await _tables.deleteRow(
+      await _legacyTables.deleteRow(
         databaseId: databaseId,
         tableId: storyTableId,
         rowId: story.storyId,
@@ -783,7 +785,7 @@ class StoriesRepository {
       log("Failed to delete chapter audio file: ${e.message}");
     }
     try {
-      await _tables.deleteRow(
+      await _legacyTables.deleteRow(
         databaseId: databaseId,
         tableId: chapterTableId,
         rowId: chapter.chapterId,
@@ -794,7 +796,7 @@ class StoriesRepository {
   }
 
   Future<void> _deleteAllStoryLikes(String storyId) async {
-    final likeDocs = await _tables.listRows(
+    final likeDocs = await _legacyTables.listRows(
       databaseId: databaseId,
       tableId: likeTableId,
       queries: [
@@ -805,7 +807,7 @@ class StoriesRepository {
     );
     await Future.wait([
       for (final like in likeDocs.rows)
-        _tables.deleteRow(
+        _legacyTables.deleteRow(
           databaseId: databaseId,
           tableId: likeTableId,
           rowId: like.$id,
