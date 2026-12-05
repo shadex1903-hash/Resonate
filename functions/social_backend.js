@@ -448,7 +448,7 @@ exports.joinPairLiveKitRoom = onCall({
     if (!room.exists) {
       tx.create(roomRef, {
         name: roomName, description: 'Private pair voice session',
-        ownerUid: pair.data().uid1, capacity: 2, participantCount: 0,
+        ownerUid: pair.data().uid1, capacity: 2, participantCount: 1,
         isPrivate: true, status: 'live', tags: [],
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
         reportedUsers: [],
@@ -462,14 +462,17 @@ exports.joinPairLiveKitRoom = onCall({
         isSpeaker: true, isMicOn: false, hasRequestedToBeSpeaker: false,
         joinedAt: FieldValue.serverTimestamp(),
       });
-      tx.set(roomRef, { participantCount: currentCount + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      if (room.exists) tx.update(roomRef, { participantCount: currentCount + 1, updatedAt: FieldValue.serverTimestamp() });
     }
   });
   const token = await createParticipantToken({ roomName, uid });
   return { ...token, myDocId: uid };
 });
 
-exports.cleanupPairLiveKitRoom = onDocumentDeleted('activePairs/{pairId}', async (event) => {
+exports.cleanupPairLiveKitRoom = onDocumentDeleted({
+  document: 'activePairs/{pairId}',
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (event) => {
   const roomId = event.params.pairId;
   const roomRef = db.collection('rooms').doc(roomId);
   try {
