@@ -148,12 +148,12 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             snackbarDuration: 2,
           );
         }
-      } catch (_) {
+      } catch (error) {
         if (!mounted || generation != _usernameCheckGeneration) return;
         notifier.setUsernameAvailable(false);
         customSnackbar(
-          'Bağlantı hatası',
-          'Kullanıcı adı şu anda kontrol edilemiyor. İnternetini kontrol edip tekrar dene.',
+          'Kullanıcı adı kontrol edilemedi',
+          'Ayrıntı: $error',
           LogType.error,
           snackbarDuration: 3,
         );
