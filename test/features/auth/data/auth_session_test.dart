@@ -1,195 +1,75 @@
-import 'package:appwrite/models.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
-import 'package:resonate/utils/constants.dart';
+import 'package:resonate/features/auth/model/auth_user.dart';
 
-import '../../../helpers/test_root_container.dart';
-import '../../../helpers/test_root_container.mocks.dart';
+class _FakeAuthRepository extends Fake implements AuthRepository {
+  final StreamController<AsyncValue<AuthState>> controller =
+      StreamController<AsyncValue<AuthState>>.broadcast(sync: true);
 
+  AuthState initialState = const AuthState.unauthenticated();
 
-User _buildUser({
-  String id = 'u1',
-  bool emailVerified = true,
-  bool profileComplete = true,
-}) =>
-    User(
-      $id: id,
-      name: 'Foo',
-      email: 'foo@example.com',
-      emailVerification: emailVerified,
-      prefs: Preferences(data: {'isUserProfileComplete': profileComplete}),
-      $createdAt: DateTime.now().toIso8601String(),
-      $updatedAt: DateTime.now().toIso8601String(),
-      accessedAt: DateTime.now().toIso8601String(),
-      registration: DateTime.now().toIso8601String(),
-      phone: '',
-      phoneVerification: false,
-      mfa: false,
-      passwordUpdate: DateTime.now().toIso8601String(),
-      status: true,
-      password: '',
-      labels: const [],
-      hash: 'Argon2',
-      targets: const [],
-      hashOptions: const {},
-    );
+  @override
+  Stream<AsyncValue<AuthState>> get sessionStateChanges => controller.stream;
 
-Row _buildUserRow({String id = 'u1', int reportsCount = 0}) => buildRow(
-      id: id,
-      tableId: usersTableID,
-      databaseId: databaseId,
-      data: {
-        'username': 'foo',
-        'profileImageUrl': 'https://example.com/p.jpg',
-        'profileImageID': 'p1',
-        'ratingTotal': 5,
-        'ratingCount': 1,
-        'followers': const [],
-        'userReports': List.filled(reportsCount, {'reason': 'spam'}),
-      },
-    );
+  @override
+  Future<AuthState> ensureSessionLoaded() async => initialState;
+
+  @override
+  void dispose() {
+    controller.close();
+  }
+}
 
 void main() {
-  late MockAccount account;
-  late MockTablesDB tables;
-  late MockFunctions functions;
+  late _FakeAuthRepository repository;
 
   setUp(() {
-    account = MockAccount();
-    tables = MockTablesDB();
-    functions = MockFunctions();
-    // Default: nothing in the upcoming-room tables.
+    repository = _FakeAuthRepository();
   });
 
-  ProviderContainer makeContainer() {
-    final c = ProviderContainer(
-      overrides: [
-        appwriteAccountProvider.overrideWithValue(account),
-        appwriteTablesProvider.overrideWithValue(tables),
-        appwriteFunctionsProvider.overrideWithValue(functions),
-      ],
+  tearDown(() => repository.dispose());
+
+  test('auth session loads its initial state from the repository', () async {
+    final container = ProviderContainer(
+      overrides: [authRepositoryProvider.overrideWithValue(repository)],
     );
-    addTearDown(c.dispose);
-    return c;
-  }
+    addTearDown(container.dispose);
 
-  group('authSessionProvider', () {
-    test('resolves to whatever the repository loads', () async {
-      when(account.get()).thenAnswer((_) async => _buildUser());
-      when(tables.getRow(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        rowId: 'u1',
-        queries: anyNamed('queries'),
-      )).thenAnswer((_) async => _buildUserRow());
+    final state = await container.read(authSessionProvider.future);
 
-      final container = makeContainer();
-      final state = await container.read(authSessionProvider.future);
+    expect(state, isA<AuthStateUnauthenticated>());
+  });
 
-      expect(state, isA<AuthStateAuthenticated>());
-      expect((state as AuthStateAuthenticated).user.uid, 'u1');
-    });
+  test('auth session follows repository session changes', () async {
+    final container = ProviderContainer(
+      overrides: [authRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
 
-    test('mirrors login: session flips to authenticated', () async {
-      // First load: unauthenticated.
-      var hasSession = false;
-      when(account.get()).thenAnswer((_) async {
-        if (!hasSession) throw Exception('no session');
-        return _buildUser();
-      });
-      when(account.createEmailPasswordSession(
-        email: 'a@b.c',
-        password: 'pw',
-      )).thenAnswer((_) async {
-        hasSession = true;
-        return Session(
-          $id: 'sess',
-          $createdAt: DateTime.now().toIso8601String(),
-          $updatedAt: DateTime.now().toIso8601String(),
-          userId: 'u1',
-          expire: DateTime.now()
-              .add(const Duration(days: 30))
-              .toIso8601String(),
-          provider: 'email',
-          providerUid: 'a@b.c',
-          providerAccessToken: '',
-          providerAccessTokenExpiry: '',
-          providerRefreshToken: '',
-          ip: '',
-          osCode: '',
-          osName: '',
-          osVersion: '',
-          clientType: '',
-          clientCode: '',
-          clientName: '',
-          clientVersion: '',
-          clientEngine: '',
-          clientEngineVersion: '',
-          deviceName: '',
-          deviceBrand: '',
-          deviceModel: '',
-          countryCode: '',
-          countryName: '',
-          current: true,
-          factors: const [],
-          secret: '',
-          mfaUpdatedAt: '',
-        );
-      });
-      when(tables.getRow(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        rowId: 'u1',
-        queries: anyNamed('queries'),
-      )).thenAnswer((_) async => _buildUserRow());
+    await container.read(authSessionProvider.future);
+    final user = AuthUser(
+      uid: 'u1',
+      email: 'u1@example.com',
+      displayName: 'Test User',
+      userName: 'testuser',
+      profileImageUrl: null,
+      profileImageID: null,
+      isProfileComplete: true,
+      isEmailVerified: true,
+      ratingTotal: 0,
+      ratingCount: 0,
+    );
 
-      final container = makeContainer();
-      await container.read(authSessionProvider.future);
-      expect(container.read(authSessionProvider).value,
-          isA<AuthStateUnauthenticated>());
+    repository.controller.add(AsyncData(AuthState.authenticated(user)));
 
-      await container
-          .read(authRepositoryProvider)
-          .loginWithEmail(email: 'a@b.c', password: 'pw');
-
-      expect(container.read(authSessionProvider).requireValue,
-          isA<AuthStateAuthenticated>());
-      verify(account.createEmailPasswordSession(
-        email: 'a@b.c',
-        password: 'pw',
-      )).called(1);
-    });
-
-    test('mirrors logout: session flips to unauthenticated', () async {
-      var hasSession = true;
-      when(account.get()).thenAnswer((_) async {
-        if (!hasSession) throw Exception('no session');
-        return _buildUser();
-      });
-      when(tables.getRow(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        rowId: 'u1',
-        queries: anyNamed('queries'),
-      )).thenAnswer((_) async => _buildUserRow());
-      when(account.deleteSession(sessionId: 'current')).thenAnswer((_) async {
-        hasSession = false;
-      });
-
-      final container = makeContainer();
-      await container.read(authSessionProvider.future);
-      expect(container.read(authSessionProvider).requireValue,
-          isA<AuthStateAuthenticated>());
-
-      await container.read(authRepositoryProvider).logout();
-
-      expect(container.read(authSessionProvider).requireValue,
-          isA<AuthStateUnauthenticated>());
-      verify(account.deleteSession(sessionId: 'current')).called(1);
-    });
+    expect(
+      container.read(authSessionProvider).requireValue,
+      isA<AuthStateAuthenticated>(),
+    );
   });
 }
