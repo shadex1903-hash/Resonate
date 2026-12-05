@@ -59,7 +59,7 @@ class NotificationService {
       unawaited(show(
         title: title,
         body: body,
-        payload: message.data.isEmpty ? null : message.data.toString(),
+        payload: message.data.isEmpty ? null : jsonEncode(message.data),
       ));
     });
   }
@@ -94,7 +94,7 @@ class NotificationService {
     String? payload,
   }) async {
     await _plugin.show(
-      id: 0,
+      id: DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
       title: title,
       body: body,
       notificationDetails: _details,
