@@ -820,10 +820,20 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
     usage.extensions = used + 1;
     const seconds = plus ? PLUS_EXTENSION_SECONDS : 250;
     tx.set(accountRef, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    const currentSpeakerExpiry = target.data().speakerExpiresAt?.toMillis?.() || Date.now();
+    const nextSpeakerExpiry = Timestamp.fromMillis(Math.max(Date.now(), currentSpeakerExpiry) + seconds * 1000);
     tx.update(targetRef, {
       timeRemainingSeconds: FieldValue.increment(seconds),
+      ...(target.data().isSpeaker === true ? { speakerExpiresAt: nextSpeakerExpiry } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    if (room.data().ownerUid === targetUid) {
+      const currentHostExpiry = room.data().hostExpiresAt?.toMillis?.() || Date.now();
+      tx.update(roomRef, {
+        hostExpiresAt: Timestamp.fromMillis(Math.max(Date.now(), currentHostExpiry) + seconds * 1000),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
     return { secondsAdded: seconds, used: usage.extensions, limit, targetUid };
   });
 });
