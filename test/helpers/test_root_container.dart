@@ -33,6 +33,7 @@ import 'package:resonate/features/activity_status/data/my_activity_status.dart';
 import 'package:resonate/features/activity_status/data/user_activity_status.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
+import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
 import 'package:resonate/utils/enums/friend_request_status.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
@@ -807,6 +808,10 @@ Future<ProviderContainer> installTestRootContainer({
         appwriteRealtimeProvider.overrideWithValue(realtime),
       firestoreProvider.overrideWithValue(firestore ?? FakeFirebaseFirestore()),
       firebaseSocialRepositoryProvider.overrideWithValue(FakeFirebaseSocialRepository()),
+      if (tables != null && storage != null && functions != null)
+        storiesRepositoryProvider.overrideWithValue(
+          StoriesRepository(tables: tables, storage: storage, functions: functions),
+        ),
       ...overrides,
     ],
   );
