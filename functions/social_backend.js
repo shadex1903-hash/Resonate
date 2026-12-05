@@ -200,3 +200,68 @@ exports.expirePlusEntitlements = onSchedule('every 60 minutes', async () => {
   docs.docs.forEach((d) => batch.update(d.ref, { plusActive: false, plusExpiredAt: FieldValue.serverTimestamp() }));
   await batch.commit();
 });
+
+
+const DEFAULT_GIFTS = [
+  { name: 'Gül', priceGold: 10, emoji: '🌹', active: true, sort: 1 },
+  { name: 'Kahve', priceGold: 25, emoji: '☕', active: true, sort: 2 },
+  { name: 'Kalp', priceGold: 50, emoji: '💜', active: true, sort: 3 },
+  { name: 'Yıldız', priceGold: 100, emoji: '⭐', active: true, sort: 4 },
+  { name: 'Taç', priceGold: 500, emoji: '👑', active: true, sort: 5 },
+];
+
+exports.listGiftCatalogue = onCall(async (request) => {
+  uidOf(request);
+  const collection = db.collection('giftCatalogue');
+  const existing = await collection.get();
+  if (existing.empty) {
+    const batch = db.batch();
+    DEFAULT_GIFTS.forEach((gift, index) => {
+      batch.set(collection.doc(['rose', 'coffee', 'heart', 'star', 'crown'][index]), gift);
+    });
+    await batch.commit();
+  }
+  const snapshot = await collection.where('active', '==', true).orderBy('sort').get();
+  return { gifts: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+});
+
+exports.purchaseCurrencyPack = onCall({ secrets: [playServiceAccount] }, async (request) => {
+  const uid = uidOf(request);
+  const productId = required(request.data?.productId, 'productId', 100);
+  const purchaseToken = required(request.data?.purchaseToken, 'purchaseToken', 4096);
+  const packs = {
+    alpha_gold_100: { currency: 'goldBalance', amount: 100 },
+    alpha_gold_500: { currency: 'goldBalance', amount: 500 },
+    alpha_gold_1200: { currency: 'goldBalance', amount: 1200 },
+    alpha_crystal_50: { currency: 'crystalBalance', amount: 50 },
+    alpha_crystal_250: { currency: 'crystalBalance', amount: 250 },
+  };
+  const pack = packs[productId];
+  if (!pack) throw new HttpsError('invalid-argument', 'Unknown currency pack.');
+  let credentials;
+  try { credentials = JSON.parse(playServiceAccount.value()); }
+  catch (_) { throw new HttpsError('failed-precondition', 'Play credentials not configured.'); }
+  const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/androidpublisher'] });
+  const client = await auth.getClient();
+  const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/products/';
+  const tokenPath = encodeURIComponent(purchaseToken);
+  const verified = await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath, method: 'GET' });
+  if (Number(verified.data.purchaseState) !== 0) {
+    throw new HttpsError('permission-denied', 'Google Play purchase is not completed.');
+  }
+  const tokenHash = crypto.createHash('sha256').update(purchaseToken).digest('hex');
+  const receiptRef = db.collection('verifiedPurchases').doc(tokenHash);
+  const walletRef = user(uid);
+  await db.runTransaction(async (tx) => {
+    const [receipt, wallet] = await Promise.all([tx.get(receiptRef), tx.get(walletRef)]);
+    if (receipt.exists) {
+      if (receipt.data().uid !== uid) throw new HttpsError('already-exists', 'Purchase token already used.');
+      return;
+    }
+    if (!wallet.exists) throw new HttpsError('not-found', 'Profile not found.');
+    tx.set(receiptRef, { uid, productId, currency: pack.currency, amount: pack.amount, createdAt: FieldValue.serverTimestamp() });
+    tx.set(walletRef, { [pack.currency]: FieldValue.increment(pack.amount), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+  await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath + ':consume', method: 'POST' });
+  return { currency: pack.currency, amount: pack.amount };
+});
