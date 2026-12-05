@@ -2,8 +2,6 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/rooms/data/room_polls.dart';
-import 'package:resonate/features/rooms/model/poll.dart';
-import 'package:resonate/features/rooms/model/poll_vote.dart';
 
 import '../../../helpers/test_root_container.dart';
 
