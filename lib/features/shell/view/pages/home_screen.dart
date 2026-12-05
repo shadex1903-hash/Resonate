@@ -77,13 +77,89 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(UiSizes.width_16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF35116F),
+                          Color(0xFF171B4B),
+                          Color(0xFF101633),
+                        ],
+                      ),
+                      border: Border.all(color: const Color(0xFF7045D8), width: 0.8),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x553D16A8),
+                          blurRadius: 22,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ALPHA',
+                                style: TextStyle(
+                                  color: const Color(0xFFC6A4FF),
+                                  fontSize: UiSizes.size_12,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                              SizedBox(height: UiSizes.height_5),
+                              Text(
+                                'Yeni sesler, yeni bağlantılar',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: UiSizes.size_17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: UiSizes.height_4),
+                              Text(
+                                'Sana uygun canlı sohbet odalarına katıl.',
+                                style: TextStyle(
+                                  color: const Color(0xFFC0C8E8),
+                                  fontSize: UiSizes.size_12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: UiSizes.width_52,
+                          height: UiSizes.height_52,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF6B35F5).withValues(alpha: 0.22),
+                            border: Border.all(color: const Color(0xFF9B70FF)),
+                          ),
+                          child: const Icon(
+                            Icons.graphic_eq_rounded,
+                            color: Color(0xFFBCA0FF),
+                            size: 28,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: UiSizes.height_18),
                   CustomAppBarLiveRoom(
                     isLiveSelected: isLiveSelected,
                     onTabSelected: _selectTab,
                     onSearchTapped: () =>
                         setState(() => _showSearchOverlay = true),
                   ),
-                  SizedBox(height: UiSizes.height_16),
+                  SizedBox(height: UiSizes.height_12),
                   Expanded(
                     child: PageView(
                       controller: _pageController,
@@ -162,7 +238,7 @@ class CustomAppBarLiveRoom extends StatelessWidget {
             style: TextStyle(
               color: isLiveSelected
                   ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onTertiary,
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
