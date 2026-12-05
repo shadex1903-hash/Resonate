@@ -2,7 +2,6 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/rooms/data/repositories/upcoming_rooms_repository.dart';
 
-import '../../../helpers/test_root_container.mocks.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
