@@ -557,6 +557,13 @@ class StoriesRepository {
     required String audioFilePath,
     required String lyrics,
   }) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) {
+      return firebase.buildRecordedChapter(
+        chapterId: chapterId, title: title, description: description,
+        coverImgPath: coverImgPath, audioFilePath: audioFilePath, lyrics: lyrics,
+      );
+    }
     final metadata = readMetadata(io.File(audioFilePath));
     final playDuration = metadata.duration?.inMilliseconds ?? 0;
     final primaryColor = await _tintForCover(coverImgPath);
@@ -582,6 +589,14 @@ class StoriesRepository {
     required List<Chapter> chapters,
     List<String> tags = const [],
   }) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) {
+      await firebase.createStory(
+        title: title, description: description, category: category.name,
+        coverPath: coverImgRef, chapters: chapters, tags: normalizeStoryTags(tags),
+      );
+      return;
+    }
     final storyId = ID.unique();
     var coverImgUrl = coverImgRef;
     Color primaryColor;
@@ -702,6 +717,11 @@ class StoriesRepository {
     List<Chapter> chapters,
     String storyId,
   ) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) {
+      await firebase.addChaptersToStory(chapters, storyId);
+      return;
+    }
     await pushChaptersToStory(chapters, storyId);
     try {
       final all = await fetchChaptersForStory(storyId);
@@ -718,6 +738,11 @@ class StoriesRepository {
   }
 
   Future<void> deleteStory(Story story) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) {
+      await firebase.deleteStory(story.storyId);
+      return;
+    }
     try {
       await _storage.deleteFile(bucketId: storyBucketId, fileId: story.storyId);
     } on AppwriteException catch (e) {
