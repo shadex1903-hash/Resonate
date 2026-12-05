@@ -1,7 +1,7 @@
-import 'dart:async';
-
 import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/friends/model/friends_failure.dart';
 import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
@@ -13,85 +13,66 @@ part 'generated/pair_chat_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 PairChatRepository pairChatRepository(Ref ref) => PairChatRepository(
-  tables: ref.watch(appwriteTablesProvider),
-  realtime: ref.watch(appwriteRealtimeProvider),
+  firestore: ref.watch(firestoreProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
+  tables: ref.watch(appwriteTablesProvider),
 );
 
 class PairChatRepository {
   PairChatRepository({
-    required TablesDB tables,
-    required Realtime realtime,
+    FirebaseFirestore? firestore,
     required RoomJoinService roomJoin,
-  }) : _tables = tables,
-       _realtime = realtime,
-       _roomJoin = roomJoin;
+    TablesDB? tables,
+    Realtime? realtime,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _roomJoin = roomJoin,
+       _legacyTables = tables;
 
-  final TablesDB _tables;
-  final Realtime _realtime;
+  final FirebaseFirestore _firestore;
   final RoomJoinService _roomJoin;
+  // Rating writes remain on the existing trusted backend until a server-side
+  // Firebase rating endpoint is deployed; matchmaking state is Firestore.
+  final TablesDB? _legacyTables;
 
-  static String activePairsChannel() =>
-      'databases.$databaseId.tables.$activePairsTableId.rows';
+  CollectionReference<Map<String, dynamic>> get _requests =>
+      _firestore.collection('pairRequests');
+  CollectionReference<Map<String, dynamic>> get _activePairs =>
+      _firestore.collection('activePairs');
 
-  Future<String> createPairRequest({
-    required Map<String, dynamic> data,
-  }) async {
-    try {
-      final requestDoc = await _tables.createRow(
-        databaseId: databaseId,
-        tableId: pairRequestTableId,
-        rowId: ID.unique(),
-        data: data,
-      );
-      return requestDoc.$id;
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
+  Future<String> createPairRequest({required Map<String, dynamic> data}) async {
+    final uid = data['uid'];
+    if (uid is! String || uid.isEmpty) {
+      throw ArgumentError('Pair request requires an authenticated uid.');
     }
+    final request = await _requests.add({
+      ...data,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return request.id;
   }
 
-  Future<void> convertRequestToRandom(String requestDocId) async {
-    try {
-      await _tables.updateRow(
-        databaseId: databaseId,
-        tableId: pairRequestTableId,
-        rowId: requestDocId,
-        data: <String, dynamic>{'isRandom': true},
-      );
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
-  }
+  Future<void> convertRequestToRandom(String requestDocId) =>
+      _requests.doc(requestDocId).update({
+        'isRandom': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
 
-  Future<void> deletePairRequest(String requestDocId) async {
-    try {
-      await _tables.deleteRow(
-        databaseId: databaseId,
-        tableId: pairRequestTableId,
-        rowId: requestDocId,
-      );
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
-  }
+  Future<void> deletePairRequest(String requestDocId) =>
+      _requests.doc(requestDocId).delete();
 
   Future<List<ResonateUser>> listOnlineUsers({required String excludeUid}) async {
-    final result = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: pairRequestTableId,
-      queries: [
-        Query.notEqual('uid', excludeUid),
-        Query.notEqual('isAnonymous', true),
-        Query.limit(100),
-      ],
-    );
-
+    final result = await _requests
+        .where('isAnonymous', isEqualTo: false)
+        .limit(100)
+        .get();
     final users = <ResonateUser>[];
-    for (final doc in result.rows) {
+    for (final doc in result.docs) {
+      if (doc.data()['uid'] == excludeUid) continue;
       try {
-        users.add(ResonateUser.fromJson({...doc.data, 'docId': doc.$id}));
+        users.add(ResonateUser.fromJson({...doc.data(), 'docId': doc.id}));
       } catch (_) {
-        // Skip rows that have missing/malformed fields.
+        // Skip rows that have missing/malformed profile fields.
       }
     }
     return users;
@@ -105,37 +86,20 @@ class PairChatRepository {
     String? requestDocId1,
     String? requestDocId2,
   }) async {
-    try {
-      await _tables.createRow(
-        databaseId: databaseId,
-        tableId: activePairsTableId,
-        rowId: ID.unique(),
-        data: <String, dynamic>{
-          'uid1': uid1,
-          'uid2': uid2,
-          'userName1': userName1,
-          'userName2': userName2,
-          'userDocId1': requestDocId1,
-          'userDocId2': requestDocId2,
-        },
-      );
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
+    if (uid1 == uid2) throw ArgumentError('Cannot pair a user with themselves.');
+    await _activePairs.add({
+      'uid1': uid1,
+      'uid2': uid2,
+      'userName1': userName1,
+      'userName2': userName2,
+      'userDocId1': requestDocId1,
+      'userDocId2': requestDocId2,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
-  // Deleting an already-deleted pair is fine — the other side ended first.
   Future<void> deleteActivePair(String activePairDocId) async {
-    try {
-      await _tables.deleteRow(
-        databaseId: databaseId,
-        tableId: activePairsTableId,
-        rowId: activePairDocId,
-      );
-    } on AppwriteException catch (e) {
-      if (e.code == 404 || e.type == 'document_not_found') return;
-      throw FriendsFailure.fromAppwrite(e);
-    }
+    await _activePairs.doc(activePairDocId).delete();
   }
 
   Future<void> updateUserRating({
@@ -143,47 +107,26 @@ class PairChatRepository {
     required double ratingTotal,
     required int ratingCount,
   }) async {
-    try {
-      await _tables.updateRow(
-        databaseId: databaseId,
-        tableId: usersTableID,
-        rowId: uid,
-        data: <String, dynamic>{
-          'ratingTotal': ratingTotal,
-          'ratingCount': ratingCount,
-        },
-      );
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
+    final tables = _legacyTables;
+    if (tables == null) {
+      throw StateError('Rating updates require the trusted rating backend.');
     }
+    await tables.updateRow(
+      databaseId: databaseId,
+      tableId: usersTableID,
+      rowId: uid,
+      data: <String, dynamic>{
+        'ratingTotal': ratingTotal,
+        'ratingCount': ratingCount,
+      },
+    );
   }
 
-  Stream<RealtimeMessage> activePairsStream() {
-    final subscription = _realtime.subscribe([activePairsChannel()]);
-    final controller = StreamController<RealtimeMessage>();
-    final sub = subscription.stream.listen((event) {
-      if (event.payload.isNotEmpty) controller.add(event);
-    });
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
-  }
+  Stream<QuerySnapshot<Map<String, dynamic>>> activePairsStream() =>
+      _activePairs.snapshots();
 
-  Stream<RealtimeMessage> pairRequestsStream() {
-    final channel = 'databases.$databaseId.tables.$pairRequestTableId.rows';
-    final subscription = _realtime.subscribe([channel]);
-    final controller = StreamController<RealtimeMessage>();
-    final sub = subscription.stream.listen((event) {
-      if (event.payload.isNotEmpty) controller.add(event);
-    });
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
-  }
+  Stream<QuerySnapshot<Map<String, dynamic>>> pairRequestsStream() =>
+      _requests.snapshots();
 
   Future<({String liveKitUri, String roomToken})> pairJoinInfo({
     required String roomId,
