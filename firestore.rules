@@ -9,6 +9,22 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    function canAccessRoomChat(roomId) {
+      let participantPath = /databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid);
+      let upcomingPath = /databases/$(database)/documents/upcomingRooms/$(roomId);
+      let subscriberPath = /databases/$(database)/documents/upcomingRooms/$(roomId)/subscribers/$(request.auth.uid);
+      return signedIn() && (
+        exists(participantPath) ||
+        (
+          exists(upcomingPath) &&
+          (
+            get(upcomingPath).data.creatorUid == request.auth.uid ||
+            exists(subscriberPath)
+          )
+        )
+      );
+    }
+
     function validUserProfile() {
       return request.resource.data.keys().hasOnly([
         'uid', 'email', 'displayName', 'username', 'photoUrl',
@@ -120,13 +136,21 @@ service cloud.firestore {
                 get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity
             )
           );
-        allow update, delete: if owns(uid) ||
+        allow update: if
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid ||
+          (
+            owns(uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'isMicOn', 'hasRequestedToBeSpeaker'
+            ])
+          );
+        allow delete: if owns(uid) ||
           get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid;
       }
 
       match /messages/{messageId} {
-        allow read: if signedIn();
-        allow create: if signedIn() &&
+        allow read: if canAccessRoomChat(roomId);
+        allow create: if canAccessRoomChat(roomId) &&
           request.resource.data.creatorId == request.auth.uid &&
           request.resource.data.keys().hasOnly([
             'roomId', 'messageId', 'creatorId', 'creatorUsername',
