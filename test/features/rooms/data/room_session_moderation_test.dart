@@ -118,16 +118,14 @@ void main() {
         .data()!;
     expect(updated['isModerator'], true);
     expect(updated['isSpeaker'], true);
-    expect(moderationFunctions.calls, [
-      (
-        name: 'moderateRoomParticipant',
-        data: <String, dynamic>{
-          'roomId': _roomId,
-          'targetUid': 'guest',
-          'action': 'moderator',
-        },
-      ),
-    ]);
+    expect(moderationFunctions.calls, hasLength(1));
+    final call = moderationFunctions.calls.single;
+    expect(call.name, 'moderateRoomParticipant');
+    expect(call.data, <String, dynamic>{
+      'roomId': _roomId,
+      'targetUid': 'guest',
+      'action': 'moderator',
+    });
   });
 
   test('kicking a participant uses the trusted callable and removes membership', () async {
