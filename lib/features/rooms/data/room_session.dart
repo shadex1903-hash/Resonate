@@ -93,7 +93,7 @@ class RoomSession extends _$RoomSession {
         DocumentChangeType.removed => 'delete',
       };
       final payload = <String, dynamic>{
-        ...change.doc.data(),
+        ...(change.doc.data() ?? const <String, dynamic>{}),
         'uid': change.doc.id,
       };
       final current = state.value;
@@ -298,6 +298,7 @@ class RoomSession extends _$RoomSession {
     await ref
         .read(roomsRepositoryProvider)
         .updateParticipantDoc(
+          roomId: appwriteRoom.id,
           docId: appwriteRoom.myDocId!,
           data: {'hasRequestedToBeSpeaker': false},
         );
