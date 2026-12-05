@@ -33,6 +33,8 @@ class PairChatRepository {
   // Firebase rating endpoint is deployed; matchmaking state is Firestore.
   final TablesDB? _legacyTables;
 
+  static String activePairsChannel() => 'firestore.activePairs';
+
   CollectionReference<Map<String, dynamic>> get _requests =>
       _firestore.collection('pairRequests');
   CollectionReference<Map<String, dynamic>> get _activePairs =>
