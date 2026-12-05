@@ -58,8 +58,9 @@ println("PROJECT_ID: $projectId")
             // Signing with the debug keys for now, so `flutter run --release` works.
             isMinifyEnabled = false
             isShrinkResources = false
+            // QA builds remain installable without a private Play upload keystore.
+            // Replace this with the production upload-key config before Play release.
             signingConfig = signingConfigs.getByName("debug")
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
