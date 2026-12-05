@@ -15,6 +15,17 @@ class WelcomePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(),
       body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF090D29),
+              Color(0xFF050719),
+              Color(0xFF101033),
+            ],
+          ),
+        ),
         padding: EdgeInsets.symmetric(
           vertical: UiSizes.height_20,
           horizontal: UiSizes.width_30,
@@ -57,8 +68,11 @@ class WelcomePage extends ConsumerWidget {
                   child: ElevatedButton(
                     onPressed: () {
                       showModalBottomSheet(
+                        backgroundColor: const Color(0xFF101633),
                         shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(28),
+                          ),
                         ),
                         context: context,
                         builder: welcomeAuthDialog,
@@ -152,8 +166,9 @@ class _OAuthButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         style: IconButton.styleFrom(
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          backgroundColor: const Color(0xFF171F43),
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFF39477D)),
         ),
         onPressed: onPressed,
         icon: FaIcon(icon),
