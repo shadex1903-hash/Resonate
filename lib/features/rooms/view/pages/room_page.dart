@@ -18,6 +18,7 @@ import 'package:resonate/shared/widgets/session_header.dart';
 import 'package:resonate/features/miniplayer/data/session_presented.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
