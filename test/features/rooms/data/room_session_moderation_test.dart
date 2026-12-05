@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/rooms/model/participant.dart';
@@ -8,16 +9,19 @@ import 'package:resonate/features/rooms/model/participant.dart';
 import '../../../helpers/test_root_container.dart';
 import '../../../helpers/test_root_container.mocks.dart';
 import '../rooms_test_helpers.dart';
+import 'fake_moderation_functions.dart';
 
 const _roomId = 'room-1';
 
 void main() {
   late FakeFirebaseFirestore firestore;
   late MockFunctions functions;
+  late FakeRoomModerationFunctions moderationFunctions;
 
   setUp(() async {
     firestore = FakeFirebaseFirestore();
     functions = MockFunctions();
+    moderationFunctions = FakeRoomModerationFunctions(firestore);
     await firestore.collection('rooms').doc(_roomId).set({
       'name': 'Room',
       'description': '',
@@ -59,6 +63,9 @@ void main() {
       authState: AuthState.authenticated(fakeAuthUser(uid: 'me')),
       functions: functions,
       firestore: firestore,
+      overrides: [
+        firebaseFunctionsProvider.overrideWithValue(moderationFunctions),
+      ],
     );
     final room = fakeAppwriteRoom(id: _roomId, myDocId: 'me');
     container.listen(roomSessionProvider(room), (_, _) {});
@@ -91,7 +98,7 @@ void main() {
     expect(me['hasRequestedToBeSpeaker'], true);
   });
 
-  test('owner can change participant role and the session receives the update', () async {
+  test('owner changes participant role through the trusted callable', () async {
     final container = await open();
     final room = fakeAppwriteRoom(id: _roomId, myDocId: 'me');
     final guest = container
@@ -105,16 +112,24 @@ void main() {
         .setRole(room, guest, ParticipantRole.moderator);
     await flush();
 
-    final updated = container
-        .read(roomSessionProvider(room))
-        .value!
-        .participants
-        .firstWhere((participant) => participant.uid == 'guest');
-    expect(updated.isModerator, true);
-    expect(updated.isSpeaker, true);
+    final updated = (await firestore
+            .collection('rooms')
+            .doc(_roomId)
+            .collection('participants')
+            .doc('guest')
+            .get())
+        .data()!;
+    expect(updated['isModerator'], true);
+    expect(updated['isSpeaker'], true);
+    expect(moderationFunctions.calls, [
+      (
+        name: 'moderateRoomParticipant',
+        data: {'roomId': _roomId, 'targetUid': 'guest', 'action': 'moderator'},
+      ),
+    ]);
   });
 
-  test('kicking a participant removes their Firestore membership', () async {
+  test('kicking a participant uses the trusted callable and removes membership', () async {
     final container = await open();
     final room = fakeAppwriteRoom(id: _roomId, myDocId: 'me');
     final guest = Participant(
@@ -144,5 +159,16 @@ void main() {
           .exists,
       false,
     );
+    expect(
+      (await firestore.collection('rooms').doc(_roomId).get())
+          .data()?['participantCount'],
+      1,
+    );
+    expect(moderationFunctions.calls.single.name, 'moderateRoomParticipant');
+    expect(moderationFunctions.calls.single.data, {
+      'roomId': _roomId,
+      'targetUid': 'guest',
+      'action': 'kick',
+    });
   });
 }
