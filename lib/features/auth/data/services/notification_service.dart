@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
@@ -8,6 +11,7 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+  StreamSubscription<RemoteMessage>? _foregroundSubscription;
 
   static const _androidChannel = AndroidNotificationDetails(
     'Channel_ID',
@@ -36,6 +40,17 @@ class NotificationService {
     );
 
     await _quietenPushServiceChannel();
+    await _foregroundSubscription?.cancel();
+    _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
+      final title = message.notification?.title;
+      final body = message.notification?.body;
+      if (title == null || body == null) return;
+      unawaited(show(
+        title: title,
+        body: body,
+        payload: message.data.isEmpty ? null : message.data.toString(),
+      ));
+    });
   }
 
   /// Claims the Appwrite push plugin's foreground-service channel at minimum
