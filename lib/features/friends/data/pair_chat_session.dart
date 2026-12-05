@@ -182,7 +182,7 @@ class PairChat extends _$PairChat {
 
     _activePairSub = ref
         .read(pairChatRepositoryProvider)
-        .activePairsStream()
+        .activePairsStream(uid)
         .listen((snapshot) async {
       for (final change in snapshot.docChanges) {
         final payload = <String, dynamic>{
