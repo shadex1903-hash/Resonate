@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart' hide Chapter;
+import 'package:flutter/material.dart' hide Row;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -46,6 +48,38 @@ class FirebaseSocialRepository {
   }
 
   HttpsCallable _call(String name) => _functions.httpsCallable(name);
+
+  Future<Chapter> buildChapterFromFiles({
+    required String title, required String description,
+    required String coverImgPath, required String audioFilePath,
+    required String lyricsFilePath,
+  }) async {
+    final lyrics = lyricsFilePath.isEmpty ? '' : await File(lyricsFilePath).readAsString();
+    return buildRecordedChapter(
+      chapterId: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: title, description: description,
+      coverImgPath: coverImgPath, audioFilePath: audioFilePath, lyrics: lyrics,
+    );
+  }
+
+  Future<Chapter> buildRecordedChapter({
+    required String chapterId, required String title,
+    required String description, required String coverImgPath,
+    required String audioFilePath, required String lyrics,
+  }) async {
+    final metadata = readMetadata(File(audioFilePath));
+    final duration = metadata.duration?.inMilliseconds ?? 0;
+    final colorScheme = await ColorScheme.fromImageProvider(
+      provider: FileImage(File(coverImgPath)),
+    );
+    return Chapter(
+      chapterId: chapterId, title: title,
+      coverImageUrl: coverImgPath, description: description,
+      lyrics: lyrics, audioFileUrl: audioFilePath,
+      playDuration: duration, tintColor: colorScheme.primary,
+    );
+  }
+
 
   Story _storyFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc, {String? viewerUid}) {
     final createdAt = doc.data()['createdAt'];
