@@ -12,7 +12,8 @@ service cloud.firestore {
     function validUserProfile() {
       return request.resource.data.keys().hasOnly([
         'uid', 'email', 'displayName', 'username', 'photoUrl',
-        'isProfileComplete', 'bio', 'createdAt', 'updatedAt'
+        'isProfileComplete', 'bio', 'createdAt', 'updatedAt',
+        'dob', 'interests', 'profileImageID', 'profileImageUrl'
       ]) &&
       request.resource.data.uid == request.auth.uid;
     }
@@ -24,9 +25,16 @@ service cloud.firestore {
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName', 'username', 'photoUrl', 'isProfileComplete',
-          'bio', 'updatedAt'
+          'bio', 'updatedAt', 'dob', 'interests',
+          'profileImageID', 'profileImageUrl'
         ]);
       allow delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     match /rooms/{roomId} {
