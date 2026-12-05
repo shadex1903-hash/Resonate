@@ -163,6 +163,8 @@ exports.createLiveChapterRecord = onCall(async (request) => {
   const roomId = required(d.livekitRoomId, 'livekitRoomId', 150);
   const storyId = required(d.storyId, 'storyId', 150);
   const title = required(d.chapterTitle, 'chapterTitle', 120);
+  const liveRoom = await db.collection('rooms').doc(roomId).get();
+  if (!liveRoom.exists || liveRoom.data().ownerUid !== uid) throw new HttpsError('permission-denied', 'Create the LiveKit room before publishing the live chapter.');
   const p = (await user(uid).get()).data() || {}, ref = db.collection('liveChapters').doc(roomId);
   await ref.create({ livekitRoomId: roomId, storyId, authorUid: uid, authorName: p.displayName || p.name || '', authorProfileImageUrl: p.profileImageUrl || p.photoUrl || '', chapterTitle: title, chapterDescription: typeof d.chapterDescription === 'string' ? d.chapterDescription.slice(0, 1000) : '', status: 'live', attendeeCount: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   await ref.collection('attendees').doc(uid).set({ uid, name: p.displayName || p.name || '', profileImageUrl: p.profileImageUrl || p.photoUrl || '', joinedAt: FieldValue.serverTimestamp() });
@@ -191,7 +193,17 @@ exports.endLiveChapterRecord = onCall(async (request) => {
 
 exports.sendGift = onCall(async (request) => {
   const sender = uidOf(request), receiver = required(request.data?.receiverUid, 'receiverUid', 150), giftId = required(request.data?.giftId, 'giftId', 80);
+  if (sender === receiver) throw new HttpsError('invalid-argument', 'You cannot send a gift to yourself.');
   const giftRef = db.collection('giftCatalogue').doc(giftId), senderRef = user(sender), receiverRef = user(receiver), ledger = db.collection('giftTransactions').doc();
+  const roomId = typeof request.data?.roomId === 'string' ? request.data.roomId : null;
+  if (roomId) {
+    const room = await db.collection('rooms').doc(roomId).get();
+    const [senderMember, receiverMember] = await Promise.all([
+      db.collection('rooms').doc(roomId).collection('participants').doc(sender).get(),
+      db.collection('rooms').doc(roomId).collection('participants').doc(receiver).get(),
+    ]);
+    if (!room.exists || !senderMember.exists || !receiverMember.exists) throw new HttpsError('permission-denied', 'Both users must be in the gift room.');
+  }
   let giftData;
   await db.runTransaction(async (tx) => {
     const [g, s, r] = await Promise.all([tx.get(giftRef), tx.get(senderRef), tx.get(receiverRef)]);
@@ -201,7 +213,7 @@ exports.sendGift = onCall(async (request) => {
     giftData = g.data();
     tx.update(senderRef, { goldBalance: balance - price, updatedAt: FieldValue.serverTimestamp() });
     tx.update(receiverRef, { goldReceived: FieldValue.increment(price), updatedAt: FieldValue.serverTimestamp() });
-    tx.create(ledger, { senderUid: sender, receiverUid: receiver, giftId, roomId: request.data?.roomId || null, priceGold: price, createdAt: FieldValue.serverTimestamp() });
+    tx.create(ledger, { senderUid: sender, receiverUid: receiver, giftId, roomId, priceGold: price, createdAt: FieldValue.serverTimestamp() });
   });
   await notify(receiver, { type: 'gift', title: 'Hediye aldın', body: (giftData.name || 'Bir hediye') + ' sana gönderildi', data: { giftTransactionId: ledger.id, senderUid: sender, type: 'gift' } });
   return { transactionId: ledger.id };
