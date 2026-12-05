@@ -7,7 +7,6 @@ import 'package:appwrite/models.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart' hide Chapter;
 import 'package:flutter/material.dart' hide Row;
 import 'package:meilisearch/meilisearch.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/stories/model/story.dart';
@@ -29,20 +28,14 @@ part 'generated/stories_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 StoriesRepository storiesRepository(Ref ref) => StoriesRepository(
-  tables: ref.watch(appwriteTablesProvider),
-  storage: ref.watch(appwriteStorageProvider),
-  functions: ref.watch(appwriteFunctionsProvider),
-  meili: isUsingMeilisearch
-      ? MeiliSearchClient(meilisearchEndpoint, meilisearchApiKey)
-      : null,
   firebaseSocial: ref.watch(firebaseSocialRepositoryProvider),
 );
 
 class StoriesRepository {
   StoriesRepository({
-    required TablesDB tables,
-    required Storage storage,
-    required Functions functions,
+    TablesDB? tables,
+    Storage? storage,
+    Functions? functions,
     MeiliSearchClient? meili,
     FirebaseSocialRepository? firebaseSocial,
   }) : _tables = tables,
@@ -51,9 +44,9 @@ class StoriesRepository {
        _meili = meili,
        _firebaseSocial = firebaseSocial;
 
-  final TablesDB _tables;
-  final Storage _storage;
-  final Functions _functions;
+  final TablesDB? _tables;
+  final Storage? _storage;
+  final Functions? _functions;
   final MeiliSearchClient? _meili;
   final FirebaseSocialRepository? _firebaseSocial;
 
@@ -76,7 +69,7 @@ class StoriesRepository {
     final firebase = _firebaseSocial;
     if (firebase != null) return firebase.fetchRecommendedStories(currentUid);
     try {
-      final result = await _tables.listRows(
+      final result = await _tables!.listRows(
         databaseId: databaseId,
         tableId: storyTableId,
         // Newest first. Without an order Appwrite returns the oldest rows,
@@ -465,7 +458,7 @@ class StoriesRepository {
         subject: story.title,
         isTagInUpcomingRoom: false,
       );
-      await _functions.createExecution(
+      await _functions!.createExecution(
         functionId: sendSocialNotificationFunctionID,
         body: json.encode({
           'targetUid': story.creatorId,
@@ -743,7 +736,7 @@ class StoriesRepository {
       return;
     }
     try {
-      await _storage.deleteFile(bucketId: storyBucketId, fileId: story.storyId);
+      await _storage!.deleteFile(bucketId: storyBucketId, fileId: story.storyId);
     } on AppwriteException catch (e) {
       log('Failed to delete story cover image: ${e.message}');
     }
