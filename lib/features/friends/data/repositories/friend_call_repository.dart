@@ -1,8 +1,7 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
 import 'package:resonate/features/friends/model/friends_failure.dart';
@@ -17,27 +16,28 @@ part 'generated/friend_call_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 FriendCallRepository friendCallRepository(Ref ref) => FriendCallRepository(
-  tables: ref.watch(appwriteTablesProvider),
-  realtime: ref.watch(appwriteRealtimeProvider),
+  firestore: ref.watch(firestoreProvider),
   functions: ref.watch(appwriteFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
 );
 
 class FriendCallRepository {
   FriendCallRepository({
-    required TablesDB tables,
-    required Realtime realtime,
+    FirebaseFirestore? firestore,
     required Functions functions,
     required RoomJoinService roomJoin,
-  }) : _tables = tables,
-       _realtime = realtime,
+    TablesDB? tables,
+    Realtime? realtime,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions,
        _roomJoin = roomJoin;
 
-  final TablesDB _tables;
-  final Realtime _realtime;
+  final FirebaseFirestore _firestore;
   final Functions _functions;
   final RoomJoinService _roomJoin;
+
+  CollectionReference<Map<String, dynamic>> get _calls =>
+      _firestore.collection('friendCalls');
 
   Future<FriendCallModel> createCall({
     required String callerName,
@@ -50,56 +50,49 @@ class FriendCallRepository {
     required String recieverProfileImageUrl,
     required String livekitRoomId,
   }) async {
-    try {
-      final callModel = FriendCallModel(
-        callerName: callerName,
-        recieverName: recieverName,
-        callerUsername: callerUsername,
-        recieverUsername: recieverUsername,
-        callerUid: callerUid,
-        recieverUid: recieverUid,
-        callerProfileImageUrl: callerProfileImageUrl,
-        recieverProfileImageUrl: recieverProfileImageUrl,
-        livekitRoomId: livekitRoomId,
-        callStatus: FriendCallStatus.waiting,
-        docId: ID.unique(),
-      );
-      await _tables.createRow(
-        databaseId: databaseId,
-        tableId: friendCallsTableId,
-        rowId: callModel.docId,
-        data: callModel.toJson(),
-      );
-      return callModel;
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
+    final reference = _calls.doc();
+    final call = FriendCallModel(
+      callerName: callerName,
+      recieverName: recieverName,
+      callerUsername: callerUsername,
+      recieverUsername: recieverUsername,
+      callerUid: callerUid,
+      recieverUid: recieverUid,
+      callerProfileImageUrl: callerProfileImageUrl,
+      recieverProfileImageUrl: recieverProfileImageUrl,
+      livekitRoomId: livekitRoomId,
+      callStatus: FriendCallStatus.waiting,
+      docId: reference.id,
+    );
+    await reference.set({
+      ...call.toJson(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return call;
   }
 
-  // Triggers the cloud function that delivers the incoming-call push.
+  // The notification sender remains server-side; no service credentials are
+  // embedded in the Android client.
   Future<ActivityStatus?> sendCallNotification({
     required FriendCallModel call,
   }) async {
-    final notificationData = {
-      // The function addresses the callee by uid and checks activity status
-      "recieverUid": call.recieverUid,
-      "data": {
-        "caller_name": call.callerName,
-        "caller_username": call.callerUsername,
-        "caller_profile_image_url": call.callerProfileImageUrl,
-        "caller_uid": call.callerUid,
-
-        "call_id": call.docId,
-        "type": "incoming_call",
-        "extra": jsonEncode(call.toJson()),
-        "livekit_room_id": call.livekitRoomId,
-      },
-    };
     final response = await _functions.execute(
       functionId: startFriendCallFunctionID,
-      body: notificationData,
+      body: {
+        'recieverUid': call.recieverUid,
+        'data': {
+          'caller_name': call.callerName,
+          'caller_username': call.callerUsername,
+          'caller_profile_image_url': call.callerProfileImageUrl,
+          'caller_uid': call.callerUid,
+          'call_id': call.docId,
+          'type': 'incoming_call',
+          'extra': call.toJson(),
+          'livekit_room_id': call.livekitRoomId,
+        },
+      },
     );
-
     if (response['blocked'] == true) {
       return ActivityStatus.fromWire(response['reason'] as String?) ??
           ActivityStatus.dnd;
@@ -108,50 +101,26 @@ class FriendCallRepository {
   }
 
   Future<FriendCallModel> getCall(String callId) async {
-    try {
-      final callDoc = await _tables.getRow(
-        databaseId: databaseId,
-        tableId: friendCallsTableId,
-        rowId: callId,
-      );
-      return FriendCallModel.fromJson(callDoc.data);
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
+    final snapshot = await _calls.doc(callId).get();
+    final data = snapshot.data();
+    if (data == null) throw StateError('Call not found.');
+    return FriendCallModel.fromJson({'\$id': snapshot.id, ...data});
   }
 
   Future<FriendCallModel> setCallStatus(
     FriendCallModel call,
     FriendCallStatus status,
   ) async {
-    try {
-      final updated = call.copyWith(callStatus: status);
-      await _tables.updateRow(
-        databaseId: databaseId,
-        tableId: friendCallsTableId,
-        rowId: updated.docId,
-        data: updated.toJson(),
-      );
-      return updated;
-    } on AppwriteException catch (e) {
-      throw FriendsFailure.fromAppwrite(e);
-    }
+    final updated = call.copyWith(callStatus: status);
+    await _calls.doc(updated.docId).update({
+      'callStatus': status.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return updated;
   }
 
-  Stream<RealtimeMessage> callStream(String callDocId) {
-    final channel =
-        'databases.$databaseId.tables.$friendCallsTableId.rows.$callDocId';
-    final subscription = _realtime.subscribe([channel]);
-    final controller = StreamController<RealtimeMessage>();
-    final sub = subscription.stream.listen((event) {
-      if (event.payload.isNotEmpty) controller.add(event);
-    });
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
-  }
+  Stream<DocumentSnapshot<Map<String, dynamic>>> callStream(String callDocId) =>
+      _calls.doc(callDocId).snapshots();
 
   Future<({String liveKitUri, String roomToken})> callJoinInfo({
     required String roomId,
