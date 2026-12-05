@@ -221,6 +221,84 @@ class _RoomBody extends StatelessWidget {
   }
 }
 
+Future<void> _sendRoomGift(
+  BuildContext context,
+  WidgetRef ref,
+  AppwriteRoom room,
+  SingleRoomState state,
+) async {
+  final recipients = state.participants
+      .where((participant) => participant.uid != state.me.uid)
+      .toList();
+  if (recipients.isEmpty) {
+    customSnackbar('Hediye', 'Odada hediye gönderebileceğin başka kullanıcı yok.', LogType.info);
+    return;
+  }
+  final recipient = await showModalBottomSheet<Participant>(
+    context: context,
+    builder: (sheetContext) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('Hediye göndereceğin kişiyi seç')),
+          for (final participant in recipients)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundImage: participant.dpUrl.isEmpty
+                    ? null
+                    : NetworkImage(participant.dpUrl),
+                child: participant.dpUrl.isEmpty
+                    ? const Icon(Icons.person)
+                    : null,
+              ),
+              title: Text(participant.name),
+              subtitle: Text(participant.isSpeaker ? 'Konuşmacı' : 'Dinleyici'),
+              onTap: () => Navigator.pop(sheetContext, participant),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (recipient == null || !context.mounted) return;
+
+  try {
+    final repository = ref.read(firebaseSocialRepositoryProvider);
+    final gifts = await repository.fetchGiftCatalogue();
+    if (!context.mounted || gifts.isEmpty) return;
+    final gift = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Göndereceğin hediyeyi seç')),
+            for (final item in gifts)
+              ListTile(
+                leading: Text((item['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 28)),
+                title: Text((item['name'] ?? 'Hediye').toString()),
+                subtitle: Text('${item['priceGold'] ?? 0} Gold'),
+                onTap: () => Navigator.pop(sheetContext, item),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (gift == null || !context.mounted) return;
+    await repository.sendGift(
+      receiverUid: recipient.uid,
+      giftId: gift['id'] as String,
+      roomId: room.id,
+    );
+    if (context.mounted) {
+      customSnackbar('Hediye gönderildi', '${recipient.name} için ${gift['name']} gönderildi.', LogType.success);
+    }
+  } catch (error) {
+    if (context.mounted) {
+      customSnackbar('Hediye gönderilemedi', error.toString(), LogType.error);
+    }
+  }
+}
+
 class _Footer extends ConsumerWidget {
   const _Footer({required this.room, required this.onLeave});
 
@@ -257,6 +335,10 @@ class _Footer extends ConsumerWidget {
           SessionControl(
             SessionControlKind.audioDevice,
             onTap: () => showAudioDeviceSelector(context),
+          ),
+          SessionControl(
+            SessionControlKind.gift,
+            onTap: () => _sendRoomGift(context, ref, room, state),
           ),
           SessionControl(
             SessionControlKind.chat,
