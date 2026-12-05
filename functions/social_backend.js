@@ -40,6 +40,14 @@ async function createParticipantToken({ roomName, uid, canPublish = true }) {
 }
 const FREE = { extensions: 15, friendAdds: 5, micEntries: 15 };
 const PLUS = { extensions: 30, friendAdds: 10, micEntries: 30 };
+// Shared names used by the callable quota paths.
+const FREE_DAILY = FREE;
+const PLUS_DAILY = PLUS;
+// ALPHA room economy: free mic entry grants 300 seconds; Plus grants 500.
+const FREE_MIC_SECONDS = 300;
+const PLUS_MIC_SECONDS = 500;
+// Plus extension grants 500 seconds per action.
+const PLUS_EXTENSION_SECONDS = 500;
 const PLUS_PRODUCTS = new Set(['alpha_plus_monthly', 'alpha_plus_yearly']);
 const uidOf = (r) => { if (!r.auth) throw new HttpsError('unauthenticated', 'Sign in required.'); return r.auth.uid; };
 const required = (v, n, max = 500) => { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new HttpsError('invalid-argument', 'Invalid ' + n); return v.trim(); };
