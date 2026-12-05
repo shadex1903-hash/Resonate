@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -84,7 +85,8 @@ void main() {
   testWidgets('shows the logos while it waits', (tester) async {
     await pumpSplash(tester, authState: const AuthState.unauthenticated());
 
-    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.text('ALPHA'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(SplashPage),
