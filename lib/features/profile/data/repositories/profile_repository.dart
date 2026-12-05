@@ -198,26 +198,28 @@ class ProfileRepository {
 
     final followed = follower.followingUserId;
     if (followed == null || followed == follower.uid) return;
-    try {
-      await _functions.createExecution(
-        functionId: sendSocialNotificationFunctionID,
-        body: json.encode({
-          'targetUid': followed,
-          'payload': {
-            'title': 'New follower',
-            'body': '${follower.username} started following you',
-          },
-          'data': NotificationModel(
-            notificationType: NotificationType.follow,
-            initiatorUsername: follower.username,
-            initiatorProfileImgUrl: follower.profileImageUrl,
-            subject: follower.name,
-            isTagInUpcomingRoom: false,
-          ).toJson(),
-        }),
-      );
-    } catch (e) {
-      log('Failed to send follow notification: $e');
+    if (_firebaseProfiles == null) {
+      try {
+        await _functions.createExecution(
+          functionId: sendSocialNotificationFunctionID,
+          body: json.encode({
+            'targetUid': followed,
+            'payload': {
+              'title': 'New follower',
+              'body': '${follower.username} started following you',
+            },
+            'data': NotificationModel(
+              notificationType: NotificationType.follow,
+              initiatorUsername: follower.username,
+              initiatorProfileImgUrl: follower.profileImageUrl,
+              subject: follower.name,
+              isTagInUpcomingRoom: false,
+            ).toJson(),
+          }),
+        );
+      } catch (e) {
+        log('Failed to send follow notification: $e');
+      }
     }
   }
 
