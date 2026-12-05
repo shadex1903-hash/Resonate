@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:resonate/utils/dev_log.dart';
 
-import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/data/repositories/friends_repository.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
@@ -13,7 +13,7 @@ part 'generated/friends.g.dart';
 // Data-layer cache of the user's friends + incoming requests
 @Riverpod(keepAlive: true)
 class FriendsNotifier extends _$FriendsNotifier {
-  StreamSubscription<RealtimeMessage>? _friendsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _friendsSub;
 
   final Set<String> _requestsInFlight = <String>{};
 
