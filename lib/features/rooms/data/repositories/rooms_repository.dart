@@ -363,22 +363,37 @@ class RoomsRepository {
     });
   }
 
+  Future<void> moderateParticipant({
+    required String roomId,
+    required String targetUid,
+    required String action,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required for secure room moderation.');
+    }
+    await functions.httpsCallable('moderateRoomParticipant').call({
+      'roomId': roomId,
+      'targetUid': targetUid,
+      'action': action,
+    });
+  }
+
+  Future<void> setRoomLock({required String roomId, required bool locked}) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required to change room lock.');
+    }
+    await functions.httpsCallable('setRoomLock').call({
+      'roomId': roomId,
+      'locked': locked,
+    });
+  }
+
   Future<void> kickParticipant(String docId, {String? roomId}) async {
     if (roomId == null || roomId.isEmpty) {
       throw ArgumentError('roomId is required for a Firebase participant removal.');
     }
-    final roomRef = _rooms.doc(roomId);
-    final participantRef = roomRef.collection('participants').doc(docId);
-    await _firestore.runTransaction((transaction) async {
-      final room = await transaction.get(roomRef);
-      final participant = await transaction.get(participantRef);
-      if (!room.exists || !participant.exists) return;
-      final count = (room.data()?['participantCount'] as num?)?.toInt() ?? 1;
-      transaction.delete(participantRef);
-      transaction.update(roomRef, {
-        'participantCount': count > 1 ? count - 1 : 1,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    });
+    await moderateParticipant(roomId: roomId, targetUid: docId, action: 'kick');
   }
 }
