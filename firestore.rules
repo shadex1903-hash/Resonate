@@ -93,9 +93,17 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if owns(uid) &&
           request.resource.data.uid == request.auth.uid &&
-          get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'live' &&
-          get(/databases/$(database)/documents/rooms/$(roomId)).data.participantCount <
-            get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity;
+          (
+            (
+              getAfter(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/rooms/$(roomId)).data.participantCount == 1
+            ) ||
+            (
+              get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'live' &&
+              get(/databases/$(database)/documents/rooms/$(roomId)).data.participantCount <
+                get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity
+            )
+          );
         allow update, delete: if owns(uid) ||
           get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid;
       }
