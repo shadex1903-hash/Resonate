@@ -1,70 +1,27 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
-import 'package:resonate/features/shell/model/notification.dart';
-import 'package:resonate/utils/constants.dart';
-import 'package:resonate/utils/dev_log.dart';
 import 'package:resonate/utils/enums/friend_request_status.dart';
-import 'package:resonate/utils/enums/notification_type.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/friends_repository.g.dart';
 
 @Riverpod(keepAlive: true)
-FriendsRepository friendsRepository(Ref ref) => FriendsRepository(
-  firestore: ref.watch(firestoreProvider),
-  functions: ref.watch(appwriteFunctionsProvider),
-);
+FriendsRepository friendsRepository(Ref ref) => FriendsRepository(firestore: ref.watch(firestoreProvider));
 
 class FriendsRepository {
   FriendsRepository({
     FirebaseFirestore? firestore,
-    required Functions functions,
     TablesDB? tables,
     Realtime? realtime,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _functions = functions;
+  }) : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
-  final Functions _functions;
 
   CollectionReference<Map<String, dynamic>> get _requests =>
       _firestore.collection('friendRequests');
-
-  Future<void> _notify({
-    required String targetUid,
-    required String title,
-    required String body,
-    required NotificationType type,
-    required String initiatorUsername,
-    required String initiatorProfileImgUrl,
-    required String subject,
-  }) async {
-    try {
-      await _functions.createExecution(
-        functionId: sendSocialNotificationFunctionID,
-        body: json.encode({
-          'targetUid': targetUid,
-          'payload': {'title': title, 'body': body},
-          'data': NotificationModel(
-            notificationType: type,
-            initiatorUsername: initiatorUsername,
-            initiatorProfileImgUrl: initiatorProfileImgUrl,
-            subject: subject,
-            isTagInUpcomingRoom: false,
-          ).toJson(),
-        }),
-      );
-    } catch (e) {
-      log('Failed to send friend notification: $e');
-    }
-  }
 
   Future<({List<FriendsModel> friends, List<FriendsModel> requests})>
   loadFriends(String uid) async {
@@ -137,15 +94,6 @@ class FriendsRepository {
       return FriendsModel.fromJson({'\$id': docId, ...existingData!});
     }
 
-    await _notify(
-      targetUid: recieverId,
-      title: 'New friend request',
-      body: '${sender.userName ?? sender.displayName} sent you a friend request',
-      type: NotificationType.friendRequest,
-      initiatorUsername: sender.userName ?? '',
-      initiatorProfileImgUrl: sender.profileImageUrl ?? '',
-      subject: sender.displayName,
-    );
     return friendModel;
   }
 
@@ -162,20 +110,6 @@ class FriendsRepository {
 
     final accepterIsReciever =
         friendModel.requestSentByUserId == friendModel.senderId;
-    await _notify(
-      targetUid: friendModel.requestSentByUserId,
-      title: 'Friend request accepted',
-      body:
-          '${accepterIsReciever ? friendModel.recieverUsername : friendModel.senderUsername} accepted your friend request',
-      type: NotificationType.friendAccepted,
-      initiatorUsername: accepterIsReciever
-          ? friendModel.recieverUsername
-          : friendModel.senderUsername,
-      initiatorProfileImgUrl: accepterIsReciever
-          ? friendModel.recieverProfileImgUrl
-          : friendModel.senderProfileImgUrl,
-      subject: accepterIsReciever ? friendModel.recieverName : friendModel.senderName,
-    );
     return updated;
   }
 
