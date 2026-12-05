@@ -1,10 +1,9 @@
 import 'package:appwrite/appwrite.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
-import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
-import 'package:resonate/core/services/room_join_service.dart';
 import 'package:resonate/utils/constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -13,22 +12,22 @@ part 'generated/pair_chat_repository.g.dart';
 @Riverpod(keepAlive: true)
 PairChatRepository pairChatRepository(Ref ref) => PairChatRepository(
   firestore: ref.watch(firestoreProvider),
-  roomJoin: ref.watch(roomJoinServiceProvider),
+  functions: ref.watch(firebaseFunctionsProvider),
   tables: ref.watch(appwriteTablesProvider),
 );
 
 class PairChatRepository {
   PairChatRepository({
     FirebaseFirestore? firestore,
-    required RoomJoinService roomJoin,
+    required FirebaseFunctions functions,
     TablesDB? tables,
     Realtime? realtime,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _roomJoin = roomJoin,
+       _functions = functions,
        _legacyTables = tables;
 
   final FirebaseFirestore _firestore;
-  final RoomJoinService _roomJoin;
+  final FirebaseFunctions _functions;
   // Rating writes remain on the existing trusted backend until a server-side
   // Firebase rating endpoint is deployed; matchmaking state is Firestore.
   final TablesDB? _legacyTables;
@@ -142,7 +141,11 @@ class PairChatRepository {
     required String roomId,
     required String userId,
   }) async {
-    final response = await _roomJoin.joinRoom(roomId, userId);
-    return liveKitJoinFromResponse(response);
+    final response = await _functions.httpsCallable('joinPairLiveKitRoom').call({'pairId': roomId});
+    final payload = Map<String, dynamic>.from(response.data as Map);
+    return (
+      liveKitUri: payload['livekit_socket_url'] as String,
+      roomToken: payload['access_token'] as String,
+    );
   }
 }
