@@ -1,12 +1,7 @@
-import 'dart:convert';
-import 'package:appwrite/appwrite.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
-import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
-import 'package:resonate/core/services/execute_function.dart';
-import 'package:resonate/core/services/room_join_service.dart';
 import 'package:resonate/utils/constants.dart';
 import 'package:resonate/utils/enums/friend_call_status.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
@@ -17,24 +12,21 @@ part 'generated/friend_call_repository.g.dart';
 @Riverpod(keepAlive: true)
 FriendCallRepository friendCallRepository(Ref ref) => FriendCallRepository(
   firestore: ref.watch(firestoreProvider),
-  functions: ref.watch(appwriteFunctionsProvider),
+  functions: ref.watch(firebaseFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
 );
 
 class FriendCallRepository {
   FriendCallRepository({
     FirebaseFirestore? firestore,
-    required Functions functions,
-    required RoomJoinService roomJoin,
+    required FirebaseFunctions functions,
     TablesDB? tables,
     Realtime? realtime,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _functions = functions,
-       _roomJoin = roomJoin;
+       _functions = functions;
 
   final FirebaseFirestore _firestore;
   final Functions _functions;
-  final RoomJoinService _roomJoin;
 
   CollectionReference<Map<String, dynamic>> get _calls =>
       _firestore.collection('friendCalls');
@@ -77,24 +69,13 @@ class FriendCallRepository {
   Future<ActivityStatus?> sendCallNotification({
     required FriendCallModel call,
   }) async {
-    final response = await _functions.execute(
-      functionId: startFriendCallFunctionID,
-      body: {
-        'recieverUid': call.recieverUid,
-        'data': {
-          'caller_name': call.callerName,
-          'caller_username': call.callerUsername,
-          'caller_profile_image_url': call.callerProfileImageUrl,
-          'caller_uid': call.callerUid,
-          'call_id': call.docId,
-          'type': 'incoming_call',
-          'extra': jsonEncode(call.toJson()),
-          'livekit_room_id': call.livekitRoomId,
-        },
-      },
-    );
-    if (response['blocked'] == true) {
-      return ActivityStatus.fromWire(response['reason'] as String?) ??
+    final response = await _functions.httpsCallable('sendFriendCallNotification').call({
+      'receiverUid': call.recieverUid,
+      'callId': call.docId,
+    });
+    final payload = Map<String, dynamic>.from(response.data as Map);
+    if (payload['blocked'] == true) {
+      return ActivityStatus.fromWire(payload['reason'] as String?) ??
           ActivityStatus.dnd;
     }
     return null;
@@ -126,7 +107,11 @@ class FriendCallRepository {
     required String roomId,
     required String userId,
   }) async {
-    final response = await _roomJoin.joinRoom(roomId, userId);
-    return liveKitJoinFromResponse(response);
+    final response = await _functions.httpsCallable('joinLiveKitRoom').call({'roomId': roomId});
+    final payload = Map<String, dynamic>.from(response.data as Map);
+    return (
+      liveKitUri: payload['livekit_socket_url'] as String,
+      roomToken: payload['access_token'] as String,
+    );
   }
 }
