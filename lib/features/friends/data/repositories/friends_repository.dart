@@ -117,10 +117,12 @@ class FriendsRepository {
       recieverRating: recieverRating,
     );
 
+    Map<String, dynamic>? existingData;
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (existing.exists) {
-        throw StateError('Bu kullanıcıya zaten arkadaşlık isteği gönderilmiş.');
+        existingData = existing.data();
+        return;
       }
       transaction.set(reference, {
         ...friendModel.toJson(),
@@ -131,6 +133,9 @@ class FriendsRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });
+    if (existingData != null) {
+      return FriendsModel.fromJson({'\$id': docId, ...existingData!});
+    }
 
     await _notify(
       targetUid: recieverId,
