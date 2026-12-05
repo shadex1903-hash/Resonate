@@ -320,25 +320,9 @@ service cloud.firestore {
     }
 
     match /friendRequests/{requestId} {
-      allow read: if signedIn() &&
-        request.auth.uid in resource.data.users;
-      allow create: if signedIn() &&
-        request.resource.data.fromUid == request.auth.uid &&
-        request.resource.data.toUid is string &&
-        request.resource.data.toUid != request.auth.uid &&
-        request.resource.data.status == 'sent';
-      allow update: if signedIn() &&
-        resource.data.toUid == request.auth.uid &&
-        request.resource.data.fromUid == resource.data.fromUid &&
-        request.resource.data.toUid == resource.data.toUid &&
-        request.resource.data.status == 'accepted' &&
-        request.resource.data.requestStatus == 'accepted' &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'requestStatus', 'updatedAt'
-        ]);
-      allow delete: if signedIn() &&
-        (resource.data.fromUid == request.auth.uid ||
-         resource.data.toUid == request.auth.uid);
+      allow read: if signedIn() && request.auth.uid in resource.data.users;
+      // Creation, acceptance and removal use authenticated callable transactions.
+      allow create, update, delete: if false;
     }
 
     // Achievement evidence is server-owned. Clients may read their own
