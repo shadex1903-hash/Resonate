@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/activity_status/data/repositories/activity_status_repository.dart';
@@ -58,16 +60,33 @@ void main() {
       'activityStatus': 'online',
     });
     final seen = <({String uid, ActivityStatus status})>[];
-    final sub = repo.activityStatusStream().listen(seen.add);
+    final initialSnapshot = Completer<void>();
+    final changedStatus = Completer<void>();
+    final sub = repo.activityStatusStream().listen((event) {
+      seen.add(event);
+      if (event.uid == 'friend' && event.status == ActivityStatus.online &&
+          !initialSnapshot.isCompleted) {
+        initialSnapshot.complete();
+      }
+      if (event.uid == 'friend' && event.status == ActivityStatus.dnd &&
+          !changedStatus.isCompleted) {
+        changedStatus.complete();
+      }
+    });
 
+    // Wait until the initial Firestore snapshot has been delivered before
+    // mutating the document, so the test cannot race stream subscription.
+    await initialSnapshot.future.timeout(const Duration(seconds: 5));
     await firestore.collection('users').doc('friend').update({
       'activityStatus': 'dnd',
     });
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await changedStatus.future.timeout(const Duration(seconds: 5));
     await sub.cancel();
 
-    expect(seen.any((event) =>
-      event.uid == 'friend' && event.status == ActivityStatus.dnd
-    ), true);
+    expect(
+      seen.any((event) =>
+          event.uid == 'friend' && event.status == ActivityStatus.dnd),
+      isTrue,
+    );
   });
 }
