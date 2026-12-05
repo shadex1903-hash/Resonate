@@ -12,6 +12,6 @@ class Welcome extends _$Welcome {
   Future<void> continueWithGoogle() =>
       ref.read(authRepositoryProvider).loginWithGoogle();
 
-  Future<void> continueWithGithub() =>
-      ref.read(authRepositoryProvider).loginWithGithub();
+  Future<void> continueWithApple() =>
+      ref.read(authRepositoryProvider).loginWithApple();
 }
