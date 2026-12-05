@@ -69,8 +69,20 @@ class CustomLiveRoomTile extends ConsumerWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.secondary,
-        borderRadius: BorderRadius.circular(15),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF171F43), Color(0xFF0E1430)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF2B376B), width: 0.8),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x331B0A50),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Padding(
         padding: EdgeInsets.all(UiSizes.width_16),
