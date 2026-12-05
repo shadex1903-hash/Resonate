@@ -153,7 +153,7 @@ void main() {
       await tester.tap(find.byIcon(FontAwesomeIcons.apple.data));
       await tester.pumpAndSettle();
 
-      expect(auth.githubCalls, 1);
+      expect(auth.appleCalls, 1);
       expect(auth.googleCalls, 0);
     });
 
