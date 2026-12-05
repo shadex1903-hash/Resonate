@@ -5,7 +5,6 @@ import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/stories/data/repositories/recorded_chapters_repository.dart';
-import 'package:resonate/features/stories/model/stories_failure.dart';
 import 'package:resonate/features/stories/data/services/whisper_transcription_service.dart';
 import 'package:resonate/features/stories/model/live_chapter_attendees_model.dart';
 import 'package:resonate/routes/app_router.dart';
@@ -105,7 +104,7 @@ class LiveChapter extends _$LiveChapter {
     _listenForAttendees(livekitRoomId);
   }
 
-    Future<void> joinLiveChapter(String roomId, LiveChapterModel data) async {
+  Future<void> joinLiveChapter(String roomId, LiveChapterModel data) async {
     final repo = ref.read(firebaseSocialRepositoryProvider);
     await repo.joinLiveChapter(roomId);
     final join = await repo.joinLiveKitRoom(roomId);
@@ -124,7 +123,7 @@ class LiveChapter extends _$LiveChapter {
     _listenForAttendees(roomId);
   }
 
-    void _listenForAttendees(String roomId) {
+  void _listenForAttendees(String roomId) {
     final repo = ref.read(firebaseSocialRepositoryProvider);
     _attendeesSub?.cancel();
     _attendeesSub = repo.watchLiveChapterAttendees(roomId).listen((rows) {
@@ -146,7 +145,7 @@ class LiveChapter extends _$LiveChapter {
     });
   }
 
-    Future<void> turnOnMic() async {
+  Future<void> turnOnMic() async {
     await ref.read(liveKitControllerProvider.notifier).setMicrophoneEnabled(true);
     state = state.copyWith(isMicOn: true);
   }
@@ -172,7 +171,7 @@ class LiveChapter extends _$LiveChapter {
     }
   }
 
-    Future<void> endLiveChapter() async {
+  Future<void> endLiveChapter() async {
     final model = state.model;
     if (model == null) return;
     final repo = ref.read(firebaseSocialRepositoryProvider);
@@ -188,7 +187,7 @@ class LiveChapter extends _$LiveChapter {
     unawaited(_transcribeAndArchive(model));
   }
 
-    Future<void> _transcribeAndArchive(LiveChapterModel model) async {
+  Future<void> _transcribeAndArchive(LiveChapterModel model) async {
     final transcript = await AsyncValue.guard(() async {
       final whisperModel = await ref.read(whisperModelSettingProvider.future);
       return ref
