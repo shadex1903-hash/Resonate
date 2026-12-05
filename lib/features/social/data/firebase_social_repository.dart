@@ -279,7 +279,7 @@ class FirebaseSocialRepository {
       });
     }
     final result = await _call('createFirebaseStory').call({
-      'title': title, 'description': description, 'category': category,
+      'storyId': localId, 'title': title, 'description': description, 'category': category,
       'coverImageUrl': coverUrl, 'chapters': chapterPayload, 'tags': tags,
     });
     return (result.data as Map)['storyId'] as String;
