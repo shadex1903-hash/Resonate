@@ -80,7 +80,7 @@ class FriendsRepository {
           requests.add(model);
         }
       } catch (e) {
-        log('Skipping malformed friend request \${doc.id}: $e');
+        log('Skipping malformed friend request ${doc.id}: $e');
       }
     }
     return (friends: friends, requests: requests);
@@ -98,7 +98,7 @@ class FriendsRepository {
       throw ArgumentError('Kendine arkadaşlık isteği gönderemezsin.');
     }
     final ids = [sender.uid, recieverId]..sort();
-    final docId = '\${ids[0]}_\${ids[1]}';
+    final docId = '${ids[0]}_${ids[1]}';
     final reference = _requests.doc(docId);
     final friendModel = FriendsModel(
       senderId: sender.uid,
@@ -135,7 +135,7 @@ class FriendsRepository {
     await _notify(
       targetUid: recieverId,
       title: 'New friend request',
-      body: '\${sender.userName ?? sender.displayName} sent you a friend request',
+      body: '${sender.userName ?? sender.displayName} sent you a friend request',
       type: NotificationType.friendRequest,
       initiatorUsername: sender.userName ?? '',
       initiatorProfileImgUrl: sender.profileImageUrl ?? '',
@@ -161,7 +161,7 @@ class FriendsRepository {
       targetUid: friendModel.requestSentByUserId,
       title: 'Friend request accepted',
       body:
-          '\${accepterIsReciever ? friendModel.recieverUsername : friendModel.senderUsername} accepted your friend request',
+          '${accepterIsReciever ? friendModel.recieverUsername : friendModel.senderUsername} accepted your friend request',
       type: NotificationType.friendAccepted,
       initiatorUsername: accepterIsReciever
           ? friendModel.recieverUsername
