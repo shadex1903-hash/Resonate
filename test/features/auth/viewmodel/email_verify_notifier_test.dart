@@ -1,4 +1,3 @@
-import 'package:appwrite/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
@@ -29,7 +28,7 @@ class _FakeRepo extends FakeAuthRepository {
   }
 
   @override
-  Future<({String verificationId, Execution execution})> verifyOtp({
+  Future<({String verificationId})> verifyOtp({
     required String email,
     required String userOtp,
   }) async {
