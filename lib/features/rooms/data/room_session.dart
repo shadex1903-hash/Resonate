@@ -8,6 +8,7 @@ import 'package:resonate/features/rooms/data/active_room.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
 import 'package:resonate/features/rooms/model/participant.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/rooms/model/single_room_state.dart';
 import 'package:resonate/features/rooms/model/user_report_model.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
@@ -260,6 +261,9 @@ class RoomSession extends _$RoomSession {
     final liveKit = ref.read(liveKitControllerProvider.notifier);
     final repo = ref.read(roomsRepositoryProvider);
     final current = state.value;
+    if (enabled && current?.me.isMicOn != true) {
+      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries');
+    }
     if (current != null) {
       state = AsyncData(
         current.copyWith(me: current.me.copyWith(isMicOn: enabled)),
