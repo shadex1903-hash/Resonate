@@ -33,7 +33,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _dobController = TextEditingController();
-  final _debouncer = Debouncer(milliseconds: 500);\n  int _usernameCheckGeneration = 0;
+  final _debouncer = Debouncer(milliseconds: 500);
+  int _usernameCheckGeneration = 0;
 
   @override
   void dispose() {
