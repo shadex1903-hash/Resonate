@@ -115,9 +115,11 @@ class LiveChapter extends _$LiveChapter {
       ...attendees.users,
       LiveChapterAttendee(id: user.uid, name: user.displayName, profileImageUrl: user.profileImageUrl),
     ];
-    state = state.copyWith(model: data.copyWith(attendees: attendees.copyWith(
-      users: updatedUsers, userIds: updatedUsers.map((e) => e.id).toList(),
-    )));
+    final joinedModel = data.copyWith(attendees: attendees.copyWith(
+      users: updatedUsers,
+      userIds: updatedUsers.map((e) => e.id).toList(),
+    ));
+    state = state.copyWith(model: joinedModel);
     final join = await repo.joinLiveKitRoom(roomId);
     try {
       await repo.joinLiveChapter(roomId);
@@ -136,7 +138,9 @@ class LiveChapter extends _$LiveChapter {
       await repo.leaveLiveChapter(roomId);
       throw StateError('Unable to connect to the live chapter room');
     }
-    state = state.copyWith(model: data);
+    // Preserve the attendee we added above; replacing this with the stale
+    // incoming model would immediately drop the joining user from state.
+    state = state.copyWith(model: joinedModel);
     _listenForAttendees(roomId);
   }
 
