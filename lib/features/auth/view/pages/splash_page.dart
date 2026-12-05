@@ -9,7 +9,6 @@ import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/shell/data/app_bootstrap.dart';
 import 'package:resonate/routes/route_paths.dart';
-import 'package:resonate/utils/ui_sizes.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
