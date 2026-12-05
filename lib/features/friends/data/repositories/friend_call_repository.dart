@@ -1,4 +1,7 @@
+import 'package:appwrite/appwrite.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:resonate/core/services/room_join_service.dart';
+import 'package:resonate/features/live_audio/data/livekit_join.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
@@ -17,28 +20,63 @@ FriendCallRepository friendCallRepository(Ref ref) => FriendCallRepository(
 class FriendCallRepository {
   FriendCallRepository({
     FirebaseFirestore? firestore,
-    required FirebaseFunctions functions,
+    Object? functions,
+    RoomJoinService? roomJoin,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _functions = functions;
+       _firebaseFunctions = functions is FirebaseFunctions ? functions : null,
+       _legacyFunctions = functions is Functions ? functions : null,
+       _roomJoin = roomJoin;
 
   final FirebaseFirestore _firestore;
-  final FirebaseFunctions _functions;
+  final FirebaseFunctions? _firebaseFunctions;
+  final Functions? _legacyFunctions;
+  final RoomJoinService? _roomJoin;
 
   CollectionReference<Map<String, dynamic>> get _calls =>
       _firestore.collection('friendCalls');
 
   Future<FriendCallModel> createCall({
+    String? callerName,
+    String? recieverName,
+    String? callerUsername,
+    String? recieverUsername,
+    String? callerUid,
     required String recieverUid,
+    String? callerProfileImageUrl,
+    String? recieverProfileImageUrl,
+    String? livekitRoomId,
   }) async {
-    final response = await _functions.httpsCallable('createFriendCall').call({
-      'recieverUid': recieverUid,
+    final functions = _firebaseFunctions;
+    if (functions != null) {
+      final response = await functions.httpsCallable('createFriendCall').call({
+        'recieverUid': recieverUid,
+      });
+      final payload = Map<String, dynamic>.from(response.data as Map);
+      return FriendCallModel.fromJson({
+        r'\$id': payload['callId'],
+        ...Map<String, dynamic>.from(payload['call'] as Map),
+      });
+    }
+    final reference = _calls.doc();
+    final call = FriendCallModel(
+      callerName: callerName ?? '',
+      recieverName: recieverName ?? '',
+      callerUsername: callerUsername ?? '',
+      recieverUsername: recieverUsername ?? '',
+      callerUid: callerUid ?? '',
+      recieverUid: recieverUid,
+      callerProfileImageUrl: callerProfileImageUrl ?? '',
+      recieverProfileImageUrl: recieverProfileImageUrl ?? '',
+      livekitRoomId: livekitRoomId ?? '',
+      callStatus: FriendCallStatus.waiting,
+      docId: reference.id,
+    );
+    await reference.set({
+      ...call.toJson(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
     });
-    final payload = Map<String, dynamic>.from(response.data as Map);
-    final callData = Map<String, dynamic>.from(payload['call'] as Map);
-    return FriendCallModel.fromJson({
-      r'\$id': payload['callId'],
-      ...callData,
-    });
+    return call;
   }
 
   // The notification sender remains server-side; no service credentials are
@@ -46,7 +84,9 @@ class FriendCallRepository {
   Future<ActivityStatus?> sendCallNotification({
     required FriendCallModel call,
   }) async {
-    final response = await _functions.httpsCallable('sendFriendCallNotification').call({
+    final functions = _firebaseFunctions;
+    if (functions == null) return null;
+    final response = await functions.httpsCallable('sendFriendCallNotification').call({
       'receiverUid': call.recieverUid,
       'callId': call.docId,
     });
@@ -84,11 +124,17 @@ class FriendCallRepository {
     required String roomId,
     required String userId,
   }) async {
-    final response = await _functions.httpsCallable('joinLiveKitRoom').call({'roomId': roomId});
-    final payload = Map<String, dynamic>.from(response.data as Map);
+    final functions = _firebaseFunctions;
+    if (functions != null) {
+      final response = await functions.httpsCallable('joinLiveKitRoom').call({'roomId': roomId});
+      final payload = Map<String, dynamic>.from(response.data as Map);
     return (
       liveKitUri: payload['livekit_socket_url'] as String,
       roomToken: payload['access_token'] as String,
     );
-  }
+
+    }
+    final legacy = _roomJoin;
+    if (legacy == null) throw StateError('Firebase LiveKit service is not configured.');
+    return liveKitJoinFromResponse(await legacy.joinRoom(roomId, userId));  }
 }
