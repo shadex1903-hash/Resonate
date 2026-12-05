@@ -1,4 +1,3 @@
-import 'package:appwrite/appwrite.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:resonate/core/services/room_join_service.dart';
 import 'package:resonate/features/live_audio/data/livekit_join.dart';
@@ -24,12 +23,10 @@ class FriendCallRepository {
     RoomJoinService? roomJoin,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _firebaseFunctions = functions is FirebaseFunctions ? functions : null,
-       _legacyFunctions = functions is Functions ? functions : null,
        _roomJoin = roomJoin;
 
   final FirebaseFirestore _firestore;
   final FirebaseFunctions? _firebaseFunctions;
-  final Functions? _legacyFunctions;
   final RoomJoinService? _roomJoin;
 
   CollectionReference<Map<String, dynamic>> get _calls =>
@@ -53,7 +50,7 @@ class FriendCallRepository {
       });
       final payload = Map<String, dynamic>.from(response.data as Map);
       return FriendCallModel.fromJson({
-        r'\$id': payload['callId'],
+        r'$id': payload['callId'],
         ...Map<String, dynamic>.from(payload['call'] as Map),
       });
     }
@@ -128,13 +125,13 @@ class FriendCallRepository {
     if (functions != null) {
       final response = await functions.httpsCallable('joinLiveKitRoom').call({'roomId': roomId});
       final payload = Map<String, dynamic>.from(response.data as Map);
-    return (
-      liveKitUri: payload['livekit_socket_url'] as String,
-      roomToken: payload['access_token'] as String,
-    );
-
+      return (
+        liveKitUri: payload['livekit_socket_url'] as String,
+        roomToken: payload['access_token'] as String,
+      );
     }
     final legacy = _roomJoin;
     if (legacy == null) throw StateError('Firebase LiveKit service is not configured.');
-    return liveKitJoinFromResponse(await legacy.joinRoom(roomId, userId));  }
+    return liveKitJoinFromResponse(await legacy.joinRoom(roomId, userId));
+  }
 }
