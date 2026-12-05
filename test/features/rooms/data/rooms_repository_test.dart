@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/core/services/room_join_service.dart';
 
-import '../../../helpers/test_root_container.dart';
 import '../../../helpers/test_root_container.mocks.dart';
 
 void main() {
