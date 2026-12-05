@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:resonate/utils/dev_log.dart';
 
-import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/data/services/callkit_service.dart';
 import 'package:resonate/features/friends/data/repositories/friend_call_repository.dart';
@@ -14,7 +14,6 @@ import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/routes/app_router.dart';
 import 'package:resonate/routes/route_paths.dart';
 import 'package:resonate/utils/enums/friend_call_status.dart';
-import 'package:resonate/utils/realtime_event.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -24,7 +23,7 @@ part 'generated/friend_call_coordinator.g.dart';
 
 @Riverpod(keepAlive: true)
 class FriendCallCoordinator extends _$FriendCallCoordinator {
-  StreamSubscription<RealtimeMessage>? _callSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _callSub;
   bool _showingRinging = false;
 
   @override
@@ -195,10 +194,10 @@ class FriendCallCoordinator extends _$FriendCallCoordinator {
         .read(friendCallRepositoryProvider)
         .callStream(callDocId)
         .listen((event) async {
-          if (realtimeAction(event.events) != 'update') return;
           final call = state.activeCall;
-          if (call == null) return;
-          final status = event.payload['callStatus'];
+          final payload = event.data();
+          if (call == null || payload == null) return;
+          final status = payload['callStatus'];
           if (status == FriendCallStatus.connected.name &&
               call.callStatus != FriendCallStatus.connected) {
             state = state.copyWith(
