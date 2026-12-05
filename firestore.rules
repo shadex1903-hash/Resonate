@@ -28,13 +28,25 @@ service cloud.firestore {
           'bio', 'updatedAt', 'dob', 'interests',
           'profileImageID', 'profileImageUrl'
         ]);
-      allow delete: if false;
+      allow delete: if owns(uid);
     }
 
     match /usernames/{username} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /followers/{followerId} {
+      allow read: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.followerUserId == request.auth.uid &&
+        request.resource.data.followingUserId is string &&
+        request.resource.data.followingUserId != request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() &&
+        (resource.data.followerUserId == request.auth.uid ||
+         resource.data.followingUserId == request.auth.uid);
     }
 
     match /rooms/{roomId} {
