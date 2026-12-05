@@ -80,11 +80,27 @@ class _SplashPageState extends ConsumerState<SplashPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SvgPicture.asset('assets/svg/resonate_logo_white.svg', height: 150, width: 150, colorFilter: const ColorFilter.mode(Color(0xFF9147FF), BlendMode.srcIn)),
+                SvgPicture.asset(
+                  'assets/svg/resonate_logo_white.svg',
+                  height: 150,
+                  width: 150,
+                  colorFilter: const ColorFilter.mode(
+                    Color(0xFF9147FF),
+                    BlendMode.srcIn,
+                  ),
+                ),
                 const SizedBox(height: 18),
-                const Text('ALPHA', style: TextStyle(color: Color(0xFF9B55FF), fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 5)),
+                const Text(
+                  'ALPHA',
+                  style: TextStyle(
+                    color: Color(0xFF9B55FF),
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 5,
+                  ),
+                ),
               ],
-            )            ),
+            ),
           ),
         ),
       ),
