@@ -159,7 +159,7 @@ exports.createLiveKitRoom = onCall({
   if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
       typeof description !== 'string' || description.length > 500 ||
       !Array.isArray(tags) || tags.length > 10 ||
-      ![3, 4].includes(capacity)) {
+      ![3, 4, 100].includes(capacity)) {
     throw new HttpsError('invalid-argument', 'Invalid room details.');
   }
 
