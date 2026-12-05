@@ -537,6 +537,11 @@ exports.createFriendCall = onCall({
   const uid = uidOf(request);
   const receiverUid = required(request.data?.recieverUid, 'recieverUid', 150);
   if (receiverUid === uid) throw new HttpsError('invalid-argument', 'Cannot call yourself.');
+  const [outgoing, incoming] = await Promise.all([
+    db.collection('friendRequests').where('fromUid', '==', uid).where('toUid', '==', receiverUid).where('status', '==', 'accepted').limit(1).get(),
+    db.collection('friendRequests').where('fromUid', '==', receiverUid).where('toUid', '==', uid).where('status', '==', 'accepted').limit(1).get(),
+  ]);
+  if (outgoing.empty && incoming.empty) throw new HttpsError('permission-denied', 'Friend calls are available only between accepted friends.');
   const [callerSnap, receiverSnap] = await Promise.all([user(uid).get(), user(receiverUid).get()]);
   if (!callerSnap.exists || !receiverSnap.exists) throw new HttpsError('not-found', 'Caller or recipient profile not found.');
   const caller = callerSnap.data(), receiver = receiverSnap.data();
