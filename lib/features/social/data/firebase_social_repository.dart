@@ -5,10 +5,14 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:ui';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
+import 'package:resonate/features/stories/model/story_detail_state.dart';
+import 'package:resonate/features/stories/model/story_search_state.dart';
+import 'package:resonate/shared/model/resonate_user.dart';
 
 final firebaseSocialRepositoryProvider = Provider<FirebaseSocialRepository>((ref) {
   return FirebaseSocialRepository(
@@ -41,6 +45,152 @@ class FirebaseSocialRepository {
   }
 
   HttpsCallable _call(String name) => _functions.httpsCallable(name);
+
+  Story _storyFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc, {String? viewerUid}) {
+    final createdAt = doc.data()['createdAt'];
+    return Story.fromMap(
+      doc.data(),
+      id: doc.id,
+      createdAt: (createdAt is Timestamp ? createdAt.toDate() : DateTime.now()).toIso8601String(),
+      currentUid: viewerUid ?? _uid,
+    );
+  }
+
+  Future<List<Story>> fetchRecommendedStories(String currentUid) async {
+    final result = await _db.collection('stories').orderBy('createdAt', descending: true).limit(10).get();
+    final stories = <Story>[];
+    for (final doc in result.docs) {
+      final liked = await doc.reference.collection('likes').doc(currentUid).get();
+      stories.add(_storyFromDoc(doc, viewerUid: currentUid).copyWith(isLikedByCurrentUser: liked.exists));
+    }
+    return stories;
+  }
+
+  Future<List<Story>> fetchStoriesByCategory(String category, String currentUid) async {
+    final result = await _db.collection('stories').where('category', isEqualTo: category)
+        .orderBy('createdAt', descending: true).limit(30).get();
+    final stories = <Story>[];
+    for (final doc in result.docs) {
+      final liked = await doc.reference.collection('likes').doc(currentUid).get();
+      stories.add(_storyFromDoc(doc, viewerUid: currentUid).copyWith(isLikedByCurrentUser: liked.exists));
+    }
+    return stories;
+  }
+
+  Future<List<Story>> fetchCreatedStories(String creatorUid, {String? viewerUid}) async {
+    final result = await _db.collection('stories').where('creatorId', isEqualTo: creatorUid)
+        .orderBy('createdAt', descending: true).limit(100).get();
+    final stories = <Story>[];
+    for (final doc in result.docs) {
+      final liked = await doc.reference.collection('likes').doc(viewerUid ?? _uid).get();
+      stories.add(_storyFromDoc(doc, viewerUid: viewerUid).copyWith(isLikedByCurrentUser: liked.exists));
+    }
+    return stories;
+  }
+
+  Future<List<Story>> fetchLikedStories(String uid, {String? viewerUid}) async {
+    final result = await _db.collection('stories').orderBy('createdAt', descending: true).limit(100).get();
+    final stories = <Story>[];
+    for (final doc in result.docs) {
+      final liked = await doc.reference.collection('likes').doc(uid).get();
+      if (!liked.exists) continue;
+      stories.add(_storyFromDoc(doc, viewerUid: viewerUid).copyWith(isLikedByCurrentUser: true));
+    }
+    return stories;
+  }
+
+  Future<int> fetchLikesCount(String storyId) async {
+    final doc = await _db.collection('stories').doc(storyId).get();
+    return (doc.data()?['likes'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<bool> checkIfStoryLikedByUser(String storyId, String uid) async {
+    return (await _db.collection('stories').doc(storyId).collection('likes').doc(uid).get()).exists;
+  }
+
+  Future<StoryDetailState> loadStoryDetail(String storyId, String currentUid) async {
+    final storyRef = _db.collection('stories').doc(storyId);
+    final results = await Future.wait([
+      storyRef.collection('chapters').orderBy('order').get(),
+      storyRef.collection('likes').doc(currentUid).get(),
+      storyRef.get(),
+    ]);
+    final chapterSnapshot = results[0] as QuerySnapshot<Map<String, dynamic>>;
+    final likeSnapshot = results[1] as DocumentSnapshot<Map<String, dynamic>>;
+    final storySnapshot = results[2] as DocumentSnapshot<Map<String, dynamic>>;
+    final chapters = chapterSnapshot.docs.map((doc) {
+      final data = doc.data();
+      final tint = data['tintColor'] as String? ?? 'ffcbc6c6';
+      return Chapter(
+        chapterId: doc.id,
+        title: data['title'] as String? ?? '',
+        coverImageUrl: data['coverImgUrl'] as String? ?? '',
+        description: data['description'] as String? ?? '',
+        lyrics: data['lyrics'] as String? ?? '',
+        audioFileUrl: data['audioFileUrl'] as String? ?? '',
+        playDuration: (data['playDuration'] as num?)?.toInt() ?? 0,
+        tintColor: Color(int.parse('0x' + tint)),
+      );
+    }).toList();
+    final storyData = storySnapshot.data();
+    final liveSnapshot = await _db.collection('liveChapters')
+        .where('storyId', isEqualTo: storyId).where('status', isEqualTo: 'live').limit(1).get();
+    LiveChapterModel? liveChapter;
+    if (liveSnapshot.docs.isNotEmpty) {
+      liveChapter = LiveChapterModel.fromJson({
+        ...liveSnapshot.docs.first.data(),
+        r'\$id': liveSnapshot.docs.first.id,
+      });
+    }
+    return StoryDetailState(
+      chapters: chapters,
+      likesCount: (storyData?['likes'] as num?)?.toInt() ?? 0,
+      isLikedByCurrentUser: likeSnapshot.exists,
+      liveChapter: liveChapter,
+    );
+  }
+
+  Future<StorySearchState> search(String query, String currentUid) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return const StorySearchState();
+    final end = normalized + '\uf8ff';
+    final results = await Future.wait([
+      _db.collection('stories').orderBy('title').startAt([normalized]).endAt([end]).limit(16).get(),
+      _db.collection('users').orderBy('username').startAt([normalized.toLowerCase()]).endAt([normalized.toLowerCase() + '\uf8ff']).limit(16).get(),
+    ]);
+    final storyDocs = results[0] as QuerySnapshot<Map<String, dynamic>>;
+    final userDocs = results[1] as QuerySnapshot<Map<String, dynamic>>;
+    final stories = <Story>[];
+    for (final doc in storyDocs.docs) {
+      final liked = await doc.reference.collection('likes').doc(currentUid).get();
+      stories.add(_storyFromDoc(doc, viewerUid: currentUid).copyWith(isLikedByCurrentUser: liked.exists));
+    }
+    return StorySearchState(
+      stories: stories,
+      users: userDocs.docs.where((d) => d.id != currentUid)
+          .map((d) => ResonateUser.fromRow(d.data(), d.id)).toList(),
+    );
+  }
+
+  Future<void> addChaptersToStory(List<Chapter> chapters, String storyId) async {
+    final payload = <Map<String, dynamic>>[];
+    for (var i = 0; i < chapters.length; i++) {
+      final chapter = chapters[i];
+      final cover = chapter.coverImageUrl.startsWith('http') ? chapter.coverImageUrl
+          : await _uploadStoryAsset(storyId, chapter.coverImageUrl, 'extra_' + i.toString() + '_cover');
+      final audio = chapter.audioFileUrl.startsWith('http') ? chapter.audioFileUrl
+          : await _uploadStoryAsset(storyId, chapter.audioFileUrl, 'extra_' + i.toString() + '_audio');
+      payload.add({
+        'id': chapter.chapterId, 'title': chapter.title,
+        'description': chapter.description, 'coverImageUrl': cover,
+        'audioFileUrl': audio, 'lyrics': chapter.lyrics,
+        'playDuration': chapter.playDuration,
+        'tintColor': chapter.tintColor.value.toRadixString(16),
+      });
+    }
+    await _call('addFirebaseChapters').call({'storyId': storyId, 'chapters': payload});
+  }
+
 
   Stream<List<Story>> watchStories({String? category, int limit = 30}) {
     Query<Map<String, dynamic>> query = _db.collection('stories')
