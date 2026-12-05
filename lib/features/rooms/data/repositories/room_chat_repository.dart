@@ -113,7 +113,7 @@ class RoomChatRepository {
         if (change.type == DocumentChangeType.removed) continue;
         final action = change.type == DocumentChangeType.added ? 'create' : 'update';
         final data = <String, dynamic>{
-          ...change.doc.data(),
+          ...(change.doc.data() ?? const <String, dynamic>{}),
           'messageId': change.doc.id,
         };
         yield (message: RoomMessage.fromJson(data), action: action);
