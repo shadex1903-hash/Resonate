@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/features/rooms/data/repositories/room_chat_repository.dart';
@@ -66,14 +68,27 @@ void main() {
   });
 
   test('message stream emits new Firestore messages', () async {
-    final emitted = <String>[];
+    // Wait for the initial Firestore snapshot before writing. This avoids a
+    // race where the fake Firestore stream has not attached its query listener
+    // yet when the first write occurs.
+    await repo.sendMessage(message(id: 'baseline'));
+    final initialSnapshot = Completer<void>();
+    final newMessage = Completer<RoomMessage>();
     final sub = repo.messageStream('r1').listen((event) {
-      emitted.add(event.message.messageId);
+      if (event.message.messageId == 'baseline' && !initialSnapshot.isCompleted) {
+        initialSnapshot.complete();
+      }
+      if (event.message.messageId == 'm1' && !newMessage.isCompleted) {
+        newMessage.complete(event.message);
+      }
     });
-    await repo.sendMessage(message: message());
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    await initialSnapshot.future.timeout(const Duration(seconds: 5));
+    await repo.sendMessage(message());
+    final received = await newMessage.future.timeout(const Duration(seconds: 5));
     await sub.cancel();
 
-    expect(emitted, contains('m1'));
+    expect(received.messageId, 'm1');
+    expect(received.content, 'Hello');
   });
 }
