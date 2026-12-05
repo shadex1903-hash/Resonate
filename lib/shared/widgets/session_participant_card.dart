@@ -22,6 +22,7 @@ class SessionParticipantCard extends ConsumerWidget {
     this.featured = false,
     this.isMicOn,
     this.handRaised = false,
+    this.giftEmoji,
   });
 
   final String uid;
@@ -38,10 +39,35 @@ class SessionParticipantCard extends ConsumerWidget {
 
   final bool handRaised;
 
+  final String? giftEmoji;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = resolveAvatarUrl(ref, avatarUrl);
-    return featured ? _featured(context, url) : _tile(context, url);
+    final card = featured ? _featured(context, url) : _tile(context, url);
+    if (giftEmoji == null || giftEmoji!.isEmpty) return card;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        card,
+        Positioned(
+          right: 6,
+          top: 4,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: CurvedAnimation(parent: animation, curve: Curves.elasticOut),
+              child: child,
+            ),
+            child: Text(
+              giftEmoji!,
+              key: ValueKey(giftEmoji),
+              style: const TextStyle(fontSize: 28),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _featured(BuildContext context, String avatarUrl) {
