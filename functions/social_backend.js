@@ -186,9 +186,11 @@ exports.leaveLiveChapterRecord = onCall(async (request) => {
     const [live, attendee, room, participant] = await Promise.all([
       tx.get(ref), tx.get(member), tx.get(roomRef), tx.get(roomMember),
     ]);
-    if (!live.exists || !attendee.exists || live.data().authorUid === uid) return;
-    tx.delete(member);
-    tx.update(ref, { attendeeCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+    if (!live.exists || live.data().authorUid === uid) return;
+    if (attendee.exists) {
+      tx.delete(member);
+      tx.update(ref, { attendeeCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+    }
     if (room.exists && participant.exists) {
       const count = Number(room.data().participantCount || 1);
       tx.delete(roomMember);
