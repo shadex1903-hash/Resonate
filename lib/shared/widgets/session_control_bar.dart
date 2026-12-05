@@ -8,6 +8,7 @@ enum SessionControlKind {
   record,
   audioDevice,
   chat,
+  gift,
 }
 
 class SessionControl {
@@ -123,5 +124,6 @@ class _ControlDisc extends StatelessWidget {
           active ? Icons.radio_button_checked : Icons.fiber_manual_record,
         SessionControlKind.audioDevice => Icons.volume_up,
         SessionControlKind.chat => Icons.chat,
+        SessionControlKind.gift => Icons.card_giftcard,
       };
 }
