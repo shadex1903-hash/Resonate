@@ -139,4 +139,118 @@ class FirebaseProfileRepository {
   Future<void> markProfileComplete(String uid) async {
     await updateProfile(uid, {'isProfileComplete': true});
   }
+
+  String newFollowerDocumentId() =>
+      _firestore.collection('followers').doc().id;
+
+  Stream<void> followersChanged(String uid) => _firestore
+      .collection('followers')
+      .where('followingUserId', isEqualTo: uid)
+      .snapshots()
+      .map<void>((_) {});
+
+  Future<List<Map<String, dynamic>>> fetchFollowers(String uid) async {
+    final result = await _firestore
+        .collection('followers')
+        .where('followingUserId', isEqualTo: uid)
+        .get();
+    return [
+      for (final doc in result.docs) {'\$id': doc.id, ...doc.data()},
+    ];
+  }
+
+  Future<int> followerCount(String uid) async {
+    final result = await _firestore
+        .collection('followers')
+        .where('followingUserId', isEqualTo: uid)
+        .get();
+    return result.docs.length;
+  }
+
+  Future<void> followUser({
+    required String documentId,
+    required Map<String, dynamic> data,
+  }) async {
+    await _firestore.collection('followers').doc(documentId).set({
+      ...data,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unfollowUser(String documentId) =>
+      _firestore.collection('followers').doc(documentId).delete();
+
+  Future<void> changeUsername({
+    required String uid,
+    required String email,
+    required String oldUsername,
+    required String newUsername,
+  }) async {
+    final normalizedOld = oldUsername.trim().toLowerCase();
+    final normalizedNew = newUsername.trim().toLowerCase();
+    if (normalizedNew.isEmpty) throw ArgumentError('Kullanıcı adı boş olamaz.');
+    final newRef = _firestore.collection('usernames').doc(normalizedNew);
+    final oldRef = _firestore.collection('usernames').doc(normalizedOld);
+    final userRef = _users.doc(uid);
+    await _firestore.runTransaction((transaction) async {
+      final newName = await transaction.get(newRef);
+      final oldName = await transaction.get(oldRef);
+      if (newName.exists && newName.data()?['uid'] != uid) {
+        throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
+      }
+      transaction.set(newRef, {
+        'uid': uid,
+        'email': email,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (normalizedOld != normalizedNew &&
+          oldName.exists &&
+          oldName.data()?['uid'] == uid) {
+        transaction.delete(oldRef);
+      }
+      transaction.update(userRef, {
+        'username': normalizedNew,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> deleteUsername(String username) async {
+    final uid = currentUid;
+    if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
+    final reference = _firestore.collection('usernames').doc(username.toLowerCase());
+    final snapshot = await reference.get();
+    if (snapshot.data()?['uid'] == uid) await reference.delete();
+  }
+
+  Future<void> deleteProfileImage(String fileId) async {
+    if (fileId.isEmpty) return;
+    await _storage.ref().child(fileId).delete();
+  }
+
+  Future<void> updateProfileImageRow({
+    required String uid,
+    required String url,
+    required String id,
+  }) => updateProfile(uid, {
+    'photoUrl': url,
+    'profileImageUrl': url,
+    'profileImageID': id,
+  });
+
+  Future<void> clearProfileImageRow(String uid) => updateProfile(uid, {
+    'photoUrl': '',
+    'profileImageUrl': '',
+    'profileImageID': null,
+  });
+
+  Future<bool> isEmailAvailable(String email) async {
+    final result = await _users.where('email', isEqualTo: email).limit(1).get();
+    return result.docs.isEmpty;
+  }
+
+  Future<void> updateUserEmail(String uid, String email) =>
+      updateProfile(uid, {'email': email});
+
+  Future<void> deleteUserProfile(String uid) => _users.doc(uid).delete();
 }
