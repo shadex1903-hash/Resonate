@@ -97,8 +97,22 @@ class ProfileRepository {
     if (_firebaseProfiles != null) {
       final data = await _firebaseProfiles.getProfile(uid);
       if (data == null) throw StateError('Kullanıcı profili bulunamadı.');
-      final ratingCount = (data['ratingCount'] as num?)?.toInt() ?? 0;
-      final ratingTotal = (data['ratingTotal'] as num?)?.toDouble() ?? 0;
+      var ratingCount = (data['ratingCount'] as num?)?.toInt() ?? 0;
+      var ratingTotal = (data['ratingTotal'] as num?)?.toDouble() ?? 0;
+      if (data['ratingCount'] == null || data['ratingTotal'] == null) {
+        try {
+          final legacyRating = await _tables.getRow(
+            databaseId: databaseId,
+            tableId: usersTableID,
+            rowId: uid,
+            queries: [Query.select(['ratingCount', 'ratingTotal'])],
+          );
+          ratingCount = (legacyRating.data['ratingCount'] as num?)?.toInt() ?? ratingCount;
+          ratingTotal = (legacyRating.data['ratingTotal'] as num?)?.toDouble() ?? ratingTotal;
+        } catch (_) {
+          // Ratings remain readable from Firebase once their trusted migration lands.
+        }
+      }
       return UserProfileSummary(
         uid: uid,
         name: data['displayName'] as String? ?? data['name'] as String? ?? '',
