@@ -380,10 +380,24 @@ class FirebaseSocialRepository {
   }
 
   Stream<List<Map<String, dynamic>>> watchLiveChapterAttendees(String roomId) {
-    return _db.collection('liveChapters').doc(roomId).collection('attendees')
-        .snapshots().map((snapshot) => [
-      for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
-    ]);
+    final chapter = _db.collection('liveChapters').doc(roomId);
+    final attendees = chapter.collection('attendees');
+    return Stream<List<Map<String, dynamic>>>.multi((controller) {
+      final chapterSubscription = chapter.snapshots().listen((snapshot) {
+        if (!snapshot.exists || snapshot.data()?['status'] == 'ended') {
+          controller.add(const [{'_chapterEnded': true}]);
+        }
+      }, onError: controller.addError);
+      final attendeesSubscription = attendees.snapshots().listen((snapshot) {
+        controller.add([
+          for (final doc in snapshot.docs) {'uid': doc.id, ...doc.data()},
+        ]);
+      }, onError: controller.addError);
+      controller.onCancel = () async {
+        await chapterSubscription.cancel();
+        await attendeesSubscription.cancel();
+      };
+    });
   }
 
   Future<String> createLiveChapter({
