@@ -226,17 +226,8 @@ service cloud.firestore {
       allow read: if signedIn() &&
         (resource.data.callerUid == request.auth.uid ||
          resource.data.recieverUid == request.auth.uid);
-      allow create: if signedIn() &&
-        request.resource.data.callerUid == request.auth.uid &&
-        request.resource.data.recieverUid is string &&
-        request.resource.data.recieverUid != request.auth.uid &&
-        request.resource.data.callStatus == 'waiting' &&
-        request.resource.data.keys().hasOnly([
-          'callerName', 'recieverName', 'callerUsername', 'recieverUsername',
-          'callerUid', 'recieverUid', 'callerProfileImageUrl',
-          'recieverProfileImageUrl', 'livekitRoomId', 'callStatus',
-          'createdAt', 'updatedAt'
-        ]);
+      // Call records and their LiveKit rooms are created by a trusted callable.
+      allow create: if false;
       allow update: if signedIn() &&
         (resource.data.callerUid == request.auth.uid ||
          resource.data.recieverUid == request.auth.uid) &&
