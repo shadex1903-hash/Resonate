@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'package:resonate/utils/dev_log.dart';
 
-import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/data/repositories/pair_chat_repository.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
-import 'package:resonate/utils/realtime_event.dart';
 import 'package:resonate/features/friends/model/pair_chat_state.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -21,8 +20,8 @@ part 'generated/pair_chat_session.g.dart';
 
 @Riverpod(keepAlive: true)
 class PairChat extends _$PairChat {
-  StreamSubscription<RealtimeMessage>? _activePairSub;
-  StreamSubscription<RealtimeMessage>? _newUsersSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _activePairSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _newUsersSub;
 
   @override
   PairChatState build() {
@@ -184,19 +183,21 @@ class PairChat extends _$PairChat {
     _activePairSub = ref
         .read(pairChatRepositoryProvider)
         .activePairsStream()
-        .listen((event) async {
-      final uid1 = event.payload['uid1'] as String?;
-      final uid2 = event.payload['uid2'] as String?;
-      if (uid1 != uid && uid2 != uid) return;
+        .listen((snapshot) async {
+      for (final change in snapshot.docChanges) {
+        final payload = <String, dynamic>{
+          ...change.doc.data(),
+          '\$id': change.doc.id,
+        };
+        final uid1 = payload['uid1'] as String?;
+        final uid2 = payload['uid2'] as String?;
+        if (uid1 != uid && uid2 != uid) continue;
 
-      final action = realtimeAction(event.events);
-      switch (action) {
-        case 'create':
-          await _onPaired(event.payload, amUser1: uid1 == uid);
-          break;
-        case 'delete':
+        if (change.type == DocumentChangeType.added) {
+          await _onPaired(payload, amUser1: uid1 == uid);
+        } else if (change.type == DocumentChangeType.removed) {
           await endChat();
-          break;
+        }
       }
     });
   }
@@ -272,29 +273,33 @@ class PairChat extends _$PairChat {
     _newUsersSub = ref
         .read(pairChatRepositoryProvider)
         .pairRequestsStream()
-        .listen((event) {
-      final action = realtimeAction(event.events);
-      if (action == 'create') {
-        // Skip our own request and anonymous ones
-        if (event.payload['uid'] == uid ||
-            event.payload['isAnonymous'] == true) {
-          return;
+        .listen((snapshot) {
+      for (final change in snapshot.docChanges) {
+        final payload = <String, dynamic>{
+          ...change.doc.data(),
+          '\$id': change.doc.id,
+        };
+        if (change.type == DocumentChangeType.added) {
+          if (payload['uid'] == uid || payload['isAnonymous'] == true) continue;
+          try {
+            final newUser = ResonateUser.fromJson({
+              ...payload,
+              'docId': change.doc.id,
+            });
+            if (!state.onlineUsers.any((user) => user.docId == newUser.docId)) {
+              state = state.copyWith(onlineUsers: [...state.onlineUsers, newUser]);
+            }
+          } catch (e) {
+            log('Skipping malformed pair request payload: $e');
+          }
+        } else if (change.type == DocumentChangeType.removed) {
+          final removedUid = payload['uid'];
+          state = state.copyWith(
+            onlineUsers: state.onlineUsers
+                .where((user) => user.uid != removedUid)
+                .toList(),
+          );
         }
-        try {
-          final docId = event.payload['\$id'].toString();
-          final newUser =
-              ResonateUser.fromJson({...event.payload, 'docId': docId});
-          state = state.copyWith(onlineUsers: [...state.onlineUsers, newUser]);
-        } catch (e) {
-          log('Skipping malformed pair request payload: $e');
-        }
-      } else if (action == 'delete') {
-        final removedUid = event.payload['uid'];
-        state = state.copyWith(
-          onlineUsers: state.onlineUsers
-              .where((user) => user.uid != removedUid)
-              .toList(),
-        );
       }
     });
   }
