@@ -21,6 +21,14 @@ class _FocusedMenuItemData {
   final VoidCallback action;
 }
 
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _participantDocumentStream(String roomId, String uid) {
+  try {
+    return FirebaseFirestore.instance.collection('rooms').doc(roomId).collection('participants').doc(uid).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
 class ParticipantBlock extends ConsumerWidget {
   const ParticipantBlock({
     super.key,
@@ -193,12 +201,7 @@ class ParticipantBlock extends ConsumerWidget {
         avatarUrl: avatarUrl,
       ),
       child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('rooms')
-            .doc(room.id)
-            .collection('participants')
-            .doc(participant.uid)
-            .snapshots(),
+        stream: _participantDocumentStream(room.id, participant.uid),
         builder: (context, snapshot) {
           final data = snapshot.data?.data();
           final gift = participant.isSpeaker && data?['activeGift'] is Map
