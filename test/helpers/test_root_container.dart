@@ -631,7 +631,6 @@ class FakeAuthRepository implements AuthRepository {
     _setSessionState(AsyncData(state));
   }
 
-  @override
   Future<void> loginWithGithub() async {
     _setSessionState(AsyncData(state));
   }
