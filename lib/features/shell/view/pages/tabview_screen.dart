@@ -136,7 +136,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
               Text(
                 'ALPHA',
                 style: TextStyle(
-                  fontSize: UiSizes.size_22,
+                  fontSize: UiSizes.size_23,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.4,
                   color: Colors.white,
