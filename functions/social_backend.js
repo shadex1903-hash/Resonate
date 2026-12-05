@@ -127,14 +127,15 @@ exports.createLiveChapterRecord = onCall(async (request) => {
   const title = required(d.chapterTitle, 'chapterTitle', 120);
   const p = (await user(uid).get()).data() || {}, ref = db.collection('liveChapters').doc(roomId);
   await ref.create({ livekitRoomId: roomId, storyId, authorUid: uid, authorName: p.displayName || p.name || '', authorProfileImageUrl: p.profileImageUrl || p.photoUrl || '', chapterTitle: title, chapterDescription: typeof d.chapterDescription === 'string' ? d.chapterDescription.slice(0, 1000) : '', status: 'live', attendeeCount: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  await ref.collection('attendees').doc(uid).set({ uid, joinedAt: FieldValue.serverTimestamp() });
+  await ref.collection('attendees').doc(uid).set({ uid, name: p.displayName || p.name || '', profileImageUrl: p.profileImageUrl || p.photoUrl || '', joinedAt: FieldValue.serverTimestamp() });
   await notifyFollowers(uid, { type: 'liveChapter', title: 'Canlı bölüm başladı', body: (p.displayName || 'Bir kullanıcı') + ' canlı bölüm başlattı: ' + title, data: { livekitRoomId: roomId, storyId, type: 'liveChapter' } });
   return { id: ref.id };
 });
 
 exports.joinLiveChapterRecord = onCall(async (request) => {
   const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150), ref = db.collection('liveChapters').doc(id), member = ref.collection('attendees').doc(uid);
-  await db.runTransaction(async (tx) => { const [r, m] = await Promise.all([tx.get(ref), tx.get(member)]); if (!r.exists || r.data().status !== 'live') throw new HttpsError('not-found', 'Live chapter is not active.'); if (!m.exists) { tx.create(member, { uid, joinedAt: FieldValue.serverTimestamp() }); tx.update(ref, { attendeeCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }); } });
+  const p = (await user(uid).get()).data() || {};
+  await db.runTransaction(async (tx) => { const [r, m] = await Promise.all([tx.get(ref), tx.get(member)]); if (!r.exists || r.data().status !== 'live') throw new HttpsError('not-found', 'Live chapter is not active.'); if (!m.exists) { tx.create(member, { uid, name: p.displayName || p.name || '', profileImageUrl: p.profileImageUrl || p.photoUrl || '', joinedAt: FieldValue.serverTimestamp() }); tx.update(ref, { attendeeCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }); } });
   return { joined: true };
 });
 exports.leaveLiveChapterRecord = onCall(async (request) => {
