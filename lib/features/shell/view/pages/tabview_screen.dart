@@ -109,8 +109,8 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: UiSizes.width_34,
-                height: UiSizes.height_34,
+                width: UiSizes.width_35,
+                height: UiSizes.height_35,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(11),
                   gradient: const LinearGradient(
