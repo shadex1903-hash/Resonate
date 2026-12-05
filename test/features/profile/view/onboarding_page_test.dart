@@ -84,9 +84,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder nameField() => find.byType(TextFormField).at(0);
-  Finder usernameField() => find.byType(TextFormField).at(1);
-  Finder dobField() => find.byType(TextFormField).at(2);
+  Finder usernameField() => find.byType(TextFormField).at(0);
+  Finder dobField() => find.byType(TextFormField).at(1);
   Finder submitButton() => find.widgetWithText(ElevatedButton, 'Submit');
 
   // The field is read-only and opens a date picker; today's date is fine.
@@ -107,7 +106,6 @@ void main() {
   }
 
   Future<void> fillValidForm(WidgetTester tester) async {
-    await tester.enterText(nameField(), 'Ada Lovelace');
     await tester.enterText(usernameField(), 'ada_lovelace');
     await tester.pump(_pastDebounce);
     await tester.pumpAndSettle();
@@ -115,11 +113,11 @@ void main() {
   }
 
   group('the form', () {
-    testWidgets('asks for a name, username and date of birth', (tester) async {
+    testWidgets('asks for a username and date of birth', (tester) async {
       await mockNetworkImagesFor(() => pumpOnboarding(tester));
 
       expect(find.text('Complete your Profile'), findsOneWidget);
-      expect(find.byType(TextFormField), findsNWidgets(3));
+      expect(find.byType(TextFormField), findsNWidgets(2));
       expect(submitButton(), findsOneWidget);
     });
 
@@ -129,7 +127,6 @@ void main() {
         await submit(tester);
       });
 
-      expect(find.text('Enter Valid Name'), findsOneWidget);
       expect(
         find.text('Username should contain more than 7 characters.'),
         findsOneWidget,
@@ -267,8 +264,8 @@ void main() {
       });
 
       expect(repo.createUsernameRowArgs?.username, 'ada_lovelace');
-      expect(repo.updateAccountNameArg, 'Ada Lovelace');
-      expect(repo.createUserRowData?['name'], 'Ada Lovelace');
+      expect(repo.updateAccountNameArg, 'ada_lovelace');
+      expect(repo.createUserRowData?['name'], 'ada_lovelace');
       expect(repo.createUserRowData?['username'], 'ada_lovelace');
       expect(repo.createUserRowData?['dob'], isNotEmpty);
       expect(repo.markProfileCompleteCount, 1);
