@@ -111,11 +111,20 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if signedIn();
         allow create: if signedIn() &&
-          request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.creatorId == request.auth.uid &&
           request.resource.data.keys().hasOnly([
-            'senderUid', 'text', 'createdAt', 'type'
+            'roomId', 'messageId', 'creatorId', 'creatorUsername',
+            'creatorName', 'creatorImgUrl', 'hasValidTag', 'index',
+            'isEdited', 'content', 'creationDateTime', 'isDeleted',
+            'pollId', 'replyTo', 'createdAt'
           ]);
-        allow update, delete: if false;
+        allow update: if signedIn() &&
+          resource.data.creatorId == request.auth.uid &&
+          request.resource.data.creatorId == resource.data.creatorId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'content', 'isEdited', 'isDeleted'
+          ]);
+        allow delete: if false;
       }
     }
 
