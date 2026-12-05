@@ -237,12 +237,12 @@ exports.joinLiveKitRoom = onCall({
     if (!room.exists || room.data().status !== 'live') {
       throw new HttpsError('not-found', 'Room is not available.');
     }
-    if (room.data().isLocked === true && room.data().ownerUid !== uid) {
-      throw new HttpsError('permission-denied', 'This room is locked.');
-    }
     const memberRef = roomRef.collection('participants').doc(uid);
     const member = await tx.get(memberRef);
     if (member.exists) return;
+    if (room.data().isLocked === true && room.data().ownerUid !== uid) {
+      throw new HttpsError('permission-denied', 'This room is locked.');
+    }
     const data = room.data();
     const count = Number(data.participantCount || 0);
     const capacity = Number(data.capacity || 4);
