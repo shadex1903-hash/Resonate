@@ -604,3 +604,39 @@ exports.cleanupFriendCallRoom = onDocumentUpdated({
   batch.delete(roomRef);
   await batch.commit();
 });
+
+
+exports.extendRoomParticipantTime = onCall(async (request) => {
+  const uid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const targetUid = required(request.data?.targetUid || uid, 'targetUid', 150);
+  const roomRef = db.collection('rooms').doc(roomId);
+  const callerRef = roomRef.collection('participants').doc(uid);
+  const targetRef = roomRef.collection('participants').doc(targetUid);
+  const accountRef = user(uid);
+  const day = dayKey();
+  return db.runTransaction(async (tx) => {
+    const [room, caller, target, account] = await Promise.all([
+      tx.get(roomRef), tx.get(callerRef), tx.get(targetRef), tx.get(accountRef),
+    ]);
+    if (!room.exists || !caller.exists || !target.exists || !account.exists) {
+      throw new HttpsError('permission-denied', 'You and the target must be in the same room.');
+    }
+    const profile = account.data();
+    const plus = profile.plusActive === true && profile.plusExpiresAt?.toMillis?.() > Date.now();
+    if (!plus && targetUid !== uid) {
+      throw new HttpsError('permission-denied', 'Only Plus members can extend another participant.');
+    }
+    const usage = profile.dailyUsage?.date === day ? { ...profile.dailyUsage } : { date: day };
+    const used = Number(usage.extensions || 0), limit = plus ? PLUS_DAILY.extensions : FREE_DAILY.extensions;
+    if (used >= limit) throw new HttpsError('resource-exhausted', 'Daily extension limit reached.');
+    usage.extensions = used + 1;
+    const seconds = plus ? PLUS_EXTENSION_SECONDS : 250;
+    tx.set(accountRef, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.update(targetRef, {
+      timeRemainingSeconds: FieldValue.increment(seconds),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { secondsAdded: seconds, used: usage.extensions, limit, targetUid };
+  });
+});
