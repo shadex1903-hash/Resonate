@@ -134,6 +134,46 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    match /friendCalls/{callId} {
+      allow read: if signedIn() &&
+        (resource.data.callerUid == request.auth.uid ||
+         resource.data.recieverUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.callerUid == request.auth.uid &&
+        request.resource.data.recieverUid is string &&
+        request.resource.data.recieverUid != request.auth.uid &&
+        request.resource.data.callStatus == 'waiting' &&
+        request.resource.data.keys().hasOnly([
+          'callerName', 'recieverName', 'callerUsername', 'recieverUsername',
+          'callerUid', 'recieverUid', 'callerProfileImageUrl',
+          'recieverProfileImageUrl', 'livekitRoomId', 'callStatus',
+          'createdAt', 'updatedAt'
+        ]);
+      allow update: if signedIn() &&
+        (resource.data.callerUid == request.auth.uid ||
+         resource.data.recieverUid == request.auth.uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'callStatus', 'updatedAt'
+        ]) &&
+        (
+          (
+            resource.data.callStatus == 'waiting' &&
+            request.resource.data.callStatus in ['connected', 'declined', 'ended'] &&
+            (
+              (request.resource.data.callStatus == 'ended' &&
+               resource.data.callerUid == request.auth.uid) ||
+              (request.resource.data.callStatus in ['connected', 'declined'] &&
+               resource.data.recieverUid == request.auth.uid)
+            )
+          ) ||
+          (
+            resource.data.callStatus == 'connected' &&
+            request.resource.data.callStatus == 'ended'
+          )
+        );
+      allow delete: if false;
+    }
+
     match /pairRequests/{requestId} {
       allow read: if signedIn();
       allow create: if signedIn() &&
