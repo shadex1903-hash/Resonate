@@ -132,6 +132,7 @@ service cloud.firestore {
             ) ||
             (
               get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'live' &&
+              get(/databases/$(database)/documents/rooms/$(roomId)).data.isLocked != true &&
               get(/databases/$(database)/documents/rooms/$(roomId)).data.participantCount <
                 get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity
             )
