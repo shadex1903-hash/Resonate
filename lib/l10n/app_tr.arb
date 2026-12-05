@@ -63,5 +63,13 @@
   "success": "Başarılı",
   "failed": "Başarısız",
   "noConnection": "İnternet bağlantısı yok",
-  "roomDescription": "Nazik ol ve diğer kişilerin fikirlerine saygı göster. Kırıcı yorumlardan kaçın."
+  "roomDescription": "Nazik ol ve diğer kişilerin fikirlerine saygı göster. Kırıcı yorumlardan kaçın.",
+  "interestLabel": "{interest, select, ai{Yapay zekâ} music{Müzik} fitness{Fitness} anime{Anime} gaming{Oyun} technology{Teknoloji} movies{Filmler} books{Kitaplar} art{Sanat} travel{Seyahat} food{Yemek} sports{Spor} business{İş dünyası} science{Bilim} comedy{Komedi} wellness{İyi yaşam} other{Diğer}}",
+  "@interestLabel": {
+    "placeholders": {
+      "interest": {
+        "type": "String"
+      }
+    }
+  }
 }
