@@ -228,8 +228,8 @@ class FirebaseSocialRepository {
       _db.collection('stories').orderBy('title').startAt([normalized]).endAt([end]).limit(16).get(),
       _db.collection('users').orderBy('username').startAt([normalized.toLowerCase()]).endAt([normalized.toLowerCase() + '\uf8ff']).limit(16).get(),
     ]);
-    final storyDocs = results[0] as QuerySnapshot<Map<String, dynamic>>;
-    final userDocs = results[1] as QuerySnapshot<Map<String, dynamic>>;
+    final storyDocs = results[0];
+    final userDocs = results[1];
     final stories = <Story>[];
     for (final doc in storyDocs.docs) {
       final liked = await doc.reference.collection('likes').doc(currentUid).get();
