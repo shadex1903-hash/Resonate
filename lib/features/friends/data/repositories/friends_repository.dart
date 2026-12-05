@@ -1,11 +1,11 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
 import 'package:resonate/utils/enums/friend_request_status.dart';
+import 'package:resonate/utils/dev_log.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/friends_repository.g.dart';
@@ -125,8 +125,6 @@ class FriendsRepository {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    final accepterIsReciever =
-        friendModel.requestSentByUserId == friendModel.senderId;
     return updated;
   }
 
