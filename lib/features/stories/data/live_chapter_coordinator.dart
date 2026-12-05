@@ -147,14 +147,27 @@ class LiveChapter extends _$LiveChapter {
   void _listenForAttendees(String roomId) {
     final repo = ref.read(firebaseSocialRepositoryProvider);
     _attendeesSub?.cancel();
-    _attendeesSub = repo.watchLiveChapterAttendees(roomId).listen((rows) {
+    _attendeesSub = repo.watchLiveChapterAttendees(roomId).listen((rows) async {
       final model = state.model;
       if (model == null || !ref.mounted) return;
-      final users = rows.map((row) => LiveChapterAttendee(
-        id: row['uid'] as String? ?? row['id'] as String,
-        name: row['name'] as String?,
-        profileImageUrl: row['profileImageUrl'] as String?,
-      )).toList();
+      if (rows.any((row) => row['_chapterEnded'] == true)) {
+        await _attendeesSub?.cancel();
+        _attendeesSub = null;
+        await ref.read(liveKitControllerProvider.notifier).disconnect();
+        if (!ref.mounted) return;
+        state = const LiveChapterState();
+        ref.read(routerProvider).go(RoutePaths.tabview);
+        return;
+      }
+      final users = rows.map((row) {
+        final id = row['uid'] ?? row['id'];
+        if (id is! String || id.isEmpty) return null;
+        return LiveChapterAttendee(
+          id: id,
+          name: row['name'] as String?,
+          profileImageUrl: row['profileImageUrl'] as String?,
+        );
+      }).whereType<LiveChapterAttendee>().toList();
       final attendees = LiveChapterAttendeesModel(
         liveChapterId: roomId,
         users: users,
