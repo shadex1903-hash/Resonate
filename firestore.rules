@@ -302,6 +302,22 @@ service cloud.firestore {
          resource.data.toUid == request.auth.uid);
     }
 
+    // Achievement evidence is server-owned. Clients may read their own
+    // stats and public badge catalogue, but only the callable function writes.
+    match /users/{uid}/stats/{statsId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /users/{uid}/roomCredits/{roomId} {
+      allow read, write: if false;
+    }
+
+    match /achievementCatalogue/{badgeId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
