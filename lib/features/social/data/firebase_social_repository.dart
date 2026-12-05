@@ -1,13 +1,12 @@
 import 'dart:io';
-import 'package:audio_metadata_reader/audio_metadata_reader.dart' hide Chapter;
-import 'package:flutter/material.dart' hide Row;
 
+import 'package:audio_metadata_reader/audio_metadata_reader.dart' hide Chapter;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/material.dart' hide Row;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'dart:ui';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/stories/model/story.dart';
