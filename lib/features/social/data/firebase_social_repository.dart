@@ -331,7 +331,9 @@ class FirebaseSocialRepository {
     List<String> tags = const [],
   }) async {
     final localId = DateTime.now().microsecondsSinceEpoch.toString();
-    final coverUrl = await _uploadStoryAsset(localId, coverPath, 'cover');
+    final coverUrl = coverPath.startsWith('https://')
+        ? coverPath
+        : await _uploadStoryAsset(localId, coverPath, 'cover');
     final chapterPayload = <Map<String, dynamic>>[];
     for (var i = 0; i < chapters.length; i++) {
       final chapter = chapters[i];
