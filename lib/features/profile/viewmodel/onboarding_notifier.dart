@@ -1,4 +1,4 @@
-import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
+import 'dart:async';\n\nimport 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/interests/model/interest.dart';
 import 'package:resonate/features/profile/data/repositories/profile_repository.dart';
@@ -12,8 +12,15 @@ class Onboarding extends _$Onboarding {
   @override
   OnboardingState build() => const OnboardingState();
 
-  void setProfileImagePath(String path) =>
-      state = state.copyWith(profileImagePath: path);
+  void setProfileImagePath(String path) => state = state.copyWith(
+    profileImagePath: path,
+    clearSelectedAvatar: true,
+  );
+
+  void setSelectedAvatar(String url) => state = state.copyWith(
+    selectedAvatarUrl: url,
+    clearProfileImagePath: true,
+  );
 
   void setUsernameChecking(bool value) =>
       state = state.copyWith(usernameChecking: value);
@@ -45,7 +52,7 @@ class Onboarding extends _$Onboarding {
 
     final repo = ref.read(profileRepositoryProvider);
 
-    if (!await repo.isUsernameAvailable(username.trim())) {
+    state = state.copyWith(isLoading: true);\n    try {\n    if (!await repo.isUsernameAvailable(username.trim()).timeout(const Duration(seconds: 12))) {
       state = state.copyWith(usernameAvailable: false);
       return OnboardingResult.usernameUnavailable;
     }
