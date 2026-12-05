@@ -315,7 +315,7 @@ exports.moderateRoomParticipant = onCall({
       isSpeaker,
       isMicOn: false,
       hasRequestedToBeSpeaker: false,
-      speakerExpiresAt: isSpeaker ? Timestamp.fromMillis(Date.now() + seconds * 1000) : FieldValue.delete(),
+      speakerExpiresAt: FieldValue.delete(),
       activeGift: isSpeaker ? (target.data().activeGift || null) : FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -428,7 +428,15 @@ exports.grantDailyAction = onCall(async (request) => {
     const seconds = action === 'micEntries' ? (plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS) : (action === 'extensions' && plus ? PLUS_EXTENSION_SECONDS : 0);
     tx.set(ref, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     if (participantRef && seconds > 0) {
-      tx.update(participantRef, { timeRemainingSeconds: FieldValue.increment(seconds), updatedAt: FieldValue.serverTimestamp() });
+      const member = participant.data();
+      const nextExpiry = member.isSpeaker === true && member.isAdmin !== true
+        ? Timestamp.fromMillis(Math.max(Date.now(), member.speakerExpiresAt?.toMillis?.() || 0) + seconds * 1000)
+        : null;
+      tx.update(participantRef, {
+        timeRemainingSeconds: FieldValue.increment(seconds),
+        ...(nextExpiry ? { speakerExpiresAt: nextExpiry } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
     return { used: usage[action], limit: limits[action], seconds };
   });
