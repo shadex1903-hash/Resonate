@@ -46,7 +46,8 @@ class RoomChatRepository {
     return messages;
   }
 
-  Future<ReplyTo?> _fetchReplyTo(String messageId, {required String roomId}) async {
+  Future<ReplyTo?> _fetchReplyTo(String messageId, {String? roomId}) async {
+    if (roomId == null || roomId.isEmpty) return null;
     final doc = await _messages(roomId).doc(messageId).get();
     final data = doc.data();
     if (!doc.exists || data == null) return null;
@@ -59,7 +60,7 @@ class RoomChatRepository {
     );
   }
 
-  Future<ReplyTo?> fetchReplyTo(String messageId, {required String roomId}) =>
+  Future<ReplyTo?> fetchReplyTo(String messageId, {String? roomId}) =>
       _fetchReplyTo(messageId, roomId: roomId);
 
   Future<void> sendMessage({
