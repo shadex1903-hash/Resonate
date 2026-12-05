@@ -689,3 +689,70 @@ exports.deleteFirebaseChapter = onCall(async (request) => {
   });
   return { deleted: true };
 });
+
+
+exports.createFriendRequest = onCall(async (request) => {
+  const uid = uidOf(request), receiverUid = required(request.data?.receiverUid, 'receiverUid', 150);
+  if (receiverUid === uid) throw new HttpsError('invalid-argument', 'Cannot add yourself.');
+  const ids = [uid, receiverUid].sort(), requestId = ids[0] + '_' + ids[1];
+  const requestRef = db.collection('friendRequests').doc(requestId);
+  const senderRef = user(uid), receiverRef = user(receiverUid);
+  await db.runTransaction(async (tx) => {
+    const [existing, senderSnap, receiverSnap] = await Promise.all([
+      tx.get(requestRef), tx.get(senderRef), tx.get(receiverRef),
+    ]);
+    if (existing.exists) return;
+    if (!senderSnap.exists || !receiverSnap.exists) throw new HttpsError('not-found', 'User profile not found.');
+    const sender = senderSnap.data(), receiver = receiverSnap.data();
+    const plus = sender.plusActive === true && sender.plusExpiresAt?.toMillis?.() > Date.now();
+    const day = dayKey(), usage = sender.dailyUsage?.date === day ? { ...sender.dailyUsage } : { date: day };
+    const limit = plus ? PLUS_DAILY.friendAdds : FREE_DAILY.friendAdds;
+    const used = Number(usage.friendAdds || 0);
+    if (used >= limit) throw new HttpsError('resource-exhausted', 'Daily friend-add limit reached.');
+    usage.friendAdds = used + 1;
+    const senderRating = Number(sender.ratingCount || 0) > 0 ? Number(sender.ratingTotal || 0) / Number(sender.ratingCount) : 0;
+    const receiverRating = Number(receiver.ratingCount || 0) > 0 ? Number(receiver.ratingTotal || 0) / Number(receiver.ratingCount) : 0;
+    tx.create(requestRef, {
+      senderId: uid, recieverId: receiverUid,
+      senderProfileImgUrl: sender.profileImageUrl || sender.photoUrl || '',
+      recieverProfileImgUrl: receiver.profileImageUrl || receiver.photoUrl || '',
+      senderUsername: sender.username || '', recieverUsername: receiver.username || '',
+      senderName: sender.displayName || sender.name || '',
+      recieverName: receiver.displayName || receiver.name || '',
+      requestStatus: 'sent', requestSentByUserId: uid,
+      docId: requestId, users: [uid, receiverUid],
+      senderRating, recieverRating,
+      fromUid: uid, toUid: receiverUid, status: 'sent',
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.set(senderRef, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+  return { requestId };
+});
+
+exports.acceptFriendRequest = onCall(async (request) => {
+  const uid = uidOf(request), requestId = required(request.data?.requestId, 'requestId', 200);
+  const ref = db.collection('friendRequests').doc(requestId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Friend request not found.');
+    const data = snap.data();
+    if (data.toUid !== uid || data.status !== 'sent') throw new HttpsError('permission-denied', 'Only the recipient can accept this request.');
+    tx.update(ref, { requestStatus: 'accepted', status: 'accepted', updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { accepted: true };
+});
+
+exports.deleteFriendRequest = onCall(async (request) => {
+  const uid = uidOf(request), requestId = required(request.data?.requestId, 'requestId', 200);
+  const ref = db.collection('friendRequests').doc(requestId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return;
+    if (!Array.isArray(snap.data().users) || !snap.data().users.includes(uid)) {
+      throw new HttpsError('permission-denied', 'Only a friend in this relationship can remove it.');
+    }
+    tx.delete(ref);
+  });
+  return { deleted: true };
+});
