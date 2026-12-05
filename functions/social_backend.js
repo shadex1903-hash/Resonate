@@ -389,3 +389,22 @@ exports.notifyOnRoomMention = onDocumentCreated('rooms/{roomId}/messages/{messag
     data: { roomId: event.params.roomId, messageId: event.params.messageId, type: 'roomMention' },
   })));
 });
+
+
+exports.notifyUpcomingRoomSubscribers = onCall(async (request) => {
+  const uid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const roomRef = db.collection('upcomingRooms').doc(roomId);
+  const room = await roomRef.get();
+  if (!room.exists) throw new HttpsError('not-found', 'Upcoming room not found.');
+  if (room.data().creatorUid !== uid) throw new HttpsError('permission-denied', 'Only the room host can notify subscribers.');
+  const title = required(request.data?.title, 'title', 100);
+  const body = required(request.data?.body, 'body', 300);
+  const subscribers = await roomRef.collection('subscribers').get();
+  const targets = [...new Set(subscribers.docs.map((doc) => doc.id).filter((id) => id !== uid))];
+  await Promise.all(targets.map((target) => notify(target, {
+    type: 'upcomingRoom', title, body,
+    data: { roomId, type: 'upcomingRoom' },
+  })));
+  return { notified: targets.length };
+});
