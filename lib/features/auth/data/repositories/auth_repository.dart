@@ -153,9 +153,9 @@ class AuthRepository {
     }
   });
 
-  Future<void> loginWithGithub() => _mutateSession(() async {
+  Future<void> loginWithApple() => _mutateSession(() async {
     try {
-      await _auth.signInWithProvider(firebase.GithubAuthProvider());
+      await _auth.signInWithProvider(firebase.AppleAuthProvider());
     } on firebase.FirebaseAuthException catch (e) {
       throw _mapException(e);
     }
