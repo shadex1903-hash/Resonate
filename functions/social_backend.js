@@ -77,7 +77,7 @@ exports.createFirebaseStory = onCall(async (request) => {
   const cover = required(data.coverImageUrl, 'coverImageUrl', 2048);
   const storyId = required(data.storyId, 'storyId', 150);
   const ownedAssetPrefix = '/o/stories%2F' + uid + '%2F' + storyId + '%2F';
-  if (!cover.includes(ownedAssetPrefix)) throw new HttpsError('permission-denied', 'Story cover must belong to the current user.');
+  if (!cover.startsWith('https://') && !cover.includes(ownedAssetPrefix)) throw new HttpsError('permission-denied', 'Story cover must be HTTPS or belong to the current user.');
   const chapters = Array.isArray(data.chapters) ? data.chapters : [];
   if (!chapters.length || chapters.length > 30) throw new HttpsError('invalid-argument', 'Story must contain 1–30 chapters.');
   const profile = await user(uid).get();
@@ -97,7 +97,7 @@ exports.createFirebaseStory = onCall(async (request) => {
     if (!c || typeof c !== 'object') throw new HttpsError('invalid-argument', 'Invalid chapter.');
     const chapterCover = required(c.coverImageUrl, 'chapter cover', 2048);
     const chapterAudio = required(c.audioFileUrl, 'chapter audio', 2048);
-    if (!chapterCover.includes(ownedAssetPrefix) || !chapterAudio.includes(ownedAssetPrefix)) throw new HttpsError('permission-denied', 'Chapter media must belong to the current user.');
+    if ((!chapterCover.startsWith('https://') && !chapterCover.includes(ownedAssetPrefix)) || (!chapterAudio.startsWith('https://') && !chapterAudio.includes(ownedAssetPrefix))) throw new HttpsError('permission-denied', 'Chapter media must be HTTPS or belong to the current user.');
     batch.create(ref.collection('chapters').doc(String(c.id || i)), {
       title: required(c.title, 'chapter title', 100),
       description: typeof c.description === 'string' ? c.description.slice(0, 1000) : '',
@@ -374,7 +374,7 @@ exports.addFirebaseChapters = onCall(async (request) => {
     const coverUrl = required(chapter.coverImageUrl, 'chapter cover', 2048);
     const audioUrl = required(chapter.audioFileUrl, 'chapter audio', 2048);
     const ownedPrefix = '/o/stories%2F' + uid + '%2F' + storyId + '%2F';
-    if (!coverUrl.includes(ownedPrefix) || !audioUrl.includes(ownedPrefix)) throw new HttpsError('permission-denied', 'Chapter media must belong to the current user.');
+    if ((!coverUrl.startsWith('https://') && !coverUrl.includes(ownedPrefix)) || (!audioUrl.startsWith('https://') && !audioUrl.includes(ownedPrefix))) throw new HttpsError('permission-denied', 'Chapter media must be HTTPS or belong to the current user.');
     const playDuration = Math.max(0, Number(chapter.playDuration) || 0);
     duration += playDuration;
     batch.create(ref, {
