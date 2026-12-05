@@ -1,84 +1,88 @@
-import 'package:appwrite/appwrite.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
-import 'package:resonate/core/providers/get_storage_provider.dart';
-import 'package:resonate/features/shell/data/services/apns_token_service.dart';
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/utils/dev_log.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/push_target_repository.g.dart';
 
-const String _apnsTargetIdKey = 'apnsPushTargetId';
-
-@Riverpod(keepAlive: true)
-ApnsTokenService apnsTokenService(Ref ref) => ApnsTokenService();
-
 @Riverpod(keepAlive: true)
 PushTargetRepository pushTargetRepository(Ref ref) => PushTargetRepository(
-  account: ref.watch(appwriteAccountProvider),
-  apns: ref.watch(apnsTokenServiceProvider),
-  storage: ref.watch(getStorageBoxProvider),
+  auth: ref.watch(firebaseAuthProvider),
+  firestore: ref.watch(firestoreProvider),
+  messaging: FirebaseMessaging.instance,
 );
 
-/// Keeps the signed-in user's APNs push target in step with the device token,
-/// so `createPush({users: [uid]})` reaches an iOS device that is not running.
+/// Registers Android/iOS FCM tokens in the signed-in user's Firestore profile.
+/// FCM provides the APNs bridge on Apple devices, so a separate Appwrite APNs
+/// target is no longer needed.
 class PushTargetRepository {
   PushTargetRepository({
-    required Account account,
-    required ApnsTokenService apns,
-    required GetStorage storage,
-  }) : _account = account,
-       _apns = apns,
-       _storage = storage;
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+    required FirebaseMessaging messaging,
+  }) : _auth = auth,
+       _firestore = firestore,
+       _messaging = messaging;
 
-  final Account _account;
-  final ApnsTokenService _apns;
-  final GetStorage _storage;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  final FirebaseMessaging _messaging;
 
-  /// No-op off iOS, and whenever the token cannot be obtained.
+  String? _registeredUid;
+
   Future<void> register() async {
-    final token = await _apns.token();
-    if (token == null || token.isEmpty) return;
+    final user = _auth.currentUser;
+    if (user == null) return;
 
-    final targetId = await _targetId();
     try {
-      await _account.createPushTarget(targetId: targetId, identifier: token);
-      log('[push] APNs target created');
-    } on AppwriteException catch (e) {
-      if (e.code == 409) {
-        try {
-          await _account.updatePushTarget(
-            targetId: targetId,
-            identifier: token,
-          );
-          log('[push] APNs target updated');
-        } catch (e) {
-          log('[push] APNs target update failed: $e');
-        }
-        return;
-      }
-      log('[push] APNs target failed: ${e.message}');
+      await _messaging.requestPermission(alert: true, badge: true, sound: true);
+      final token = await _messaging.getToken();
+      if (token == null || token.isEmpty) return;
+      await _saveToken(user.uid, token);
+      _registeredUid = user.uid;
+    } catch (error) {
+      log('[push] Firebase token registration failed: $error');
     }
   }
 
-  /// Dropped on sign-out so the next account on this device is not reached.
+  Future<void> _saveToken(String uid, String token) async {
+    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('pushTokens')
+        .doc(tokenId)
+        .set({
+          'token': token,
+          'platform': defaultTargetPlatform.name,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+  }
+
+  /// Removes only this account's registration. The device token remains valid
+  /// and can be registered for the next account that signs in.
   Future<void> unregister() async {
-    final targetId = _storage.read<String>(_apnsTargetIdKey);
-    if (targetId == null) return;
+    final uid = _registeredUid ?? _auth.currentUser?.uid;
+    if (uid == null) return;
     try {
-      await _account.deletePushTarget(targetId: targetId);
-    } catch (e) {
-      log('[push] APNs target delete failed: $e');
+      final token = await _messaging.getToken();
+      if (token == null || token.isEmpty) return;
+      final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('pushTokens')
+          .doc(tokenId)
+          .delete();
+      _registeredUid = null;
+    } catch (error) {
+      log('[push] Firebase token unregister failed: $error');
     }
-  }
-
-  // Stable per install: Appwrite keys a target by id, so a fresh one each
-  // launch would pile up dead targets on the account.
-  Future<String> _targetId() async {
-    final existing = _storage.read<String>(_apnsTargetIdKey);
-    if (existing != null && existing.isNotEmpty) return existing;
-    final created = ID.unique();
-    await _storage.write(_apnsTargetIdKey, created);
-    return created;
   }
 }
