@@ -86,7 +86,9 @@ void main() {
     await initialSnapshot.future.timeout(const Duration(seconds: 5));
     await repo.sendMessage(message: message());
     final received = await newMessage.future.timeout(const Duration(seconds: 5));
-    await sub.cancel();
+    // FakeFirestore's query subscription cancellation can stall after its
+    // final snapshot; do not hold the test suite open waiting for teardown.
+    unawaited(sub.cancel());
 
     expect(received.messageId, 'm1');
     expect(received.content, 'Hello');
