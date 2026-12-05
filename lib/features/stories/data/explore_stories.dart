@@ -1,5 +1,5 @@
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/stories/model/explore_state.dart';
 import 'package:resonate/features/stories/model/story_search_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -18,7 +18,7 @@ class ExploreStories extends _$ExploreStories {
   Future<void> _loadRecommended() async {
     final uid = ref.read(requireUserProvider).uid;
     final result = await AsyncValue.guard(
-      () => ref.read(storiesRepositoryProvider).fetchRecommendedStories(uid),
+      () => ref.read(firebaseSocialRepositoryProvider).fetchRecommendedStories(uid),
     );
     if (ref.mounted) state = state.copyWith(recommended: result);
   }
@@ -30,7 +30,7 @@ class ExploreStories extends _$ExploreStories {
 
   Future<void> search(String query) async {
     final uid = ref.read(requireUserProvider).uid;
-    final results = await ref.read(storiesRepositoryProvider).search(query, uid);
+    final results = await ref.read(firebaseSocialRepositoryProvider).search(query, uid);
     if (ref.mounted) state = state.copyWith(searchResults: results);
   }
 
