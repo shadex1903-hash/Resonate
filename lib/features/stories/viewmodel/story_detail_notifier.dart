@@ -22,7 +22,6 @@ class StoryDetail extends _$StoryDetail {
     if (current == null) return;
     final uid = ref.read(requireUserProvider).uid;
     final repo = ref.read(firebaseSocialRepositoryProvider);
-    final liveStory = story.copyWith(likesCount: current.likesCount);
 
     final willLike = !current.isLikedByCurrentUser;
     state = AsyncData(
