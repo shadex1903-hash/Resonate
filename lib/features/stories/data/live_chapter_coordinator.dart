@@ -158,7 +158,9 @@ class LiveChapter extends _$LiveChapter {
   }
 
   Future<void> turnOnMic() async {
-    await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries');
+    if (!state.isMicOn) {
+      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries');
+    }
     await ref.read(liveKitControllerProvider.notifier).setMicrophoneEnabled(true);
     state = state.copyWith(isMicOn: true);
   }
