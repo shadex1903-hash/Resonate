@@ -178,8 +178,11 @@ service cloud.firestore {
             (
               (request.resource.data.callStatus == 'ended' &&
                resource.data.callerUid == request.auth.uid) ||
-              (request.resource.data.callStatus in ['connected', 'declined'] &&
-               resource.data.recieverUid == request.auth.uid)
+              (request.resource.data.callStatus == 'connected' &&
+               resource.data.recieverUid == request.auth.uid) ||
+              (request.resource.data.callStatus == 'declined' &&
+               (resource.data.recieverUid == request.auth.uid ||
+                resource.data.callerUid == request.auth.uid))
             )
           ) ||
           (
