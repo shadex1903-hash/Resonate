@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:appwrite/appwrite.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:resonate/core/services/room_join_service.dart';
 import 'package:resonate/features/live_audio/data/livekit_join.dart';
@@ -6,6 +9,7 @@ import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
 import 'package:resonate/utils/enums/friend_call_status.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
+import 'package:resonate/utils/constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/friend_call_repository.g.dart';
@@ -23,10 +27,12 @@ class FriendCallRepository {
     RoomJoinService? roomJoin,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _firebaseFunctions = functions is FirebaseFunctions ? functions : null,
+       _legacyFunctions = functions is Functions ? functions : null,
        _roomJoin = roomJoin;
 
   final FirebaseFirestore _firestore;
   final FirebaseFunctions? _firebaseFunctions;
+  final Functions? _legacyFunctions;
   final RoomJoinService? _roomJoin;
 
   CollectionReference<Map<String, dynamic>> get _calls =>
@@ -82,12 +88,27 @@ class FriendCallRepository {
     required FriendCallModel call,
   }) async {
     final functions = _firebaseFunctions;
-    if (functions == null) return null;
-    final response = await functions.httpsCallable('sendFriendCallNotification').call({
-      'receiverUid': call.recieverUid,
-      'callId': call.docId,
-    });
-    final payload = Map<String, dynamic>.from(response.data as Map);
+    if (functions != null) {
+      final response = await functions.httpsCallable('sendFriendCallNotification').call({
+        'receiverUid': call.recieverUid,
+        'callId': call.docId,
+      });
+      final payload = Map<String, dynamic>.from(response.data as Map);
+      if (payload['blocked'] == true) {
+        return ActivityStatus.fromWire(payload['reason'] as String? ?? 'dnd');
+      }
+      return null;
+    }
+    final legacy = _legacyFunctions;
+    if (legacy == null) return null;
+    final execution = await legacy.createExecution(
+      functionId: startFriendCallFunctionID,
+      body: jsonEncode({'receiverUid': call.recieverUid, 'callId': call.docId}),
+    );
+    if (execution.responseStatusCode != 200) {
+      throw StateError('Friend call notification failed: ${execution.responseStatusCode}');
+    }
+    final payload = Map<String, dynamic>.from(jsonDecode(execution.responseBody) as Map);
     if (payload['blocked'] == true) {
       return ActivityStatus.fromWire(payload['reason'] as String?) ??
           ActivityStatus.dnd;
