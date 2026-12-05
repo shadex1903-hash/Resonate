@@ -1,141 +1,63 @@
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/models.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
 import 'package:resonate/features/interests/data/repositories/interests_repository.dart';
 import 'package:resonate/features/interests/model/interest.dart';
-import 'package:resonate/utils/constants.dart';
-
-import '../../../helpers/test_root_container.dart';
-import '../../../helpers/test_root_container.mocks.dart';
-
-Row userRow({required String id, Object? interests, Object? rating}) =>
-    buildRow(
-      id: id,
-      tableId: usersTableID,
-      databaseId: databaseId,
-      data: {
-        'name': 'Person $id',
-        'username': id,
-        'profileImageUrl': 'https://example.com/$id.jpg',
-        'interests': interests,
-        'ratingTotal': rating ?? 8.0,
-        'ratingCount': 2,
-      },
-    );
 
 void main() {
-  late MockTablesDB tables;
+  late FakeFirebaseFirestore firestore;
   late InterestsRepository repo;
 
   setUp(() {
-    tables = MockTablesDB();
-    repo = InterestsRepository(tables: tables);
+    firestore = FakeFirebaseFirestore();
+    repo = InterestsRepository(firestore: firestore);
   });
 
   group('loadInterests', () {
-    test('maps the stored wire values and selects only what it needs', () async {
-      when(
-        tables.getRow(
-          databaseId: databaseId,
-          tableId: usersTableID,
-          rowId: 'u1',
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer(
-        (_) async => userRow(id: 'u1', interests: ['music', 'ai']),
-      );
+    test('maps stored wire values and ignores unknown values', () async {
+      await firestore.collection('users').doc('u1').set({
+        'interests': ['music', 'ai', 'unknown'],
+      });
 
       expect(await repo.loadInterests('u1'), [Interest.music, Interest.ai]);
-
-      final queries =
-          verify(
-                tables.getRow(
-                  databaseId: databaseId,
-                  tableId: usersTableID,
-                  rowId: 'u1',
-                  queries: captureAnyNamed('queries'),
-                ),
-              ).captured.single
-              as List<String>;
-      expect(queries, [
-        Query.select([r'$id', 'interests']),
-      ]);
     });
 
-    test('reads an unwritten column as no interests', () async {
-      when(
-        tables.getRow(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          rowId: anyNamed('rowId'),
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer((_) async => userRow(id: 'u1'));
-
+    test('reads an unwritten field as no interests', () async {
+      await firestore.collection('users').doc('u1').set({'username': 'u1'});
       expect(await repo.loadInterests('u1'), isEmpty);
     });
   });
 
-  test('setInterests writes the wire values to the user row', () async {
-    when(
-      tables.updateRow(
-        databaseId: anyNamed('databaseId'),
-        tableId: anyNamed('tableId'),
-        rowId: anyNamed('rowId'),
-        data: anyNamed('data'),
-      ),
-    ).thenAnswer((_) async => userRow(id: 'u1'));
-
+  test('setInterests writes wire values without replacing profile fields', () async {
+    await firestore.collection('users').doc('u1').set({'username': 'person'});
     await repo.setInterests(
       uid: 'u1',
       interests: [Interest.fitness, Interest.anime],
     );
 
-    final data =
-        verify(
-              tables.updateRow(
-                databaseId: databaseId,
-                tableId: usersTableID,
-                rowId: 'u1',
-                data: captureAnyNamed('data'),
-              ),
-            ).captured.single
-            as Map;
-    expect(data, {
-      'interests': ['fitness', 'anime'],
-    });
+    final data = (await firestore.collection('users').doc('u1').get()).data()!;
+    expect(data['interests'], ['fitness', 'anime']);
+    expect(data['username'], 'person');
+    expect(data['updatedAt'], isNotNull);
   });
 
   group('usersWithInterests', () {
-    test('does not hit the network for an empty selection', () async {
+    test('does not query for an empty selection', () async {
       expect(await repo.usersWithInterests(const {}), isEmpty);
-
-      verifyNever(
-        tables.listRows(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          queries: anyNamed('queries'),
-        ),
-      );
     });
 
-    test('matches any of the selected interests and skips the caller', () async {
-      when(
-        tables.listRows(
-          databaseId: databaseId,
-          tableId: usersTableID,
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer(
-        (_) async => RowList(
-          total: 1,
-          rows: [
-            userRow(id: 'u2', interests: ['music', 'gaming']),
-          ],
-        ),
-      );
-
+    test('matches selected interests and excludes the caller', () async {
+      await firestore.collection('users').doc('me').set({
+        'username': 'me',
+        'interests': ['music'],
+      });
+      await firestore.collection('users').doc('u2').set({
+        'name': 'Person u2',
+        'username': 'u2',
+        'profileImageUrl': 'https://example.com/u2.jpg',
+        'interests': ['music', 'gaming'],
+        'ratingTotal': 8.0,
+        'ratingCount': 2,
+      });
       final users = await repo.usersWithInterests(
         {Interest.music, Interest.ai},
         excludeUid: 'me',
@@ -145,49 +67,25 @@ void main() {
       expect(users.single.uid, 'u2');
       expect(users.single.userName, 'u2');
       expect(users.single.interests, ['music', 'gaming']);
-      // ratingTotal / ratingCount
       expect(users.single.userRating, 4.0);
-
-      final queries =
-          verify(
-                tables.listRows(
-                  databaseId: databaseId,
-                  tableId: usersTableID,
-                  queries: captureAnyNamed('queries'),
-                ),
-              ).captured.single
-              as List<String>;
-      expect(queries, [
-        Query.contains('interests', ['music', 'ai']),
-        Query.notEqual(r'$id', 'me'),
-        Query.limit(InterestsRepository.matchPageSize),
-      ]);
     });
 
-    test('omits the exclusion when there is no signed-in uid', () async {
-      when(
-        tables.listRows(
-          databaseId: anyNamed('databaseId'),
-          tableId: anyNamed('tableId'),
-          queries: anyNamed('queries'),
-        ),
-      ).thenAnswer((_) async => RowList(total: 0, rows: []));
+    test('honours the requested result limit', () async {
+      for (var i = 0; i < 4; i++) {
+        await firestore.collection('users').doc('u$i').set({
+          'name': 'Person $i',
+          'username': 'u$i',
+          'interests': ['music'],
+          'ratingTotal': 0.0,
+          'ratingCount': 0,
+        });
+      }
 
-      await repo.usersWithInterests({Interest.music}, limit: 3);
-
-      final queries =
-          verify(
-                tables.listRows(
-                  databaseId: anyNamed('databaseId'),
-                  tableId: anyNamed('tableId'),
-                  queries: captureAnyNamed('queries'),
-                ),
-              ).captured.single
-              as List<String>;
-      expect(queries, [
-        Query.contains('interests', ['music']),
-        Query.limit(3),
-      ]);
+      final users = await repo.usersWithInterests(
+        {Interest.music},
+        limit: 2,
+      );
+      expect(users, hasLength(2));
     });
   });
 }
