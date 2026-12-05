@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   await GetStorage.init();
+  await Firebase.initializeApp();
   languageLocale =
       await FlutterSecureStorage().read(key: "languageLocale") ?? "en";
 
@@ -60,7 +62,7 @@ class MyApp extends ConsumerWidget {
       locale: ref.watch(appLocaleProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
-      title: 'Resonate',
+      title: 'ALPHA',
       theme: ThemeModes.setLightTheme(themeModel),
       darkTheme: ThemeModes.setDarkTheme(themeModel),
       themeMode: themeModel.themeMode,
