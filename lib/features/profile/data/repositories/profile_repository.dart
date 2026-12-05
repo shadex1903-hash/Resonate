@@ -5,6 +5,7 @@ import 'package:resonate/utils/dev_log.dart';
 
 import 'package:appwrite/appwrite.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/interests/model/interest.dart';
 import 'package:resonate/features/profile/model/change_email_state.dart';
 import 'package:resonate/features/profile/model/user_profile_summary.dart';
@@ -23,6 +24,7 @@ ProfileRepository profileRepository(Ref ref) => ProfileRepository(
   account: ref.watch(appwriteAccountProvider),
   functions: ref.watch(appwriteFunctionsProvider),
   realtime: ref.watch(appwriteRealtimeProvider),
+  firebaseProfiles: ref.watch(firebaseProfileRepositoryProvider),
 );
 
 class ProfileRepository {
@@ -32,12 +34,15 @@ class ProfileRepository {
     required Account account,
     required Functions functions,
     required Realtime realtime,
-  }) : _tables = tables,
+    required FirebaseProfileRepository firebaseProfiles,
+  }) : _firebaseProfiles = firebaseProfiles,
+       _tables = tables,
        _storage = storage,
        _account = account,
        _functions = functions,
        _realtime = realtime;
 
+  final FirebaseProfileRepository _firebaseProfiles;
   final TablesDB _tables;
   final Storage _storage;
   final Account _account;
@@ -182,7 +187,10 @@ class ProfileRepository {
   Future<bool> isUsernameAvailable(
     String username, {
     String? currentUsername,
-  }) async {
+  }) => _firebaseProfiles.isUsernameAvailable(
+    username,
+    currentUsername: currentUsername,
+  );) async {
     if (currentUsername != null && username.trim() == currentUsername.trim()) {
       return true;
     }
@@ -202,6 +210,8 @@ class ProfileRepository {
   Future<void> createUsernameRow({
     required String username,
     required String email,
+  }) async {
+    await _firebaseProfiles.createUsername(username: username, email: email);
   }) async {
     await _tables.createRow(
       databaseId: databaseId,
@@ -235,9 +245,8 @@ class ProfileRepository {
     );
   }
 
-  Future<void> updateAccountName(String name) async {
-    await _account.updateName(name: name);
-  }
+  Future<void> updateAccountName(String name) =>
+      _firebaseProfiles.updateAccountName(name);
 
   Future<void> updateDisplayName({
     required String uid,
@@ -254,6 +263,10 @@ class ProfileRepository {
 
   // Profile picture
   Future<({String url, String id})> uploadProfileImage({
+    required String uid,
+    required String email,
+    required String imagePath,
+  }) => _firebaseProfiles.uploadProfileImage(uid: uid, imagePath: imagePath);)> uploadProfileImage({
     required String uid,
     required String email,
     required String imagePath,
@@ -312,7 +325,16 @@ class ProfileRepository {
     required String email,
     String? profileImageID,
     List<Interest> interests = const [],
-  }) async {
+  }) => _firebaseProfiles.createUserProfile(
+    uid: uid,
+    name: name,
+    username: username,
+    profileImageUrl: profileImageUrl,
+    dob: dob,
+    email: email,
+    profileImageID: profileImageID,
+    interests: Interest.toWireList(interests),
+  );) async {
     await _tables.createRow(
       databaseId: databaseId,
       tableId: usersTableID,
@@ -330,10 +352,9 @@ class ProfileRepository {
   }
 
   Future<void> markProfileComplete() async {
-    final existing = await _account.getPrefs();
-    await _account.updatePrefs(
-      prefs: {...existing.data, 'isUserProfileComplete': true},
-    );
+    final uid = _firebaseProfiles.currentUid;
+    if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
+    await _firebaseProfiles.markProfileComplete(uid);
   }
 
   // Change email
