@@ -363,13 +363,15 @@ class _UnusedFirebaseAuth extends Fake implements FirebaseAuth {}
 class _UnusedFirebaseStorage extends Fake implements FirebaseStorage {}
 
 class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
-  FakeFirebaseSocialRepository()
+  FakeFirebaseSocialRepository({this.attendeeStream})
       : super(
           firestore: FakeFirebaseFirestore(),
           functions: _UnusedFirebaseFunctions(),
           storage: _UnusedFirebaseStorage(),
           auth: _UnusedFirebaseAuth(),
         );
+
+  final Stream<List<Map<String, dynamic>>>? attendeeStream;
 
   @override
   Future<Map<String, dynamic>> createLiveKitRoom({
@@ -401,7 +403,7 @@ class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
 
   @override
   Stream<List<Map<String, dynamic>>> watchLiveChapterAttendees(String roomId) =>
-      const Stream.empty();
+      attendeeStream ?? const Stream.empty();
 
   @override
   Future<Map<String, dynamic>> consumeDailyAction(String action, {String? roomId}) async => {'used': 1, 'limit': 15, 'seconds': 300};
@@ -784,6 +786,7 @@ Future<ProviderContainer> installTestRootContainer({
   UserStats myStats = UserStats.empty,
   Map<String, UserStats> otherStats = const {},
   FakeActivityRecorder? activityRecorder,
+  FirebaseSocialRepository? socialRepository,
   List<Override> overrides = const [],
 }) async {
   final testFirestore = firestore ?? FakeFirebaseFirestore();
@@ -831,7 +834,9 @@ Future<ProviderContainer> installTestRootContainer({
             roomJoin: RoomJoinService(functions: functions),
           ),
         ),
-      firebaseSocialRepositoryProvider.overrideWithValue(FakeFirebaseSocialRepository()),
+      firebaseSocialRepositoryProvider.overrideWithValue(
+        socialRepository ?? FakeFirebaseSocialRepository(),
+      ),
       if (tables != null && storage != null && functions != null)
         storiesRepositoryProvider.overrideWithValue(
           StoriesRepository(tables: tables, storage: storage, functions: functions),
