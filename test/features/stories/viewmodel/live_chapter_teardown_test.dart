@@ -60,7 +60,8 @@ void main() {
   late MockTablesDB tables;
   late MockRealtime realtime;
   late MockFunctions functions;
-  late StreamController<RealtimeMessage> attendeeEvents;
+  late StreamController<List<Map<String, dynamic>>> attendeeEvents;
+  late FakeFirebaseSocialRepository socialRepository;
   late GoRouter router;
 
   setUp(() {
@@ -68,18 +69,9 @@ void main() {
     tables = MockTablesDB();
     realtime = MockRealtime();
     functions = MockFunctions();
-    attendeeEvents = StreamController<RealtimeMessage>.broadcast();
+    attendeeEvents = StreamController<List<Map<String, dynamic>>>.broadcast();
+    socialRepository = FakeFirebaseSocialRepository(attendeeStream: attendeeEvents.stream);
     router = _testRouter();
-    when(realtime.subscribe(any)).thenReturn(
-      RealtimeSubscription(
-        close: () async {},
-        unsubscribe: () async {},
-        update: ({List<Object>? channels, List<String>? queries}) async {},
-        queries: const [],
-        channels: const ['attendees'],
-        controller: attendeeEvents,
-      ),
-    );
     when(
       tables.createRow(
         databaseId: anyNamed('databaseId'),
@@ -116,6 +108,7 @@ void main() {
         tables: tables,
         realtime: realtime,
         functions: functions,
+        socialRepository: socialRepository,
         overrides: [routerProvider.overrideWithValue(router), ...overrides],
       );
 
@@ -150,17 +143,21 @@ void main() {
     String action,
     Map<String, dynamic> payload,
   ) async {
-    attendeeEvents.add(
-      RealtimeMessage(
-        events: [
-          'databases.$databaseId.tables.$liveChapterAttendeesTableId'
-              '.rows.room-1.$action',
-        ],
-        payload: payload,
-        channels: const ['attendees'],
-        timestamp: '',
-      ),
-    );
+    if (action == 'delete') {
+      attendeeEvents.add(const [{'_chapterEnded': true}]);
+    } else {
+      final rawUsers = payload['users'];
+      final users = rawUsers is List ? rawUsers : const [];
+      attendeeEvents.add([
+        for (final item in users)
+          if (item is Map)
+            {
+              'uid': item['uid'] ?? item[r'$id'],
+              'name': item['name'],
+              'profileImageUrl': item['profileImageUrl'],
+            },
+      ]);
+    }
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(Duration.zero);
     }
@@ -173,8 +170,8 @@ void main() {
       await emitAttendees('update', {
         'liveChapterId': 'room-1',
         'users': [
-          {'\$id': 'me', 'name': 'Me'},
-          {'\$id': 'friend', 'name': 'Friend'},
+          {'uid': 'me', 'name': 'Me'},
+          {'uid': 'friend', 'name': 'Friend'},
         ],
       });
 
@@ -234,7 +231,7 @@ void main() {
       await emitAttendees('update', {
         'liveChapterId': 'room-1',
         'users': [
-          {'\$id': 'friend'},
+          {'uid': 'friend'},
         ],
       });
       expect(
@@ -257,17 +254,7 @@ void main() {
 
       await container.read(liveChapterProvider.notifier).leaveRoom();
 
-      final written =
-          verify(
-                tables.updateRow(
-                  databaseId: databaseId,
-                  tableId: liveChapterAttendeesTableId,
-                  rowId: 'room-1',
-                  data: captureAnyNamed('data'),
-                ),
-              ).captured.last
-              as Map;
-      expect(written['users'], ['friend']);
+      expect(socialRepository.leaveLiveChapterCalls, ['room-1']);
       expect(container.read(liveChapterProvider).model, isNull);
       expect(container.read(liveKitControllerProvider).isConnected, isFalse);
       expect(_locationOf(router), RoutePaths.tabview);
