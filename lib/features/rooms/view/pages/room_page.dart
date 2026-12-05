@@ -25,6 +25,14 @@ import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomDocumentStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('rooms').doc(roomId).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
 class RoomPage extends ConsumerStatefulWidget {
   const RoomPage({
     super.key,
@@ -119,10 +127,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
             child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('rooms')
-                  .doc(room.id)
-                  .snapshots(),
+              stream: _roomDocumentStream(room.id),
               builder: (context, snapshot) {
                 final locked = snapshot.data?.data()?['isLocked'] == true;
                 return Row(
