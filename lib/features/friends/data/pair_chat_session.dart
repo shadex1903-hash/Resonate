@@ -186,7 +186,7 @@ class PairChat extends _$PairChat {
         .listen((snapshot) async {
       for (final change in snapshot.docChanges) {
         final payload = <String, dynamic>{
-          ...change.doc.data(),
+          ...(change.doc.data() ?? const <String, dynamic>{}),
           '\$id': change.doc.id,
         };
         final uid1 = payload['uid1'] as String?;
