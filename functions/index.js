@@ -108,3 +108,164 @@ exports.recordAchievementActivity = onCall(async (request) => {
     return { stats: next, newBadges: newlyEarned };
   });
 });
+
+
+// LiveKit credentials are Firebase secrets and never ship in the Android app.
+const { defineSecret } = require('firebase-functions/params');
+const { RoomServiceClient, AccessToken, VideoGrant } = require('livekit-server-sdk');
+const crypto = require('node:crypto');
+const livekitUrlSecret = defineSecret('LIVEKIT_URL');
+const livekitApiKeySecret = defineSecret('LIVEKIT_API_KEY');
+const livekitApiSecretSecret = defineSecret('LIVEKIT_API_SECRET');
+
+function livekitClients() {
+  const socketUrl = livekitUrlSecret.value();
+  const apiUrl = socketUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+  const apiKey = livekitApiKeySecret.value();
+  const apiSecret = livekitApiSecretSecret.value();
+  return {
+    socketUrl,
+    roomService: new RoomServiceClient(apiUrl, apiKey, apiSecret),
+    apiKey,
+    apiSecret,
+  };
+}
+
+async function createParticipantToken({ roomName, uid, canPublish = true }) {
+  const { socketUrl, apiKey, apiSecret } = livekitClients();
+  const token = new AccessToken(apiKey, apiSecret, {
+    identity: uid,
+    ttl: '2h',
+  });
+  token.addGrant(new VideoGrant({
+    roomJoin: true,
+    room: roomName,
+    canPublish,
+    canSubscribe: true,
+    canPublishData: true,
+  }));
+  return {
+    livekit_socket_url: socketUrl,
+    access_token: await token.toJwt(),
+  };
+}
+
+exports.createLiveKitRoom = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const { name, description = '', tags = [], capacity = 4 } = request.data || {};
+  if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
+      typeof description !== 'string' || description.length > 500 ||
+      !Array.isArray(tags) || tags.length > 10 ||
+      ![3, 4].includes(capacity)) {
+    throw new HttpsError('invalid-argument', 'Invalid room details.');
+  }
+
+  const roomName = `alpha_${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  const { roomService } = livekitClients();
+  await roomService.createRoom({
+    name: roomName,
+    emptyTimeout: 5 * 60,
+    maxParticipants: capacity,
+  });
+
+  try {
+    const roomRef = db.collection('rooms').doc(roomName);
+    await db.runTransaction(async (tx) => {
+      tx.create(roomRef, {
+        name: name.trim(),
+        description: description.trim(),
+        ownerUid: uid,
+        capacity,
+        participantCount: 1,
+        isPrivate: false,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+        status: 'live',
+        tags: tags.filter((tag) => typeof tag === 'string').slice(0, 10),
+        reportedUsers: [],
+      });
+      tx.create(roomRef.collection('participants').doc(uid), {
+        uid,
+        isAdmin: true,
+        isModerator: true,
+        isSpeaker: true,
+        isMicOn: false,
+        hasRequestedToBeSpeaker: false,
+        joinedAt: FieldValue.serverTimestamp(),
+      });
+    });
+    const token = await createParticipantToken({ roomName, uid });
+    return { livekit_room: { name: roomName }, ...token, myDocId: uid };
+  } catch (error) {
+    try { await roomService.deleteRoom(roomName); } catch (_) {}
+    throw new HttpsError('internal', 'Could not create the room.', { cause: String(error) });
+  }
+});
+
+exports.joinLiveKitRoom = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const { roomId } = request.data || {};
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150) {
+    throw new HttpsError('invalid-argument', 'Invalid room id.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    if (!room.exists || room.data().status !== 'live') {
+      throw new HttpsError('not-found', 'Room is not available.');
+    }
+    const memberRef = roomRef.collection('participants').doc(uid);
+    const member = await tx.get(memberRef);
+    if (member.exists) return;
+    const data = room.data();
+    const count = Number(data.participantCount || 0);
+    const capacity = Number(data.capacity || 4);
+    if (count >= capacity) throw new HttpsError('resource-exhausted', 'Room is full.');
+    tx.create(memberRef, {
+      uid,
+      isAdmin: false,
+      isModerator: false,
+      isSpeaker: false,
+      isMicOn: false,
+      hasRequestedToBeSpeaker: false,
+      joinedAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(roomRef, {
+      participantCount: count + 1,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  const token = await createParticipantToken({ roomName: roomId, uid });
+  return { ...token, myDocId: uid };
+});
+
+exports.deleteLiveKitRoom = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const { roomId } = request.data || {};
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150) {
+    throw new HttpsError('invalid-argument', 'Invalid room id.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  const room = await roomRef.get();
+  if (!room.exists) return { deleted: true };
+  if (room.data().ownerUid !== uid) {
+    throw new HttpsError('permission-denied', 'Only the room owner can end it.');
+  }
+  const { roomService } = livekitClients();
+  await roomService.deleteRoom(roomId);
+  const participants = await roomRef.collection('participants').get();
+  const batch = db.batch();
+  participants.docs.forEach((doc) => batch.delete(doc.ref));
+  batch.delete(roomRef);
+  await batch.commit();
+  return { deleted: true };
+});
