@@ -253,6 +253,7 @@ class AuthRepository {
     }
     try {
       await user.verifyBeforeUpdateEmail(newEmail.trim());
+      await _profiles.markPendingEmail(uid, newEmail.trim());
       return 'pending_verification';
     } on firebase.FirebaseAuthException catch (e) {
       throw _mapException(e);
