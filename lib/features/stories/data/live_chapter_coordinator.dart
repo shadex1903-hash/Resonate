@@ -50,7 +50,7 @@ class LiveChapter extends _$LiveChapter {
     final room = await repo.createLiveKitRoom(
       name: chapterTitle,
       description: chapterDescription,
-      capacity: 4,
+      capacity: 100,
     );
     final livekitRoomId = (room['livekit_room'] as Map)['name'] as String;
     final join = (
