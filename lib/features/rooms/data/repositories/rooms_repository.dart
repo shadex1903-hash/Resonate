@@ -22,7 +22,6 @@ part 'generated/rooms_repository.g.dart';
 @Riverpod(keepAlive: true)
 RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
   firestore: ref.watch(firestoreProvider),
-  functions: ref.watch(appwriteFunctionsProvider),
   firebaseFunctions: ref.watch(firebaseFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
 );
@@ -30,7 +29,7 @@ RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
 class RoomsRepository {
   RoomsRepository({
     FirebaseFirestore? firestore,
-    required Functions functions,
+    Functions? functions,
     FirebaseFunctions? firebaseFunctions,
     required RoomJoinService roomJoin,
     TablesDB? tables,
@@ -43,7 +42,7 @@ class RoomsRepository {
        _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FirebaseFirestore _firestore;
-  final Functions _functions;
+  final Functions? _functions;
   final FirebaseFunctions? _firebaseFunctions;
   final RoomJoinService _roomJoin;
   final FlutterSecureStorage _secureStorage;
@@ -132,7 +131,11 @@ class RoomsRepository {
     } else {
       // Legacy fallback is retained only for existing test doubles / staged
       // migration. Production provider always supplies Firebase Functions.
-      response = await _functions.execute(
+      final legacyFunctions = _functions;
+      if (legacyFunctions == null) {
+        throw StateError('Firebase Functions is not configured.');
+      }
+      response = await legacyFunctions.execute(
         functionId: createRoomServiceId,
         body: {
           'name': name,
@@ -268,7 +271,11 @@ class RoomsRepository {
       final token = await _secureStorage.read(key: 'createdRoomAdminToken');
       if (token != null) {
         try {
-          await _functions.execute(
+          final legacyFunctions = _functions;
+          if (legacyFunctions == null) {
+            throw StateError('Firebase Functions is not configured.');
+          }
+          await legacyFunctions.execute(
             functionId: deleteRoomServiceId,
             body: {'appwriteRoomDocId': roomId, 'token': token},
           );
