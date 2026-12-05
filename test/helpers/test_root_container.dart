@@ -399,6 +399,9 @@ class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
       const Stream.empty();
 
   @override
+  Future<Map<String, dynamic>> consumeDailyAction(String action) async => {'used': 1, 'limit': 15, 'seconds': 300};
+
+  @override
   Future<void> leaveLiveChapter(String roomId) async {}
 
   @override
