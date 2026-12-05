@@ -1,6 +1,6 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 
 initializeApp();
 const db = getFirestore();
@@ -163,6 +163,12 @@ exports.createLiveKitRoom = onCall({
     throw new HttpsError('invalid-argument', 'Invalid room details.');
   }
 
+  const profile = await db.collection('users').doc(uid).get();
+  const profileData = profile.data() || {};
+  const plus = profileData.plusActive === true && profileData.plusExpiresAt?.toMillis?.() > Date.now();
+  const hostSeconds = plus ? 500 : 300;
+  const hostExpiresAt = Timestamp.fromMillis(Date.now() + hostSeconds * 1000);
+
   const roomName = `alpha_${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
   const { roomService } = livekitClients();
   await roomService.createRoom({
@@ -181,6 +187,8 @@ exports.createLiveKitRoom = onCall({
         capacity,
         participantCount: 1,
         isPrivate: false,
+        isLocked: false,
+        hostExpiresAt,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         status: 'live',
@@ -194,6 +202,8 @@ exports.createLiveKitRoom = onCall({
         isSpeaker: true,
         isMicOn: false,
         hasRequestedToBeSpeaker: false,
+        timeRemainingSeconds: hostSeconds,
+        speakerExpiresAt: hostExpiresAt,
         joinedAt: FieldValue.serverTimestamp(),
       });
     });
@@ -226,6 +236,9 @@ exports.joinLiveKitRoom = onCall({
     const room = await tx.get(roomRef);
     if (!room.exists || room.data().status !== 'live') {
       throw new HttpsError('not-found', 'Room is not available.');
+    }
+    if (room.data().isLocked === true && room.data().ownerUid !== uid) {
+      throw new HttpsError('permission-denied', 'This room is locked.');
     }
     const memberRef = roomRef.collection('participants').doc(uid);
     const member = await tx.get(memberRef);
