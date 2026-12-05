@@ -218,28 +218,57 @@ exports.endLiveChapterRecord = onCall(async (request) => {
 exports.sendGift = onCall(async (request) => {
   const sender = uidOf(request), receiver = required(request.data?.receiverUid, 'receiverUid', 150), giftId = required(request.data?.giftId, 'giftId', 80);
   if (sender === receiver) throw new HttpsError('invalid-argument', 'You cannot send a gift to yourself.');
-  const giftRef = db.collection('giftCatalogue').doc(giftId), senderRef = user(sender), receiverRef = user(receiver), ledger = db.collection('giftTransactions').doc();
-  const roomId = typeof request.data?.roomId === 'string' ? request.data.roomId : null;
-  if (roomId) {
-    const room = await db.collection('rooms').doc(roomId).get();
-    const [senderMember, receiverMember] = await Promise.all([
-      db.collection('rooms').doc(roomId).collection('participants').doc(sender).get(),
-      db.collection('rooms').doc(roomId).collection('participants').doc(receiver).get(),
-    ]);
-    if (!room.exists || !senderMember.exists || !receiverMember.exists) throw new HttpsError('permission-denied', 'Both users must be in the gift room.');
-  }
+  const giftRef = db.collection('giftCatalogue').doc(giftId);
+  const senderRef = user(sender), receiverRef = user(receiver);
+  const ledger = db.collection('giftTransactions').doc();
+  const roomId = typeof request.data?.roomId === 'string' ? required(request.data.roomId, 'roomId', 150) : null;
+  const roomRef = roomId ? db.collection('rooms').doc(roomId) : null;
+  const senderMemberRef = roomRef ? roomRef.collection('participants').doc(sender) : null;
+  const receiverMemberRef = roomRef ? roomRef.collection('participants').doc(receiver) : null;
   let giftData;
   await db.runTransaction(async (tx) => {
-    const [g, s, r] = await Promise.all([tx.get(giftRef), tx.get(senderRef), tx.get(receiverRef)]);
-    if (!g.exists || g.data().active !== true || !s.exists || !r.exists) throw new HttpsError('not-found', 'Gift or user unavailable.');
+    const reads = [tx.get(giftRef), tx.get(senderRef), tx.get(receiverRef)];
+    if (roomRef) reads.push(tx.get(roomRef), tx.get(senderMemberRef), tx.get(receiverMemberRef));
+    const snapshots = await Promise.all(reads);
+    const [g, s, r] = snapshots;
+    if (!g.exists || g.data().active !== true || !s.exists || !r.exists) {
+      throw new HttpsError('not-found', 'Gift or user unavailable.');
+    }
+    let room, senderMember, receiverMember;
+    if (roomRef) {
+      [room, senderMember, receiverMember] = snapshots.slice(3);
+      if (!room.exists || room.data().status !== 'live' || !senderMember.exists || !receiverMember.exists) {
+        throw new HttpsError('permission-denied', 'Both users must be active members of a live gift room.');
+      }
+    }
     const price = Number(g.data().priceGold), balance = Number(s.data().goldBalance || 0);
-    if (!Number.isSafeInteger(price) || price <= 0 || balance < price) throw new HttpsError('failed-precondition', 'Insufficient Gold or invalid gift.');
+    if (!Number.isSafeInteger(price) || price <= 0 || balance < price) {
+      throw new HttpsError('failed-precondition', 'Insufficient Gold or invalid gift.');
+    }
     giftData = g.data();
     tx.update(senderRef, { goldBalance: balance - price, updatedAt: FieldValue.serverTimestamp() });
     tx.update(receiverRef, { goldReceived: FieldValue.increment(price), updatedAt: FieldValue.serverTimestamp() });
-    tx.create(ledger, { senderUid: sender, receiverUid: receiver, giftId, roomId, priceGold: price, createdAt: FieldValue.serverTimestamp() });
+    tx.create(ledger, {
+      senderUid: sender, receiverUid: receiver, giftId, roomId, priceGold: price,
+      giftName: giftData.name || giftId, giftEmoji: giftData.emoji || '🎁',
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    if (roomRef && receiverMember.data().isSpeaker === true) {
+      tx.update(receiverMemberRef, {
+        activeGift: {
+          giftId, name: giftData.name || giftId, emoji: giftData.emoji || '🎁',
+          senderUid: sender, senderName: s.data().displayName || s.data().username || 'ALPHA',
+          createdAt: FieldValue.serverTimestamp(),
+        },
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
   });
-  await notify(receiver, { type: 'gift', title: 'Hediye aldın', body: (giftData.name || 'Bir hediye') + ' sana gönderildi', data: { giftTransactionId: ledger.id, senderUid: sender, type: 'gift' } });
+  await notify(receiver, {
+    type: 'gift', title: 'Hediye aldın',
+    body: (giftData.name || 'Bir hediye') + ' sana gönderildi',
+    data: { giftTransactionId: ledger.id, senderUid: sender, type: 'gift' },
+  });
   return { transactionId: ledger.id };
 });
 
