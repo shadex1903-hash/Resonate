@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
@@ -22,6 +23,7 @@ part 'generated/rooms_repository.g.dart';
 RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
   firestore: ref.watch(firestoreProvider),
   functions: ref.watch(appwriteFunctionsProvider),
+  firebaseFunctions: ref.watch(firebaseFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
 );
 
@@ -29,17 +31,20 @@ class RoomsRepository {
   RoomsRepository({
     FirebaseFirestore? firestore,
     required Functions functions,
+    FirebaseFunctions? firebaseFunctions,
     required RoomJoinService roomJoin,
     TablesDB? tables,
     Realtime? realtime,
     FlutterSecureStorage? secureStorage,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions,
+       _firebaseFunctions = firebaseFunctions,
        _roomJoin = roomJoin,
        _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FirebaseFirestore _firestore;
   final Functions _functions;
+  final FirebaseFunctions? _firebaseFunctions;
   final RoomJoinService _roomJoin;
   final FlutterSecureStorage _secureStorage;
 
@@ -113,49 +118,68 @@ class RoomsRepository {
     // Temporary trusted LiveKit issuer. Firestore is the source of truth for
     // room metadata and participants; token issuance stays server-side.
     final capacity = 3 + math.Random().nextInt(2);
-    final response = await _functions.execute(
-      functionId: createRoomServiceId,
-      body: {
-        'name': name,
-        'description': description,
-        'adminUid': adminUid,
-        'tags': tags,
-        'capacity': capacity,
-      },
-    );
+    final Map<String, dynamic> response;
+    if (_firebaseFunctions != null) {
+      final result = await _firebaseFunctions!
+          .httpsCallable('createLiveKitRoom')
+          .call(<String, dynamic>{
+            'name': name,
+            'description': description,
+            'tags': tags,
+            'capacity': capacity,
+          });
+      response = Map<String, dynamic>.from(result.data as Map);
+    } else {
+      // Legacy fallback is retained only for existing test doubles / staged
+      // migration. Production provider always supplies Firebase Functions.
+      response = await _functions.execute(
+        functionId: createRoomServiceId,
+        body: {
+          'name': name,
+          'description': description,
+          'adminUid': adminUid,
+          'tags': tags,
+          'capacity': capacity,
+        },
+      );
+    }
     final roomId = response['livekit_room']['name'] as String;
     final join = liveKitJoinFromResponse(response);
     await _secureStorage.write(key: 'createdRoomAdminToken', value: join.roomToken);
     await _secureStorage.write(key: 'createdRoomLivekitUrl', value: join.liveKitUri);
 
-    final roomRef = _rooms.doc(roomId);
-    final participantRef = roomRef.collection('participants').doc(adminUid);
-    await _firestore.runTransaction((transaction) async {
-      final existing = await transaction.get(roomRef);
-      if (existing.exists) throw StateError('Oda kimliği zaten kullanılıyor.');
-      transaction.set(roomRef, {
-        'name': name,
-        'description': description,
-        'ownerUid': adminUid,
-        'capacity': capacity,
-        'participantCount': 1,
-        'isPrivate': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        'status': 'live',
-        'tags': tags,
-        'reportedUsers': <String>[],
+    // The Firebase callable creates the room and owner membership atomically.
+    // Keep the Firestore client-side fallback only for legacy test setups.
+    if (_firebaseFunctions == null) {
+      final roomRef = _rooms.doc(roomId);
+      final participantRef = roomRef.collection('participants').doc(adminUid);
+      await _firestore.runTransaction((transaction) async {
+        final existing = await transaction.get(roomRef);
+        if (existing.exists) throw StateError('Oda kimliği zaten kullanılıyor.');
+        transaction.set(roomRef, {
+          'name': name,
+          'description': description,
+          'ownerUid': adminUid,
+          'capacity': capacity,
+          'participantCount': 1,
+          'isPrivate': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'status': 'live',
+          'tags': tags,
+          'reportedUsers': <String>[],
+        });
+        transaction.set(participantRef, {
+          'uid': adminUid,
+          'isAdmin': true,
+          'isModerator': true,
+          'isSpeaker': true,
+          'isMicOn': false,
+          'hasRequestedToBeSpeaker': false,
+          'joinedAt': FieldValue.serverTimestamp(),
+        });
       });
-      transaction.set(participantRef, {
-        'uid': adminUid,
-        'isAdmin': true,
-        'isModerator': true,
-        'isSpeaker': true,
-        'isMicOn': false,
-        'hasRequestedToBeSpeaker': false,
-        'joinedAt': FieldValue.serverTimestamp(),
-      });
-    });
+    }
 
     return (
       roomId: roomId,
@@ -170,9 +194,18 @@ class RoomsRepository {
     required String userId,
     required bool isAdmin,
   }) async {
-    final response = await _roomJoin.joinRoom(roomId, userId);
+    final Map<String, dynamic> response;
+    if (_firebaseFunctions != null) {
+      final result = await _firebaseFunctions!
+          .httpsCallable('joinLiveKitRoom')
+          .call(<String, dynamic>{'roomId': roomId});
+      response = Map<String, dynamic>.from(result.data as Map);
+    } else {
+      response = await _roomJoin.joinRoom(roomId, userId);
+    }
     final join = liveKitJoinFromResponse(response);
-    final myDocId = await _addParticipant(roomId: roomId, uid: userId, isAdmin: isAdmin);
+    final myDocId = response['myDocId'] as String? ??
+        await _addParticipant(roomId: roomId, uid: userId, isAdmin: isAdmin);
     return (myDocId: myDocId, liveKitUri: join.liveKitUri, roomToken: join.roomToken);
   }
 
@@ -227,25 +260,31 @@ class RoomsRepository {
   }
 
   Future<void> deleteRoom({required String roomId}) async {
-    final token = await _secureStorage.read(key: 'createdRoomAdminToken');
-    if (token != null) {
-      try {
-        await _functions.execute(
-          functionId: deleteRoomServiceId,
-          body: {'appwriteRoomDocId': roomId, 'token': token},
-        );
-      } catch (_) {
-        // Firestore cleanup remains mandatory if LiveKit cleanup is unavailable.
+    if (_firebaseFunctions != null) {
+      await _firebaseFunctions!
+          .httpsCallable('deleteLiveKitRoom')
+          .call(<String, dynamic>{'roomId': roomId});
+    } else {
+      final token = await _secureStorage.read(key: 'createdRoomAdminToken');
+      if (token != null) {
+        try {
+          await _functions.execute(
+            functionId: deleteRoomServiceId,
+            body: {'appwriteRoomDocId': roomId, 'token': token},
+          );
+        } catch (_) {
+          // Firestore cleanup remains mandatory if LiveKit cleanup is unavailable.
+        }
       }
+      final roomRef = _rooms.doc(roomId);
+      final participants = await roomRef.collection('participants').get();
+      final batch = _firestore.batch();
+      for (final participant in participants.docs) {
+        batch.delete(participant.reference);
+      }
+      batch.delete(roomRef);
+      await batch.commit();
     }
-    final roomRef = _rooms.doc(roomId);
-    final participants = await roomRef.collection('participants').get();
-    final batch = _firestore.batch();
-    for (final participant in participants.docs) {
-      batch.delete(participant.reference);
-    }
-    batch.delete(roomRef);
-    await batch.commit();
     await _secureStorage.delete(key: 'createdRoomAdminToken');
     await _secureStorage.delete(key: 'createdRoomLivekitUrl');
   }
