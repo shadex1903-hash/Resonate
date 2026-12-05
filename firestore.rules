@@ -376,6 +376,51 @@ service cloud.firestore {
       allow write: if false;
     }
 
+
+    // Stories, likes and chapters are client-readable; all mutations go through
+    // authenticated callable functions so counters and ownership stay atomic.
+    match /stories/{storyId} {
+      allow read: if signedIn();
+      allow create, update, delete: if false;
+      match /chapters/{chapterId} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    match /liveChapters/{roomId} {
+      allow read: if signedIn();
+      allow write: if false;
+      match /attendees/{uid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    match /users/{uid}/notifications/{notificationId} {
+      allow read: if owns(uid);
+      allow create, delete: if false;
+      allow update: if owns(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+        request.resource.data.read is bool;
+    }
+
+    match /giftCatalogue/{giftId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /giftTransactions/{transactionId} {
+      allow read: if signedIn() &&
+        (resource.data.senderUid == request.auth.uid ||
+         resource.data.receiverUid == request.auth.uid);
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
