@@ -106,6 +106,18 @@ class LiveChapter extends _$LiveChapter {
 
   Future<void> joinLiveChapter(String roomId, LiveChapterModel data) async {
     final repo = ref.read(firebaseSocialRepositoryProvider);
+    final user = ref.read(requireUserProvider);
+    final attendees = data.attendees ?? LiveChapterAttendeesModel(
+      liveChapterId: roomId, users: const [], userIds: const [],
+    );
+    final existingIds = attendees.users.map((e) => e.id).toSet();
+    final updatedUsers = existingIds.contains(user.uid) ? attendees.users : [
+      ...attendees.users,
+      LiveChapterAttendee(id: user.uid, name: user.displayName, profileImageUrl: user.profileImageUrl),
+    ];
+    state = state.copyWith(model: data.copyWith(attendees: attendees.copyWith(
+      users: updatedUsers, userIds: updatedUsers.map((e) => e.id).toList(),
+    )));
     await repo.joinLiveChapter(roomId);
     final join = await repo.joinLiveKitRoom(roomId);
     final connected = await ref
