@@ -1,5 +1,5 @@
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/utils/enums/story_category.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -12,8 +12,7 @@ class CategoryStories extends _$CategoryStories {
   @override
   Future<List<Story>> build(StoryCategory category) async {
     final uid = ref.read(requireUserProvider).uid;
-    return ref
-        .watch(storiesRepositoryProvider)
-        .fetchStoriesByCategory(category, uid);
+    return ref.watch(firebaseSocialRepositoryProvider)
+        .fetchStoriesByCategory(category.name, uid);
   }
 }
