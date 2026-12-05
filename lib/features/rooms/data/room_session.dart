@@ -262,7 +262,7 @@ class RoomSession extends _$RoomSession {
     final repo = ref.read(roomsRepositoryProvider);
     final current = state.value;
     if (enabled && current?.me.isMicOn != true) {
-      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries');
+      await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries', roomId: appwriteRoom.id);
     }
     if (current != null) {
       state = AsyncData(
