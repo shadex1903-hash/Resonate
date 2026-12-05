@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:resonate/utils/dev_log.dart';
 
-import 'package:appwrite/appwrite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/features/achievements/data/activity_recorder.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/rooms/data/active_room.dart';
@@ -11,7 +11,6 @@ import 'package:resonate/features/rooms/model/participant.dart';
 import 'package:resonate/features/rooms/model/single_room_state.dart';
 import 'package:resonate/features/rooms/model/user_report_model.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
-import 'package:resonate/utils/realtime_event.dart';
 import 'package:resonate/utils/trace.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,8 +20,8 @@ enum ParticipantRole { moderator, speaker, listener }
 
 @riverpod
 class RoomSession extends _$RoomSession {
-  StreamSubscription<RealtimeMessage>? _participantSub;
-  StreamSubscription<RealtimeMessage>? _profileSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _participantSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _profileSub;
   bool _roomEnded = false;
 
   @override
@@ -67,152 +66,152 @@ class RoomSession extends _$RoomSession {
 
   void _subscribe(AppwriteRoom appwriteRoom) {
     final repo = ref.read(roomsRepositoryProvider);
-
-    _profileSub = repo.userProfileStream().listen(_applyProfileUpdate);
-
-    _participantSub = repo.participantStream(appwriteRoom.id).listen((
-      event,
-    ) async {
-      try {
-        final action = realtimeAction(event.events);
-        final current = state.value;
-        if (current == null) return;
-
-        switch (action) {
-          case 'create':
-          case 'update':
-            {
-              final updatedUid = event.payload['uid'] as String;
-              final isNewcomer =
-                  updatedUid != current.me.uid &&
-                  !current.participants.any((p) => p.uid == updatedUid);
-
-              if (isNewcomer) {
-                final arrival = await repo.buildParticipantFromData(
-                  event.payload,
-                );
-                if (!ref.mounted) return;
-                final latest = state.value;
-                if (latest == null) return;
-                // The other action for the same row may have landed meanwhile.
-                if (latest.participants.any((p) => p.uid == updatedUid)) return;
-                final next = latest.copyWith(
-                  participants: _sort([...latest.participants, arrival]),
-                );
-                state = AsyncData(next);
-                _maybeCreditRoom(appwriteRoom.id, next);
-                break;
-              }
-
-              var nextMe = current.me;
-              if (updatedUid == current.me.uid) {
-                nextMe = current.me.copyWith(
-                  isModerator:
-                      event.payload['isModerator'] as bool? ??
-                      current.me.isModerator,
-                  hasRequestedToBeSpeaker:
-                      (event.payload['hasRequestedToBeSpeaker'] as bool?) ??
-                      false,
-                  isMicOn:
-                      event.payload['isMicOn'] as bool? ?? current.me.isMicOn,
-                  isSpeaker:
-                      event.payload['isSpeaker'] as bool? ??
-                      current.me.isSpeaker,
-                );
-              }
-              final updated = current.participants.map((p) {
-                if (p.uid != updatedUid) return p;
-                return p.copyWith(
-                  isModerator:
-                      event.payload['isModerator'] as bool? ?? p.isModerator,
-                  hasRequestedToBeSpeaker:
-                      (event.payload['hasRequestedToBeSpeaker'] as bool?) ??
-                      false,
-                  isMicOn: event.payload['isMicOn'] as bool? ?? p.isMicOn,
-                  isSpeaker: event.payload['isSpeaker'] as bool? ?? p.isSpeaker,
-                );
-              }).toList();
-
-              final next = current.copyWith(
-                me: nextMe,
-                participants: _sort(updated),
-              );
-              state = AsyncData(next);
-              _maybeCreditRoom(appwriteRoom.id, next);
-              // If we got demoted from speaker while mic was on, mute.
-              if (updatedUid == current.me.uid &&
-                  !((event.payload['isSpeaker'] as bool?) ??
-                      current.me.isSpeaker) &&
-                  current.me.isMicOn) {
-                await turnOffMic(appwriteRoom);
-              }
-              break;
-            }
-          case 'delete':
-            {
-              final removedUid = event.payload['uid'] as String;
-              if ((event.payload['isAdmin'] as bool?) ?? false) {
-                _roomEnded = true;
-              }
-              if (removedUid == current.me.uid) {
-                final iLeft =
-                    ref.read(activeRoomProvider)?.id != appwriteRoom.id;
-                await _disposeStream();
-                if (iLeft) {
-                  break;
-                }
-                await ref.read(liveKitControllerProvider.notifier).disconnect();
-                if (!ref.mounted) return;
-                final latest = state.value;
-                if (latest != null) {
-                  state = AsyncData(
-                    _roomEnded
-                        ? latest.copyWith(roomEnded: true)
-                        : latest.copyWith(wasKicked: true),
-                  );
-                }
-                break;
-              }
-              final filtered = current.participants
-                  .where((p) => p.uid != removedUid)
-                  .toList();
-              state = AsyncData(current.copyWith(participants: filtered));
-              break;
-            }
+    _profileSub = repo.userProfileStream().listen((snapshot) {
+      for (final change in snapshot.docChanges) {
+        if (change.type != DocumentChangeType.removed) {
+          _applyProfileUpdate(change.doc);
         }
-      } catch (e) {
-        log('single room participant listener error: $e');
+      }
+    });
+    _participantSub = repo.participantStream(appwriteRoom.id).listen((
+      snapshot,
+    ) async {
+      for (final change in snapshot.docChanges) {
+        await _handleParticipantChange(appwriteRoom, change);
       }
     });
   }
 
-  void _applyProfileUpdate(RealtimeMessage event) {
+  Future<void> _handleParticipantChange(
+    AppwriteRoom appwriteRoom,
+    DocumentChange<Map<String, dynamic>> change,
+  ) async {
     try {
-      if (realtimeAction(event.events) != 'update') return;
-
+      final action = switch (change.type) {
+        DocumentChangeType.added => 'create',
+        DocumentChangeType.modified => 'update',
+        DocumentChangeType.removed => 'delete',
+      };
+      final payload = <String, dynamic>{
+        ...change.doc.data(),
+        'uid': change.doc.id,
+      };
       final current = state.value;
       if (current == null) return;
 
-      final uid = event.payload[r'$id'] as String?;
-      if (uid == null) return;
+      switch (action) {
+        case 'create':
+        case 'update':
+          {
+            final updatedUid = payload['uid'] as String;
+            final isNewcomer =
+                updatedUid != current.me.uid &&
+                !current.participants.any((p) => p.uid == updatedUid);
 
+            if (isNewcomer) {
+              final arrival = await ref
+                  .read(roomsRepositoryProvider)
+                  .buildParticipantFromData(payload);
+              if (!ref.mounted) return;
+              final latest = state.value;
+              if (latest == null ||
+                  latest.participants.any((p) => p.uid == updatedUid)) {
+                return;
+              }
+              final next = latest.copyWith(
+                participants: _sort([...latest.participants, arrival]),
+              );
+              state = AsyncData(next);
+              _maybeCreditRoom(appwriteRoom.id, next);
+              break;
+            }
+
+            var nextMe = current.me;
+            if (updatedUid == current.me.uid) {
+              nextMe = current.me.copyWith(
+                isModerator: payload['isModerator'] as bool? ?? current.me.isModerator,
+                hasRequestedToBeSpeaker:
+                    payload['hasRequestedToBeSpeaker'] as bool? ?? false,
+                isMicOn: payload['isMicOn'] as bool? ?? current.me.isMicOn,
+                isSpeaker: payload['isSpeaker'] as bool? ?? current.me.isSpeaker,
+              );
+            }
+            final updated = current.participants.map((p) {
+              if (p.uid != updatedUid) return p;
+              return p.copyWith(
+                isModerator: payload['isModerator'] as bool? ?? p.isModerator,
+                hasRequestedToBeSpeaker:
+                    payload['hasRequestedToBeSpeaker'] as bool? ?? false,
+                isMicOn: payload['isMicOn'] as bool? ?? p.isMicOn,
+                isSpeaker: payload['isSpeaker'] as bool? ?? p.isSpeaker,
+              );
+            }).toList();
+            final next = current.copyWith(
+              me: nextMe,
+              participants: _sort(updated),
+            );
+            state = AsyncData(next);
+            _maybeCreditRoom(appwriteRoom.id, next);
+            if (updatedUid == current.me.uid &&
+                !(payload['isSpeaker'] as bool? ?? current.me.isSpeaker) &&
+                current.me.isMicOn) {
+              await turnOffMic(appwriteRoom);
+            }
+            break;
+          }
+        case 'delete':
+          {
+            final removedUid = payload['uid'] as String;
+            if ((payload['isAdmin'] as bool?) ?? false) _roomEnded = true;
+            if (removedUid == current.me.uid) {
+              final iLeft =
+                  ref.read(activeRoomProvider)?.id != appwriteRoom.id;
+              await _disposeStream();
+              if (iLeft) break;
+              await ref.read(liveKitControllerProvider.notifier).disconnect();
+              if (!ref.mounted) return;
+              final latest = state.value;
+              if (latest != null) {
+                state = AsyncData(
+                  _roomEnded
+                      ? latest.copyWith(roomEnded: true)
+                      : latest.copyWith(wasKicked: true),
+                );
+              }
+              break;
+            }
+            final filtered = current.participants
+                .where((p) => p.uid != removedUid)
+                .toList();
+            state = AsyncData(current.copyWith(participants: filtered));
+            break;
+          }
+      }
+    } catch (e) {
+      log('single room participant listener error: $e');
+    }
+  }
+
+  void _applyProfileUpdate(
+    DocumentSnapshot<Map<String, dynamic>> document,
+  ) {
+    try {
+      final current = state.value;
+      final profile = document.data();
+      if (current == null || profile == null) return;
+      final uid = document.id;
       final inRoom = current.participants.any((p) => p.uid == uid);
       final isMe = uid == current.me.uid;
       if (!inRoom && !isMe) return;
-
-      // Absent means the payload did not carry the field; empty is a real
-      // value, so a cleared avatar must fall through to the placeholder.
-      final name = event.payload['name'] as String?;
-      final imageUrl = event.payload['profileImageUrl'] as String?;
+      final name = profile['displayName'] as String? ?? profile['name'] as String?;
+      final imageUrl =
+          profile['profileImageUrl'] as String? ?? profile['photoUrl'] as String?;
       if (name == null && imageUrl == null) return;
-
       Participant withProfile(Participant p) =>
           p.copyWith(name: name ?? p.name, dpUrl: imageUrl ?? p.dpUrl);
-
       state = AsyncData(
         current.copyWith(
           me: isMe ? withProfile(current.me) : current.me,
-          // Rank does not depend on the profile, so the order still holds.
           participants: [
             for (final p in current.participants)
               if (p.uid == uid) withProfile(p) else p,
@@ -272,7 +271,7 @@ class RoomSession extends _$RoomSession {
     final docId = appwriteRoom.myDocId;
     if (docId == null) return;
     try {
-      await repo.updateParticipantDoc(docId: docId, data: {'isMicOn': enabled});
+      await repo.updateParticipantDoc(roomId: appwriteRoom.id, docId: docId, data: {'isMicOn': enabled});
     } catch (_) {}
   }
 
@@ -280,6 +279,7 @@ class RoomSession extends _$RoomSession {
     await ref
         .read(roomsRepositoryProvider)
         .updateParticipantDoc(
+          roomId: appwriteRoom.id,
           docId: appwriteRoom.myDocId!,
           data: {'hasRequestedToBeSpeaker': true},
         );
@@ -324,6 +324,7 @@ class RoomSession extends _$RoomSession {
     );
     if (docId == null) return; // participant already left
     await repo.updateParticipantDoc(
+      roomId: appwriteRoom.id,
       docId: docId,
       data: {
         'isModerator': role == ParticipantRole.moderator,
@@ -358,7 +359,7 @@ class RoomSession extends _$RoomSession {
       participantUid: participant.uid,
     );
     if (docId == null) return; // participant already left
-    await repo.kickParticipant(docId);
+    await repo.kickParticipant(docId, roomId: appwriteRoom.id);
   }
 
   Future<bool> reportAndKick(
