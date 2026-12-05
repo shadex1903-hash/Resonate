@@ -279,6 +279,16 @@ class RoomSession extends _$RoomSession {
     } catch (_) {}
   }
 
+  Future<Map<String, dynamic>> extendParticipantTime({
+    required AppwriteRoom room,
+    String? targetUid,
+  }) {
+    return ref.read(firebaseSocialRepositoryProvider).extendRoomParticipantTime(
+      roomId: room.id,
+      targetUid: targetUid,
+    );
+  }
+
   Future<void> raiseHand(AppwriteRoom appwriteRoom) async {
     await ref
         .read(roomsRepositoryProvider)
