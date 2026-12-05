@@ -293,3 +293,6 @@ exports.deleteLiveKitRoom = onCall({
   await batch.commit();
   return { deleted: true };
 });
+
+// Firebase-first social, content, economy and membership endpoints.
+Object.assign(exports, require('./social_backend'));
