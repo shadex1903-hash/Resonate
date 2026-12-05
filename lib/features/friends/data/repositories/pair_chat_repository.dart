@@ -122,15 +122,17 @@ class PairChatRepository {
     );
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> activePairsStream(String uid) =>
-      _activePairs
-          .where(
-            Filter.or(
-              Filter('uid1', isEqualTo: uid),
-              Filter('uid2', isEqualTo: uid),
-            ),
-          )
-          .snapshots();
+  Stream<QuerySnapshot<Map<String, dynamic>>> activePairsStream([String? uid]) {
+    if (uid == null) return _activePairs.snapshots();
+    return _activePairs
+        .where(
+          Filter.or(
+            Filter('uid1', isEqualTo: uid),
+            Filter('uid2', isEqualTo: uid),
+          ),
+        )
+        .snapshots();
+  }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> pairRequestsStream() =>
       _requests.snapshots();
