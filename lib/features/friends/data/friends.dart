@@ -16,6 +16,7 @@ class FriendsNotifier extends _$FriendsNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _friendsSub;
 
   final Set<String> _requestsInFlight = <String>{};
+  bool _pendingRealtimeRefresh = false;
 
   @override
   Future<FriendsState> build() async {
@@ -24,10 +25,24 @@ class FriendsNotifier extends _$FriendsNotifier {
     if (uid == null) return const FriendsState();
 
     final repo = ref.watch(friendsRepositoryProvider);
-    final lists = await repo.loadFriends(uid);
-
+    // Attach the listener before the initial read. Otherwise a friend request
+    // created between loadFriends() and listen() is permanently missed until
+    // the next unrelated change.
     await _cancelSub();
-    _friendsSub = repo.friendsStream(uid).listen((_) => _refreshQuietly());
+    _pendingRealtimeRefresh = false;
+    _friendsSub = repo.friendsStream(uid).listen((_) {
+      if (state.value == null) {
+        _pendingRealtimeRefresh = true;
+      } else {
+        unawaited(_refreshQuietly());
+      }
+    });
+
+    var lists = await repo.loadFriends(uid);
+    if (_pendingRealtimeRefresh && ref.mounted) {
+      _pendingRealtimeRefresh = false;
+      lists = await repo.loadFriends(uid);
+    }
 
     return FriendsState(friends: lists.friends, friendRequests: lists.requests);
   }
