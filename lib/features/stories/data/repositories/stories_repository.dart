@@ -8,6 +8,8 @@ import 'package:audio_metadata_reader/audio_metadata_reader.dart' hide Chapter;
 import 'package:flutter/material.dart' hide Row;
 import 'package:meilisearch/meilisearch.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
@@ -34,6 +36,7 @@ StoriesRepository storiesRepository(Ref ref) => StoriesRepository(
   meili: isUsingMeilisearch
       ? MeiliSearchClient(meilisearchEndpoint, meilisearchApiKey)
       : null,
+  firebaseSocial: ref.watch(firebaseSocialRepositoryProvider),
 );
 
 class StoriesRepository {
@@ -42,15 +45,18 @@ class StoriesRepository {
     required Storage storage,
     required Functions functions,
     MeiliSearchClient? meili,
+    FirebaseSocialRepository? firebaseSocial,
   }) : _tables = tables,
        _storage = storage,
        _functions = functions,
-       _meili = meili;
+       _meili = meili,
+       _firebaseSocial = firebaseSocial;
 
   final TablesDB _tables;
   final Storage _storage;
   final Functions _functions;
   final MeiliSearchClient? _meili;
+  final FirebaseSocialRepository? _firebaseSocial;
 
   // Highlighted on the Meilisearch path, tags are searchable there by default.
   static const _storyHighlights = [
@@ -68,6 +74,8 @@ class StoriesRepository {
   // Loaders
 
   Future<List<Story>> fetchRecommendedStories(String currentUid) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchRecommendedStories(currentUid);
     try {
       final result = await _tables.listRows(
         databaseId: databaseId,
@@ -87,6 +95,8 @@ class StoriesRepository {
     StoryCategory category,
     String currentUid,
   ) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchStoriesByCategory(category.name, currentUid);
     try {
       final result = await _tables.listRows(
         databaseId: databaseId,
@@ -110,6 +120,8 @@ class StoriesRepository {
     String creatorId, {
     String? viewerUid,
   }) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchCreatedStories(creatorId, viewerUid: viewerUid);
     try {
       final result = await _tables.listRows(
         databaseId: databaseId,
@@ -124,6 +136,8 @@ class StoriesRepository {
   }
 
   Future<List<Story>> fetchLikedStories(String uid, {String? viewerUid}) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchLikedStories(uid, viewerUid: viewerUid);
     try {
       final likeDocs = await _tables.listRows(
         databaseId: databaseId,
@@ -171,6 +185,8 @@ class StoriesRepository {
     String storyId,
     String currentUid,
   ) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.loadStoryDetail(storyId, currentUid);
     Future<T> attempt<T>(
       Future<T> Function() run,
       T fallback,
@@ -212,6 +228,8 @@ class StoriesRepository {
   }
 
   Future<List<Chapter>> fetchChaptersForStory(String storyId) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchStoryChapters(storyId);
     final result = await _tables.listRows(
       databaseId: databaseId,
       tableId: chapterTableId,
@@ -234,6 +252,8 @@ class StoriesRepository {
   }
 
   Future<int> fetchLikesCount(String storyId) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchLikesCount(storyId);
     final doc = await _tables.getRow(
       databaseId: databaseId,
       tableId: storyTableId,
@@ -246,6 +266,8 @@ class StoriesRepository {
   }
 
   Future<bool> checkIfStoryLikedByUser(String storyId, String uid) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.checkIfStoryLikedByUser(storyId, uid);
     final result = await _tables.listRows(
       databaseId: databaseId,
       tableId: likeTableId,
@@ -257,6 +279,8 @@ class StoriesRepository {
   }
 
   Future<LiveChapterModel?> fetchLiveChapterForStory(String storyId) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.fetchLiveChapterForStory(storyId);
     final liveDocs = await _tables.listRows(
       databaseId: databaseId,
       tableId: liveChaptersTableId,
@@ -282,6 +306,8 @@ class StoriesRepository {
   // Search
 
   Future<StorySearchState> search(String query, String currentUid) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.search(query, currentUid);
     final (stories, users) = await (
       _searchStories(query, currentUid),
       _searchUsers(query, currentUid),
@@ -392,6 +418,8 @@ class StoriesRepository {
   // Actions
 
   Future<void> likeStory(Story story, String uid) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.likeStory(story.storyId);
     try {
       await _tables.createRow(
         databaseId: databaseId,
@@ -455,6 +483,8 @@ class StoriesRepository {
   }
 
   Future<void> unlikeStory(Story story, String uid) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.unlikeStory(story.storyId);
     try {
       final likeDocs = await _tables.listRows(
         databaseId: databaseId,
@@ -489,6 +519,18 @@ class StoriesRepository {
 
   // Builds a chapter from the picked files
   Future<Chapter> buildChapterFromFiles({
+    required String title,
+    required String description,
+    required String coverImgPath,
+    required String audioFilePath,
+    required String lyricsFilePath,
+  }) async {
+    final firebase = _firebaseSocial;
+    if (firebase != null) return firebase.buildChapterFromFiles(
+      title: title, description: description, coverImgPath: coverImgPath,
+      audioFilePath: audioFilePath, lyricsFilePath: lyricsFilePath,
+    );
+    var lyrics = '';
     required String title,
     required String description,
     required String coverImgPath,
