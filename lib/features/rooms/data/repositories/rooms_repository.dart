@@ -120,7 +120,7 @@ class RoomsRepository {
     final capacity = 3 + math.Random().nextInt(2);
     final Map<String, dynamic> response;
     if (_firebaseFunctions != null) {
-      final result = await _firebaseFunctions!
+      final result = await _firebaseFunctions
           .httpsCallable('createLiveKitRoom')
           .call(<String, dynamic>{
             'name': name,
@@ -196,7 +196,7 @@ class RoomsRepository {
   }) async {
     final Map<String, dynamic> response;
     if (_firebaseFunctions != null) {
-      final result = await _firebaseFunctions!
+      final result = await _firebaseFunctions
           .httpsCallable('joinLiveKitRoom')
           .call(<String, dynamic>{'roomId': roomId});
       response = Map<String, dynamic>.from(result.data as Map);
@@ -261,7 +261,7 @@ class RoomsRepository {
 
   Future<void> deleteRoom({required String roomId}) async {
     if (_firebaseFunctions != null) {
-      await _firebaseFunctions!
+      await _firebaseFunctions
           .httpsCallable('deleteLiveKitRoom')
           .call(<String, dynamic>{'roomId': roomId});
     } else {
