@@ -11,6 +11,7 @@ import '../rooms_test_helpers.dart';
 const _roomId = 'room-1';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeFirebaseFirestore firestore;
 
   setUp(() {
