@@ -6,13 +6,11 @@ import '../../../helpers/test_root_container.mocks.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
-  late MockFunctions functions;
   late UpcomingRoomsRepository repo;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    functions = MockFunctions();
-    repo = UpcomingRoomsRepository(firestore: firestore, functions: functions);
+    repo = UpcomingRoomsRepository(firestore: firestore);
   });
 
   Future<void> seedRoom(String id, {String creatorUid = 'host'}) async {
