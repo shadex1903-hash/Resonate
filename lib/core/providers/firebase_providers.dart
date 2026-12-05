@@ -278,7 +278,7 @@ class FirebaseProfileRepository {
       password: password,
     );
     await user.reauthenticateWithCredential(credential);
-    await user.updateEmail(email);
+    await user.verifyBeforeUpdateEmail(email);
     await user.sendEmailVerification();
   }
 
