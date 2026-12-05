@@ -28,36 +28,17 @@ class FriendCallRepository {
       _firestore.collection('friendCalls');
 
   Future<FriendCallModel> createCall({
-    required String callerName,
-    required String recieverName,
-    required String callerUsername,
-    required String recieverUsername,
-    required String callerUid,
     required String recieverUid,
-    required String callerProfileImageUrl,
-    required String recieverProfileImageUrl,
-    required String livekitRoomId,
   }) async {
-    final reference = _calls.doc();
-    final call = FriendCallModel(
-      callerName: callerName,
-      recieverName: recieverName,
-      callerUsername: callerUsername,
-      recieverUsername: recieverUsername,
-      callerUid: callerUid,
-      recieverUid: recieverUid,
-      callerProfileImageUrl: callerProfileImageUrl,
-      recieverProfileImageUrl: recieverProfileImageUrl,
-      livekitRoomId: livekitRoomId,
-      callStatus: FriendCallStatus.waiting,
-      docId: reference.id,
-    );
-    await reference.set({
-      ...call.toJson(),
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    final response = await _functions.httpsCallable('createFriendCall').call({
+      'recieverUid': recieverUid,
     });
-    return call;
+    final payload = Map<String, dynamic>.from(response.data as Map);
+    final callData = Map<String, dynamic>.from(payload['call'] as Map);
+    return FriendCallModel.fromJson({
+      r'\$id': payload['callId'],
+      ...callData,
+    });
   }
 
   // The notification sender remains server-side; no service credentials are
