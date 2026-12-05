@@ -239,8 +239,7 @@ service cloud.firestore {
 
     match /friendRequests/{requestId} {
       allow read: if signedIn() &&
-        (resource.data.fromUid == request.auth.uid ||
-         resource.data.toUid == request.auth.uid);
+        request.auth.uid in resource.data.users;
       allow create: if signedIn() &&
         request.resource.data.fromUid == request.auth.uid &&
         request.resource.data.toUid is string &&
