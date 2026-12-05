@@ -79,6 +79,7 @@ class FirebaseProfileRepository {
   ) async {
     const editableFields = {
       'displayName',
+      'email',
       'username',
       'photoUrl',
       'bio',
