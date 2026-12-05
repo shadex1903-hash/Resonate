@@ -121,7 +121,11 @@ void main() {
     expect(moderationFunctions.calls, [
       (
         name: 'moderateRoomParticipant',
-        data: {'roomId': _roomId, 'targetUid': 'guest', 'action': 'moderator'},
+        data: <String, dynamic>{
+          'roomId': _roomId,
+          'targetUid': 'guest',
+          'action': 'moderator',
+        },
       ),
     ]);
   });
