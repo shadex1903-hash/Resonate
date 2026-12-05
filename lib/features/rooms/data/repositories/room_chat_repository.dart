@@ -1,144 +1,91 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:appwrite/appwrite.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/model/reply_to.dart';
 import 'package:resonate/features/rooms/model/room_message.dart';
 import 'package:resonate/utils/constants.dart';
-import 'package:resonate/utils/realtime_event.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/room_chat_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 RoomChatRepository roomChatRepository(Ref ref) => RoomChatRepository(
-  tables: ref.watch(appwriteTablesProvider),
-  realtime: ref.watch(appwriteRealtimeProvider),
+  firestore: ref.watch(firestoreProvider),
   functions: ref.watch(appwriteFunctionsProvider),
 );
 
 class RoomChatRepository {
   RoomChatRepository({
-    required TablesDB tables,
-    required Realtime realtime,
-    required Functions functions,
-  }) : _tables = tables,
-       _realtime = realtime,
+    FirebaseFirestore? firestore,
+    Functions? functions,
+    TablesDB? tables,
+    Realtime? realtime,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions;
 
-  final TablesDB _tables;
-  final Realtime _realtime;
-  final Functions _functions;
-
+  final FirebaseFirestore _firestore;
+  final Functions? _functions;
   static const _pageSize = 100;
 
+  CollectionReference<Map<String, dynamic>> _messages(String roomId) =>
+      _firestore.collection('rooms').doc(roomId).collection('messages');
+
   Future<List<RoomMessage>> loadMessages(String roomId) async {
-    final result = await _tables.listRows(
-      databaseId: databaseId,
-      tableId: chatMessagesTableId,
-      queries: [
-        Query.equal('roomId', roomId),
-        // Latest window, not the oldest: late joiners must see recent
-        // messages (and poll cards). The sort below restores ascending order.
-        Query.orderDesc('index'),
-        Query.limit(_pageSize),
-      ],
-    );
-
-    final replies = await _fetchReplies([
-      for (final row in result.rows) row.$id,
-    ]);
-
-    final messages = <RoomMessage>[];
-    for (final row in result.rows) {
-      final json = Map<String, dynamic>.from(row.data);
-      final replyTo = replies[row.$id];
-      if (replyTo != null) {
-        json['replyTo'] = replyTo.toJson();
-      }
-      messages.add(RoomMessage.fromJson(json));
-    }
+    final result = await _messages(roomId)
+        .orderBy('index', descending: true)
+        .limit(_pageSize)
+        .get();
+    final messages = result.docs
+        .map((doc) => RoomMessage.fromJson({...doc.data(), 'messageId': doc.id}))
+        .toList();
     messages.sort((a, b) => a.index.compareTo(b.index));
     return messages;
   }
 
-  Future<Map<String, ReplyTo>> _fetchReplies(List<String> messageIds) async {
-    if (messageIds.isEmpty) return const {};
-    final replies = <String, ReplyTo>{};
-    for (var i = 0; i < messageIds.length; i += _pageSize) {
-      final end = i + _pageSize > messageIds.length
-          ? messageIds.length
-          : i + _pageSize;
-      final chunk = messageIds.sublist(i, end);
-      final result = await _tables.listRows(
-        databaseId: databaseId,
-        tableId: chatMessageReplyTableId,
-        queries: [Query.equal(r'$id', chunk), Query.limit(chunk.length)],
-      );
-      for (final row in result.rows) {
-        try {
-          replies[row.$id] = ReplyTo.fromJson(row.data);
-        } catch (_) {
-          // Skiping rows that have missing/malformed fields.
-        }
-      }
-    }
-    return replies;
+  Future<ReplyTo?> _fetchReplyTo(String messageId, {required String roomId}) async {
+    final doc = await _messages(roomId).doc(messageId).get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return ReplyTo(
+      messageId: doc.id,
+      creatorUsername: data['creatorUsername'] as String? ?? '',
+      creatorImgUrl: data['creatorImgUrl'] as String? ?? '',
+      index: (data['index'] as num?)?.toInt() ?? 0,
+      content: data['content'] as String? ?? '',
+    );
   }
 
-  Future<ReplyTo?> _fetchReplyTo(String messageId) async {
-    try {
-      final doc = await _tables.getRow(
-        databaseId: databaseId,
-        tableId: chatMessageReplyTableId,
-        rowId: messageId,
-      );
-      return ReplyTo.fromJson(doc.data);
-    } on AppwriteException catch (e) {
-      if (e.code == 404) return null;
-      rethrow;
-    }
-  }
-
-  Future<ReplyTo?> fetchReplyTo(String messageId) => _fetchReplyTo(messageId);
+  Future<ReplyTo?> fetchReplyTo(String messageId, {required String roomId}) =>
+      _fetchReplyTo(messageId, roomId: roomId);
 
   Future<void> sendMessage({
     required RoomMessage message,
     ReplyTo? replyTo,
   }) async {
-    await _tables.createRow(
-      databaseId: databaseId,
-      tableId: chatMessagesTableId,
-      rowId: message.messageId,
-      data: {...message.toJsonForUpload(), 'room': message.roomId},
-    );
-    if (replyTo != null) {
-      await _tables.createRow(
-        databaseId: databaseId,
-        tableId: chatMessageReplyTableId,
-        rowId: message.messageId,
-        data: {...replyTo.toJson(), 'message': message.messageId},
-      );
-    }
+    final data = message.toJsonForUpload()
+      ..remove('replyTo')
+      ..['messageId'] = message.messageId
+      ..['replyTo'] = replyTo?.toJson()
+      ..['createdAt'] = FieldValue.serverTimestamp();
+    await _messages(message.roomId).doc(message.messageId).set(data);
   }
 
   Future<void> editMessage(RoomMessage updated) async {
-    await _tables.updateRow(
-      databaseId: databaseId,
-      tableId: chatMessagesTableId,
-      rowId: updated.messageId,
-      data: updated.toJsonForUpload(),
-    );
+    await _messages(updated.roomId).doc(updated.messageId).update({
+      'content': updated.content,
+      'isEdited': updated.isEdited,
+    });
   }
 
   Future<void> deleteMessage(RoomMessage softDeleted) async {
-    await _tables.updateRow(
-      databaseId: databaseId,
-      tableId: chatMessagesTableId,
-      rowId: softDeleted.messageId,
-      data: softDeleted.toJsonForUpload(),
-    );
+    await _messages(softDeleted.roomId).doc(softDeleted.messageId).update({
+      'isDeleted': true,
+      'content': softDeleted.content,
+    });
   }
 
   Future<void> notifyUpcomingRoomSubscribers({
@@ -146,7 +93,11 @@ class RoomChatRepository {
     required String title,
     required String body,
   }) async {
-    await _functions.createExecution(
+    final functions = _functions;
+    if (functions == null) {
+      throw StateError('Notification service is not configured.');
+    }
+    await functions.createExecution(
       functionId: sendMessageNotificationFunctionID,
       body: json.encode({
         'roomId': upcomingRoomId,
@@ -155,37 +106,17 @@ class RoomChatRepository {
     );
   }
 
-  Stream<({RoomMessage message, String action})> messageStream(
-    String roomId,
-  ) {
-    final channel =
-        'databases.$databaseId.tables.$chatMessagesTableId.rows';
-    final subscription = _realtime.subscribe([channel]);
-    final controller =
-        StreamController<({RoomMessage message, String action})>();
-
-    final sub = subscription.stream.listen((data) async {
-      if (data.payload.isEmpty || data.payload['roomId'] != roomId) return;
-
-      final docId = data.payload['\$id'] as String;
-      final action = realtimeAction(data.events);
-
-      if (action == 'create' || action == 'update') {
-        try {
-          final replyTo = await _fetchReplyTo(docId);
-          final json = Map<String, dynamic>.from(data.payload);
-          if (replyTo != null) json['replyTo'] = replyTo.toJson();
-          controller.add(
-            (message: RoomMessage.fromJson(json), action: action),
-          );
-        } catch (_) {}
+  Stream<({RoomMessage message, String action})> messageStream(String roomId) async* {
+    await for (final snapshot in _messages(roomId).snapshots()) {
+      for (final change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.removed) continue;
+        final action = change.type == DocumentChangeType.added ? 'create' : 'update';
+        final data = <String, dynamic>{
+          ...change.doc.data(),
+          'messageId': change.doc.id,
+        };
+        yield (message: RoomMessage.fromJson(data), action: action);
       }
-    });
-
-    controller.onCancel = () async {
-      await sub.cancel();
-      await subscription.close();
-    };
-    return controller.stream;
+    }
   }
 }
