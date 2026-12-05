@@ -37,7 +37,7 @@ class StoryDetail extends _$StoryDetail {
       } else {
         await repo.unlikeStory(story.storyId);
       }
-      final liked = await repo.checkIfStoryLikedByUser(story.storyId, uid);
+      final likes = await repo.fetchLikesCount(story.storyId);
       final liked = await repo.checkIfStoryLikedByUser(story.storyId, uid);
       if (ref.mounted) {
         state = AsyncData(
