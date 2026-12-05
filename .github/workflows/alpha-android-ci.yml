@@ -27,14 +27,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses and install NDK
-        run: |
-          yes | sdkmanager --licenses
-          sdkmanager "ndk;27.0.11902837"
-
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
