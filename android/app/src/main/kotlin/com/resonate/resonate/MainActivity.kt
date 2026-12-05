@@ -1,4 +1,4 @@
-package com.resonate.resonate
+package com.alpha.app
 
 import cl.puntito.simple_pip_mode.PipCallbackHelperActivityWrapper
 
