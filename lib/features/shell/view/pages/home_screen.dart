@@ -110,7 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 'ALPHA',
                                 style: TextStyle(
                                   color: const Color(0xFFC6A4FF),
-                                  fontSize: UiSizes.size_12,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 2,
                                 ),
@@ -136,8 +136,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                         Container(
-                          width: UiSizes.width_52,
-                          height: UiSizes.height_52,
+                          width: UiSizes.width_56,
+                          height: UiSizes.height_56,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFF6B35F5).withValues(alpha: 0.22),
@@ -152,7 +152,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                   ),
-                  SizedBox(height: UiSizes.height_18),
+                  SizedBox(height: UiSizes.height_16),
                   CustomAppBarLiveRoom(
                     isLiveSelected: isLiveSelected,
                     onTabSelected: _selectTab,
