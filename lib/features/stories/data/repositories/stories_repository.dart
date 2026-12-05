@@ -9,7 +9,6 @@ import 'package:flutter/material.dart' hide Row;
 import 'package:meilisearch/meilisearch.dart';
 import 'package:resonate/core/providers/appwrite_providers.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
-import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
