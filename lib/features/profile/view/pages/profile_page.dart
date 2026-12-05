@@ -30,6 +30,7 @@ import 'package:resonate/utils/enums/log_type.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/features/profile/view/pages/followers_screen.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
+import 'package:resonate/features/social/view/pages/wallet_store_page.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   final ResonateUser? creator;
@@ -64,6 +65,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         title: Text(l10n.profile),
         actions: !_isCreator
             ? [
+                IconButton(
+                  tooltip: 'Cüzdan ve Mağaza',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletStorePage())),
+                  icon: const Icon(Icons.account_balance_wallet_rounded),
+                ),
                 IconButton(
                   onPressed: () {
                     Navigator.of(context).push(
