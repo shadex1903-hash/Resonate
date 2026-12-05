@@ -223,13 +223,26 @@ exports.grantDailyAction = onCall(async (request) => {
   const uid = uidOf(request), action = required(request.data?.action, 'action', 30);
   if (!['extensions', 'friendAdds', 'micEntries'].includes(action)) throw new HttpsError('invalid-argument', 'Invalid action.');
   const ref = user(uid), today = dayKey();
+  const roomId = typeof request.data?.roomId === 'string' ? request.data.roomId : null;
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref); if (!snap.exists) throw new HttpsError('not-found', 'Profile not found.');
+    const participantRef = action === 'micEntries' && roomId
+      ? db.collection('rooms').doc(roomId).collection('participants').doc(uid)
+      : null;
+    const participant = participantRef ? await tx.get(participantRef) : null;
+    if (action === 'micEntries' && (!participantRef || !participant?.exists)) {
+      throw new HttpsError('permission-denied', 'Join a room before entering the microphone.');
+    }
     const d = snap.data(), plus = d.plusActive === true && d.plusExpiresAt?.toMillis?.() > Date.now();
     const limits = plus ? PLUS : FREE, usage = d.dailyUsage?.date === today ? { ...d.dailyUsage } : { date: today };
     const used = Number(usage[action] || 0); if (used >= limits[action]) throw new HttpsError('resource-exhausted', 'Daily limit reached.');
-    usage[action] = used + 1; tx.set(ref, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { used: usage[action], limit: limits[action], seconds: action === 'micEntries' ? (plus ? 500 : 300) : (action === 'extensions' && plus ? 500 : 0) };
+    usage[action] = used + 1;
+    const seconds = action === 'micEntries' ? (plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS) : (action === 'extensions' && plus ? PLUS_EXTENSION_SECONDS : 0);
+    tx.set(ref, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (participantRef && seconds > 0) {
+      tx.update(participantRef, { timeRemainingSeconds: FieldValue.increment(seconds), updatedAt: FieldValue.serverTimestamp() });
+    }
+    return { used: usage[action], limit: limits[action], seconds };
   });
 });
 
