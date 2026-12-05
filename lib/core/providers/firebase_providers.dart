@@ -86,6 +86,7 @@ class FirebaseProfileRepository {
     const editableFields = {
       'displayName',
       'email',
+      'pendingEmail',
       'username',
       'photoUrl',
       'bio',
@@ -265,6 +266,35 @@ class FirebaseProfileRepository {
   Future<void> updateUserEmail(String uid, String email) =>
       updateProfile(uid, {'email': email});
 
+  Future<void> markPendingEmail(String uid, String email) =>
+      updateProfile(uid, {'pendingEmail': email});
+
+  Future<void> syncVerifiedEmail(User user) async {
+    if (!user.emailVerified || user.email == null) return;
+    final userRef = _users.doc(user.uid);
+    await _firestore.runTransaction((transaction) async {
+      final profile = await transaction.get(userRef);
+      final data = profile.data();
+      if (data == null || data['pendingEmail'] != user.email) return;
+      final username = data['username'] as String?;
+      final usernameRef = username == null || username.isEmpty
+          ? null
+          : _firestore.collection('usernames').doc(username.toLowerCase());
+      final usernameDoc = usernameRef == null
+          ? null
+          : await transaction.get(usernameRef);
+      transaction.update(userRef, {
+        'email': user.email,
+        'pendingEmail': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (usernameRef != null &&
+          usernameDoc?.data()?['uid'] == user.uid) {
+        transaction.update(usernameRef, {'email': user.email});
+      }
+    });
+  }
+
   Future<void> changeEmailInAuth({
     required String email,
     required String password,
@@ -279,7 +309,7 @@ class FirebaseProfileRepository {
     );
     await user.reauthenticateWithCredential(credential);
     await user.verifyBeforeUpdateEmail(email);
-    await user.sendEmailVerification();
+    await markPendingEmail(user.uid, email);
   }
 
   Future<void> deleteUserProfile(String uid) => _users.doc(uid).delete();
