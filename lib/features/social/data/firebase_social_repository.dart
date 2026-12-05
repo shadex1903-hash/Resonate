@@ -179,6 +179,23 @@ class FirebaseSocialRepository {
   Future<void> leaveLiveChapter(String roomId) async { await _call('leaveLiveChapterRecord').call({'roomId': roomId}); }
   Future<void> endLiveChapter(String roomId) async { await _call('endLiveChapterRecord').call({'roomId': roomId}); }
 
+  Future<List<Map<String, dynamic>>> fetchGiftCatalogue() async {
+    final result = await _call('listGiftCatalogue').call();
+    final data = Map<String, dynamic>.from(result.data as Map);
+    return (data['gifts'] as List<dynamic>? ?? const [])
+        .map((gift) => Map<String, dynamic>.from(gift as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> purchaseCurrencyPack({
+    required String productId, required String purchaseToken,
+  }) async {
+    final result = await _call('purchaseCurrencyPack').call({
+      'productId': productId, 'purchaseToken': purchaseToken,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<Map<String, dynamic>> sendGift({
     required String receiverUid, required String giftId, String? roomId,
   }) async {
