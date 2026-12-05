@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:appwrite/appwrite.dart';
-import 'package:resonate/core/providers/appwrite_providers.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/model/reply_to.dart';
 import 'package:resonate/features/rooms/model/room_message.dart';
@@ -15,20 +13,20 @@ part 'generated/room_chat_repository.g.dart';
 @Riverpod(keepAlive: true)
 RoomChatRepository roomChatRepository(Ref ref) => RoomChatRepository(
   firestore: ref.watch(firestoreProvider),
-  functions: ref.watch(appwriteFunctionsProvider),
+  functions: ref.watch(firebaseFunctionsProvider),
 );
 
 class RoomChatRepository {
   RoomChatRepository({
     FirebaseFirestore? firestore,
-    Functions? functions,
+    FirebaseFunctions? functions,
     TablesDB? tables,
     Realtime? realtime,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _functions = functions;
 
   final FirebaseFirestore _firestore;
-  final Functions? _functions;
+  final FirebaseFunctions? _functions;
   static const _pageSize = 100;
 
   CollectionReference<Map<String, dynamic>> _messages(String roomId) =>
@@ -98,13 +96,11 @@ class RoomChatRepository {
     if (functions == null) {
       throw StateError('Notification service is not configured.');
     }
-    await functions.createExecution(
-      functionId: sendMessageNotificationFunctionID,
-      body: json.encode({
-        'roomId': upcomingRoomId,
-        'payload': {'title': title, 'body': body},
-      }),
-    );
+    await functions.httpsCallable('notifyUpcomingRoomSubscribers').call({
+      'roomId': upcomingRoomId,
+      'title': title,
+      'body': body,
+    });
   }
 
   Stream<({RoomMessage message, String action})> messageStream(String roomId) async* {
