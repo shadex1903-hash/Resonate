@@ -253,7 +253,7 @@ exports.sendGift = onCall(async (request) => {
       giftName: giftData.name || giftId, giftEmoji: giftData.emoji || '🎁',
       createdAt: FieldValue.serverTimestamp(),
     });
-    if (roomRef && receiverMember.data().isSpeaker === true) {
+    if (roomRef) {
       tx.update(receiverMemberRef, {
         activeGift: {
           giftId, name: giftData.name || giftId, emoji: giftData.emoji || '🎁',
