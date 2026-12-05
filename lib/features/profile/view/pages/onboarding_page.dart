@@ -30,7 +30,6 @@ class OnboardingPage extends ConsumerStatefulWidget {
 
 class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _dobController = TextEditingController();
   final _debouncer = Debouncer(milliseconds: 500);
@@ -38,7 +37,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   @override
   void dispose() {
-    _nameController.dispose();
     _usernameController.dispose();
     _dobController.dispose();
     _debouncer.dispose();
@@ -184,7 +182,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final view = View.of(context);
 
     final result = await ref.read(onboardingProvider.notifier).saveProfile(
-          name: _nameController.text,
+          name: _usernameController.text.trim(),
           username: _usernameController.text,
           dob: _dobController.text,
           fallbackImageUrl: ref.read(userProfileImagePlaceholderUrlProvider),
@@ -291,19 +289,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 ),
                 SizedBox(height: UiSizes.height_40),
                 TextFormField(
-                  validator: (value) =>
-                      value!.isNotEmpty ? null : l10n.enterValidName,
-                  controller: _nameController,
-                  keyboardType: TextInputType.text,
-                  maxLength: 100,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.name,
-                    prefixIcon: const Icon(Icons.abc_rounded),
-                  ),
-                ),
-                SizedBox(height: UiSizes.height_20),
-                TextFormField(
                   validator: (value) {
                     if (!value!.hasMinUsernameLength()) {
                       return l10n.usernameCharacterLimit;
@@ -319,7 +304,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   keyboardType: TextInputType.text,
                   autocorrect: false,
                   decoration: InputDecoration(
-                    labelText: l10n.username,
+                    labelText: 'Kullanıcı adı',
                     prefixIcon: const Icon(Icons.person),
                     suffixText:
                         state.usernameChecking ? l10n.checking : null,
