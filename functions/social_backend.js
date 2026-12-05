@@ -1,0 +1,202 @@
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
+const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+const { GoogleAuth } = require('google-auth-library');
+const crypto = require('node:crypto');
+
+const db = getFirestore();
+const playServiceAccount = defineSecret('PLAY_SERVICE_ACCOUNT_JSON');
+const FREE = { extensions: 15, friendAdds: 5, micEntries: 15 };
+const PLUS = { extensions: 30, friendAdds: 10, micEntries: 30 };
+const PLUS_PRODUCTS = new Set(['alpha_plus_monthly', 'alpha_plus_yearly']);
+const uidOf = (r) => { if (!r.auth) throw new HttpsError('unauthenticated', 'Sign in required.'); return r.auth.uid; };
+const required = (v, n, max = 500) => { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new HttpsError('invalid-argument', 'Invalid ' + n); return v.trim(); };
+const user = (uid) => db.collection('users').doc(uid);
+const dayKey = () => new Date().toISOString().slice(0, 10);
+
+async function notify(uid, data) {
+  const profile = await user(uid).get();
+  if (!profile.exists || profile.data().notificationsEnabled === false) return;
+  await user(uid).collection('notifications').add({ ...data, read: false, createdAt: FieldValue.serverTimestamp() });
+  const tokenDocs = await user(uid).collection('pushTokens').get();
+  const tokens = tokenDocs.docs.map((d) => d.data().token).filter(Boolean);
+  if (!tokens.length) return;
+  const result = await getMessaging().sendEachForMulticast({
+    tokens, notification: { title: data.title || 'ALPHA', body: data.body || '' },
+    data: Object.fromEntries(Object.entries(data.data || {}).map(([k, v]) => [k, String(v)])),
+    android: { priority: 'high', notification: { channelId: 'alpha_notifications' } },
+  });
+  const deletes = [];
+  result.responses.forEach((r, i) => {
+    if (!r.success && ['messaging/invalid-registration-token', 'messaging/registration-token-not-registered'].includes(r.error?.code)) deletes.push(tokenDocs.docs[i].ref.delete());
+  });
+  await Promise.all(deletes);
+}
+async function notifyFollowers(uid, payload) {
+  const docs = await db.collection('followers').where('followingUserId', '==', uid).get();
+  const ids = [...new Set(docs.docs.map((d) => d.data().followerUserId).filter((v) => typeof v === 'string' && v !== uid))];
+  await Promise.all(ids.map((id) => notify(id, payload)));
+}
+
+exports.createFirebaseStory = onCall(async (request) => {
+  const uid = uidOf(request), data = request.data || {};
+  const title = required(data.title, 'title', 100);
+  const category = required(data.category, 'category', 40);
+  const cover = required(data.coverImageUrl, 'coverImageUrl', 2048);
+  const chapters = Array.isArray(data.chapters) ? data.chapters : [];
+  if (!chapters.length || chapters.length > 30) throw new HttpsError('invalid-argument', 'Story must contain 1–30 chapters.');
+  const profile = await user(uid).get();
+  if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
+  const p = profile.data(), ref = db.collection('stories').doc(), batch = db.batch();
+  batch.create(ref, {
+    title, description: typeof data.description === 'string' ? data.description.slice(0, 2000) : '',
+    category, coverImgUrl: cover, creatorId: uid, creatorName: p.displayName || p.name || '',
+    creatorImgUrl: p.profileImageUrl || p.photoUrl || '', likes: 0,
+    playDuration: chapters.reduce((n, c) => n + Math.max(0, Number(c.playDuration) || 0), 0),
+    tintColor: typeof data.tintColor === 'string' ? data.tintColor : 'ffcbc6c6',
+    tags: Array.isArray(data.tags) ? data.tags.filter((x) => typeof x === 'string').slice(0, 10) : [],
+    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
+  chapters.forEach((c, i) => {
+    if (!c || typeof c !== 'object') throw new HttpsError('invalid-argument', 'Invalid chapter.');
+    batch.create(ref.collection('chapters').doc(String(c.id || i)), {
+      title: required(c.title, 'chapter title', 100),
+      description: typeof c.description === 'string' ? c.description.slice(0, 1000) : '',
+      coverImgUrl: required(c.coverImageUrl, 'chapter cover', 2048),
+      audioFileUrl: required(c.audioFileUrl, 'chapter audio', 2048),
+      lyrics: typeof c.lyrics === 'string' ? c.lyrics.slice(0, 50000) : '',
+      playDuration: Math.max(0, Number(c.playDuration) || 0),
+      tintColor: typeof c.tintColor === 'string' ? c.tintColor : 'ffcbc6c6',
+      order: i, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  await batch.commit();
+  await notifyFollowers(uid, { type: 'story', title: 'Yeni hikâye', body: (p.displayName || 'Bir kullanıcı') + ' yeni bir hikâye paylaştı: ' + title, data: { storyId: ref.id, type: 'story' } });
+  return { storyId: ref.id };
+});
+
+exports.likeFirebaseStory = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.storyId, 'storyId', 150);
+  const ref = db.collection('stories').doc(id), like = ref.collection('likes').doc(uid);
+  let changed = false;
+  await db.runTransaction(async (tx) => {
+    const [s, l] = await Promise.all([tx.get(ref), tx.get(like)]);
+    if (!s.exists) throw new HttpsError('not-found', 'Story not found.');
+    if (l.exists) return;
+    tx.create(like, { uid, createdAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { likes: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+    changed = true;
+  });
+  if (changed) {
+    const story = (await ref.get()).data();
+    if (story.creatorId !== uid) {
+      const p = (await user(uid).get()).data() || {};
+      await notify(story.creatorId, { type: 'like', title: 'Hikâyen beğenildi', body: (p.username || p.displayName || 'Bir kullanıcı') + ' hikâyeni beğendi', data: { storyId: id, uid, type: 'like' } });
+    }
+  }
+  return { liked: true };
+});
+
+exports.unlikeFirebaseStory = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.storyId, 'storyId', 150);
+  const ref = db.collection('stories').doc(id), like = ref.collection('likes').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const [s, l] = await Promise.all([tx.get(ref), tx.get(like)]);
+    if (!s.exists || !l.exists) return;
+    tx.delete(like); tx.update(ref, { likes: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { liked: false };
+});
+
+exports.deleteFirebaseStory = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.storyId, 'storyId', 150);
+  const ref = db.collection('stories').doc(id), story = await ref.get();
+  if (!story.exists) return { deleted: true };
+  if (story.data().creatorId !== uid) throw new HttpsError('permission-denied', 'Only creator can delete this story.');
+  const [chapters, likes] = await Promise.all([ref.collection('chapters').get(), ref.collection('likes').get()]);
+  const batch = db.batch(); chapters.docs.concat(likes.docs).forEach((d) => batch.delete(d.ref)); batch.delete(ref); await batch.commit();
+  return { deleted: true };
+});
+
+exports.createLiveChapterRecord = onCall(async (request) => {
+  const uid = uidOf(request), d = request.data || {};
+  const roomId = required(d.livekitRoomId, 'livekitRoomId', 150);
+  const storyId = required(d.storyId, 'storyId', 150);
+  const title = required(d.chapterTitle, 'chapterTitle', 120);
+  const p = (await user(uid).get()).data() || {}, ref = db.collection('liveChapters').doc(roomId);
+  await ref.create({ livekitRoomId: roomId, storyId, authorUid: uid, authorName: p.displayName || p.name || '', authorProfileImageUrl: p.profileImageUrl || p.photoUrl || '', chapterTitle: title, chapterDescription: typeof d.chapterDescription === 'string' ? d.chapterDescription.slice(0, 1000) : '', status: 'live', attendeeCount: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  await ref.collection('attendees').doc(uid).set({ uid, joinedAt: FieldValue.serverTimestamp() });
+  await notifyFollowers(uid, { type: 'liveChapter', title: 'Canlı bölüm başladı', body: (p.displayName || 'Bir kullanıcı') + ' canlı bölüm başlattı: ' + title, data: { livekitRoomId: roomId, storyId, type: 'liveChapter' } });
+  return { id: ref.id };
+});
+
+exports.joinLiveChapterRecord = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150), ref = db.collection('liveChapters').doc(id), member = ref.collection('attendees').doc(uid);
+  await db.runTransaction(async (tx) => { const [r, m] = await Promise.all([tx.get(ref), tx.get(member)]); if (!r.exists || r.data().status !== 'live') throw new HttpsError('not-found', 'Live chapter is not active.'); if (!m.exists) { tx.create(member, { uid, joinedAt: FieldValue.serverTimestamp() }); tx.update(ref, { attendeeCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }); } });
+  return { joined: true };
+});
+exports.leaveLiveChapterRecord = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150), ref = db.collection('liveChapters').doc(id), member = ref.collection('attendees').doc(uid);
+  await db.runTransaction(async (tx) => { const [r, m] = await Promise.all([tx.get(ref), tx.get(member)]); if (!r.exists || !m.exists || r.data().authorUid === uid) return; tx.delete(member); tx.update(ref, { attendeeCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() }); });
+  return { left: true };
+});
+exports.endLiveChapterRecord = onCall(async (request) => {
+  const uid = uidOf(request), id = required(request.data?.roomId, 'roomId', 150), ref = db.collection('liveChapters').doc(id), snap = await ref.get();
+  if (!snap.exists) return { ended: true };
+  if (snap.data().authorUid !== uid) throw new HttpsError('permission-denied', 'Only host can end this live chapter.');
+  await ref.update({ status: 'ended', endedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  return { ended: true };
+});
+
+exports.sendGift = onCall(async (request) => {
+  const sender = uidOf(request), receiver = required(request.data?.receiverUid, 'receiverUid', 150), giftId = required(request.data?.giftId, 'giftId', 80);
+  const giftRef = db.collection('giftCatalogue').doc(giftId), senderRef = user(sender), receiverRef = user(receiver), ledger = db.collection('giftTransactions').doc();
+  let giftData;
+  await db.runTransaction(async (tx) => {
+    const [g, s, r] = await Promise.all([tx.get(giftRef), tx.get(senderRef), tx.get(receiverRef)]);
+    if (!g.exists || g.data().active !== true || !s.exists || !r.exists) throw new HttpsError('not-found', 'Gift or user unavailable.');
+    const price = Number(g.data().priceGold), balance = Number(s.data().goldBalance || 0);
+    if (!Number.isSafeInteger(price) || price <= 0 || balance < price) throw new HttpsError('failed-precondition', 'Insufficient Gold or invalid gift.');
+    giftData = g.data();
+    tx.update(senderRef, { goldBalance: balance - price, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(receiverRef, { goldReceived: FieldValue.increment(price), updatedAt: FieldValue.serverTimestamp() });
+    tx.create(ledger, { senderUid: sender, receiverUid: receiver, giftId, roomId: request.data?.roomId || null, priceGold: price, createdAt: FieldValue.serverTimestamp() });
+  });
+  await notify(receiver, { type: 'gift', title: 'Hediye aldın', body: (giftData.name || 'Bir hediye') + ' sana gönderildi', data: { giftTransactionId: ledger.id, senderUid: sender, type: 'gift' } });
+  return { transactionId: ledger.id };
+});
+
+exports.grantDailyAction = onCall(async (request) => {
+  const uid = uidOf(request), action = required(request.data?.action, 'action', 30);
+  if (!['extensions', 'friendAdds', 'micEntries'].includes(action)) throw new HttpsError('invalid-argument', 'Invalid action.');
+  const ref = user(uid), today = dayKey();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref); if (!snap.exists) throw new HttpsError('not-found', 'Profile not found.');
+    const d = snap.data(), plus = d.plusActive === true && d.plusExpiresAt?.toMillis?.() > Date.now();
+    const limits = plus ? PLUS : FREE, usage = d.dailyUsage?.date === today ? { ...d.dailyUsage } : { date: today };
+    const used = Number(usage[action] || 0); if (used >= limits[action]) throw new HttpsError('resource-exhausted', 'Daily limit reached.');
+    usage[action] = used + 1; tx.set(ref, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return { used: usage[action], limit: limits[action], seconds: action === 'micEntries' ? (plus ? 500 : 300) : (action === 'extensions' && plus ? 500 : 0) };
+  });
+});
+
+exports.verifyPlusPurchase = onCall({ secrets: [playServiceAccount] }, async (request) => {
+  const uid = uidOf(request), productId = required(request.data?.productId, 'productId', 100), token = required(request.data?.purchaseToken, 'purchaseToken', 4096);
+  if (!PLUS_PRODUCTS.has(productId)) throw new HttpsError('invalid-argument', 'Unknown Plus product.');
+  let credentials; try { credentials = JSON.parse(playServiceAccount.value()); } catch (_) { throw new HttpsError('failed-precondition', 'Play credentials not configured.'); }
+  const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/androidpublisher'] }), client = await auth.getClient();
+  const url = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token);
+  const response = await client.request({ url, method: 'GET' }), purchase = response.data;
+  const line = (purchase.lineItems || []).find((x) => x.productId === productId), expiry = Date.parse(line?.expiryTime || '');
+  if (!line || purchase.subscriptionState !== 'SUBSCRIPTION_STATE_ACTIVE' || !Number.isFinite(expiry) || expiry <= Date.now()) throw new HttpsError('permission-denied', 'No active verified Plus purchase.');
+  await user(uid).set({ plusActive: true, plusProductId: productId, plusExpiresAt: Timestamp.fromMillis(expiry), plusPurchaseTokenHash: crypto.createHash('sha256').update(token).digest('hex'), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { active: true, expiresAt: new Date(expiry).toISOString() };
+});
+exports.expirePlusEntitlements = onSchedule('every 60 minutes', async () => {
+  const docs = await db.collection('users').where('plusActive', '==', true).where('plusExpiresAt', '<=', Timestamp.now()).limit(400).get();
+  if (docs.empty) return; const batch = db.batch();
+  docs.docs.forEach((d) => batch.update(d.ref, { plusActive: false, plusExpiredAt: FieldValue.serverTimestamp() }));
+  await batch.commit();
+});
