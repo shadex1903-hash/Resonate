@@ -135,9 +135,9 @@ class FirebaseSocialRepository {
     return (result.data as Map)['storyId'] as String;
   }
 
-  Future<void> likeStory(String storyId) async => _call('likeFirebaseStory').call({'storyId': storyId});
-  Future<void> unlikeStory(String storyId) async => _call('unlikeFirebaseStory').call({'storyId': storyId});
-  Future<void> deleteStory(String storyId) async => _call('deleteFirebaseStory').call({'storyId': storyId});
+  Future<void> likeStory(String storyId) async { await _call('likeFirebaseStory').call({'storyId': storyId}); }
+  Future<void> unlikeStory(String storyId) async { await _call('unlikeFirebaseStory').call({'storyId': storyId}); }
+  Future<void> deleteStory(String storyId) async { await _call('deleteFirebaseStory').call({'storyId': storyId}); }
 
   Future<String> createLiveChapter({
     required String livekitRoomId, required String storyId,
@@ -150,9 +150,9 @@ class FirebaseSocialRepository {
     return (result.data as Map)['id'] as String;
   }
 
-  Future<void> joinLiveChapter(String roomId) async => _call('joinLiveChapterRecord').call({'roomId': roomId});
-  Future<void> leaveLiveChapter(String roomId) async => _call('leaveLiveChapterRecord').call({'roomId': roomId});
-  Future<void> endLiveChapter(String roomId) async => _call('endLiveChapterRecord').call({'roomId': roomId});
+  Future<void> joinLiveChapter(String roomId) async { await _call('joinLiveChapterRecord').call({'roomId': roomId}); }
+  Future<void> leaveLiveChapter(String roomId) async { await _call('leaveLiveChapterRecord').call({'roomId': roomId}); }
+  Future<void> endLiveChapter(String roomId) async { await _call('endLiveChapterRecord').call({'roomId': roomId}); }
 
   Future<Map<String, dynamic>> sendGift({
     required String receiverUid, required String giftId, String? roomId,
