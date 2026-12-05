@@ -301,6 +301,14 @@ exports.moderateRoomParticipant = onCall({
     }
     if (action === 'kick') {
       const count = Number(room.data().participantCount || 1);
+      // This only removes the participant's seat in this room. The global
+      // user profile, friends, wallet and other room memberships are untouched.
+      // A room-scoped marker prevents immediate re-entry into this same room.
+      tx.create(roomRef.collection('kickedUsers').doc(targetUid), {
+        uid: targetUid,
+        kickedBy: actorUid,
+        createdAt: FieldValue.serverTimestamp(),
+      });
       tx.delete(targetRef);
       tx.update(roomRef, { participantCount: Math.max(1, count - 1), updatedAt: FieldValue.serverTimestamp() });
       return { kicked: true };
