@@ -211,7 +211,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               Row(children: [
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 30),
                 const Spacer(),
-                Text(_mainTab == 0 ? 'Grup Sohbet' : 'Odalar', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                Text(_mainTab == 0 ? (_groupTab == 0 ? 'ALPHA Odalar' : 'Özel Odalar') : 'Odalar', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
                 IconButton(
                   tooltip: 'Bilgi',
                   onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(
