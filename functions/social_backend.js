@@ -365,33 +365,46 @@ exports.expireRoomTimers = onSchedule({
     db.collectionGroup('participants').where('speakerExpiresAt', '<=', now).limit(200).get(),
     db.collection('rooms').where('hostExpiresAt', '<=', now).limit(50).get(),
   ]);
-  const speakerBatches = [];
-  let speakerBatch = db.batch(), speakerWrites = 0;
+
+  // Room types with a seat timer remove the expired speaker completely.
+  // Legacy rooms retain the previous listener-demotion behavior.
   for (const doc of speakers.docs) {
-    const data = doc.data();
-    if (data.isSpeaker !== true) continue;
-    if (data.isAdmin === true) {
-      // Hosts expire through rooms.hostExpiresAt, not the speaker timer.
-      // Remove this stale index field so expired host seats cannot permanently
-      // occupy the bounded collectionGroup query and starve regular speakers.
-      speakerBatch.update(doc.ref, {
-        speakerExpiresAt: FieldValue.delete(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    } else {
-      speakerBatch.update(doc.ref, {
-        isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
-        speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    }
-    if (++speakerWrites === 450) {
-      speakerBatches.push(speakerBatch.commit());
-      speakerBatch = db.batch();
-      speakerWrites = 0;
+    const roomRef = doc.ref.parent.parent;
+    if (!roomRef) continue;
+    let shouldDisconnect = false;
+    await db.runTransaction(async (tx) => {
+      const [roomSnap, memberSnap] = await Promise.all([tx.get(roomRef), tx.get(doc.ref)]);
+      if (!roomSnap.exists || !memberSnap.exists) return;
+      const room = roomSnap.data(), member = memberSnap.data();
+      if (member.isSpeaker !== true || member.isAdmin === true) return;
+      const kickOnExpiry = room.expiryMode === 'kick' ||
+        room.roomType === 'alpha' || room.roomType === 'private' ||
+        room.isPrivate === true || room.isSystemRoom === true;
+      if (kickOnExpiry) {
+        const count = Number(room.participantCount || 1);
+        tx.delete(doc.ref);
+        tx.update(roomRef, {
+          participantCount: Math.max(1, count - 1),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        shouldDisconnect = true;
+      } else {
+        tx.update(doc.ref, {
+          isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
+          speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+    });
+    if (shouldDisconnect) {
+      try {
+        const { roomService } = livekitClients();
+        await roomService.removeParticipant(roomRef.id, doc.id);
+      } catch (_) {
+        // Firestore seat removal remains authoritative.
+      }
     }
   }
-  if (speakerWrites > 0) speakerBatches.push(speakerBatch.commit());
 
   for (const roomDoc of expiredRooms.docs) {
     if (roomDoc.data().status !== 'live') continue;
@@ -409,13 +422,9 @@ exports.expireRoomTimers = onSchedule({
     try {
       const { roomService } = livekitClients();
       await roomService.deleteRoom(roomDoc.id);
-    } catch (_) {
-      // Firestore status is authoritative; LiveKit may already have ended it.
-    }
+    } catch (_) {}
   }
-  await Promise.all(speakerBatches);
 });
-
 exports.clearRoomGiftWhenSpeakerDemoted = onDocumentUpdated('rooms/{roomId}/participants/{uid}', async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
@@ -845,30 +854,56 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
   const callerRef = roomRef.collection('participants').doc(uid);
   const targetRef = roomRef.collection('participants').doc(targetUid);
   const accountRef = user(uid);
+  const targetAccountRef = user(targetUid);
   const day = dayKey();
+
   return db.runTransaction(async (tx) => {
-    const [room, caller, target, account] = await Promise.all([
-      tx.get(roomRef), tx.get(callerRef), tx.get(targetRef), tx.get(accountRef),
+    const [room, caller, target, account, targetAccount] = await Promise.all([
+      tx.get(roomRef), tx.get(callerRef), tx.get(targetRef),
+      tx.get(accountRef), tx.get(targetAccountRef),
     ]);
-    if (!room.exists || !caller.exists || !target.exists || !account.exists) {
-      throw new HttpsError('permission-denied', 'You and the target must be in the same room.');
+    if (!room.exists || room.data().status !== 'live' ||
+        !caller.exists || !target.exists || !account.exists || !targetAccount.exists) {
+      throw new HttpsError('permission-denied', 'You and the target must be in the same active room.');
     }
     const profile = account.data();
-    const plus = profile.plusActive === true && profile.plusExpiresAt?.toMillis?.() > Date.now();
-    if (!plus && targetUid !== uid) {
+    const callerPlus = profile.plusActive === true &&
+      profile.plusExpiresAt?.toMillis?.() > Date.now();
+    const targetProfile = targetAccount.data();
+    const targetPlus = targetProfile.plusActive === true &&
+      targetProfile.plusExpiresAt?.toMillis?.() > Date.now();
+    if (!callerPlus && targetUid !== uid) {
       throw new HttpsError('permission-denied', 'Only Plus members can extend another participant.');
     }
+
     const usage = profile.dailyUsage?.date === day ? { ...profile.dailyUsage } : { date: day };
-    const used = Number(usage.extensions || 0), limit = plus ? PLUS_DAILY.extensions : FREE_DAILY.extensions;
-    if (used >= limit) throw new HttpsError('resource-exhausted', 'Daily extension limit reached.');
-    usage.extensions = used + 1;
-    const seconds = plus ? PLUS_EXTENSION_SECONDS : 250;
-    tx.set(accountRef, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    const currentSpeakerExpiry = target.data().speakerExpiresAt?.toMillis?.() || Date.now();
-    const nextSpeakerExpiry = Timestamp.fromMillis(Math.max(Date.now(), currentSpeakerExpiry) + seconds * 1000);
+    const used = Number(usage.extensions || 0);
+    const limit = callerPlus ? PLUS_DAILY.extensions : FREE_DAILY.extensions;
+    let seconds, payment;
+    if (used < limit) {
+      // Daily entitlement is always consumed before Gold.
+      usage.extensions = used + 1;
+      seconds = targetPlus ? PLUS_EXTENSION_SECONDS : 250;
+      payment = 'daily';
+      tx.set(accountRef, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    } else {
+      const balance = Number(profile.goldBalance || 0);
+      if (!Number.isSafeInteger(balance) || balance < 2) {
+        throw new HttpsError('failed-precondition', 'Daily extension rights are exhausted and 2 Gold are required.');
+      }
+      seconds = targetPlus ? 400 : 200;
+      payment = 'gold';
+      tx.update(accountRef, {
+        goldBalance: balance - 2,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    const currentExpiry = target.data().speakerExpiresAt?.toMillis?.() || Date.now();
+    const nextExpiry = Timestamp.fromMillis(Math.max(Date.now(), currentExpiry) + seconds * 1000);
     tx.update(targetRef, {
       timeRemainingSeconds: FieldValue.increment(seconds),
-      ...(target.data().isSpeaker === true ? { speakerExpiresAt: nextSpeakerExpiry } : {}),
+      ...(target.data().isSpeaker === true ? { speakerExpiresAt: nextExpiry } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     if (room.data().ownerUid === targetUid) {
@@ -878,10 +913,10 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
-    return { secondsAdded: seconds, used: usage.extensions, limit, targetUid };
+    return { secondsAdded: seconds, used: payment === 'daily' ? usage.extensions : used,
+      limit, targetUid, payment, goldSpent: payment === 'gold' ? 2 : 0 };
   });
 });
-
 
 exports.deleteFirebaseChapter = onCall(async (request) => {
   const uid = uidOf(request), storyId = required(request.data?.storyId, 'storyId', 150);
