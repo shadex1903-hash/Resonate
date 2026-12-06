@@ -404,8 +404,8 @@ exports.updateRoomCapacity = onCall(async (request) => {
   const uid = request.auth.uid;
   const { roomId, capacity } = request.data || {};
   if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
-      ![4, 6].includes(capacity)) {
-    throw new HttpsError('invalid-argument', 'Invalid room capacity.');
+      !Number.isInteger(capacity) || capacity < 1 || capacity > 12) {
+    throw new HttpsError('invalid-argument', 'Koltuk sayısı 1 ile 12 arasında olmalıdır.');
   }
 
   const roomRef = db.collection('rooms').doc(roomId);
