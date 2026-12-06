@@ -154,8 +154,9 @@ class CustomAppBarLiveRoom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'ALPHA',
@@ -166,41 +167,45 @@ class CustomAppBarLiveRoom extends StatelessWidget {
             letterSpacing: 1.2,
           ),
         ),
-        SizedBox(width: UiSizes.width_20),
-        GestureDetector(
-          onTap: () => onTabSelected(true),
-          child: Text(
-            AppLocalizations.of(context)!.live.toUpperCase(),
-            style: TextStyle(
-              color: isLiveSelected
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onTertiary,
-              fontWeight: FontWeight.w600,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            GestureDetector(
+              onTap: () => onTabSelected(true),
+              child: Text(
+                AppLocalizations.of(context)!.live.toUpperCase(),
+                style: TextStyle(
+                  color: isLiveSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onTertiary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-        ),
-        SizedBox(width: UiSizes.width_25),
-        GestureDetector(
-          onTap: () => onTabSelected(false),
-          child: Text(
-            AppLocalizations.of(context)!.upcoming.toUpperCase(),
-            style: TextStyle(
-              color: !isLiveSelected
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onTertiary,
-              fontWeight: FontWeight.w600,
+            SizedBox(width: UiSizes.width_25),
+            GestureDetector(
+              onTap: () => onTabSelected(false),
+              child: Text(
+                AppLocalizations.of(context)!.upcoming.toUpperCase(),
+                style: TextStyle(
+                  color: !isLiveSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onTertiary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-        ),
-        const Spacer(),
-        IconButton(
-          onPressed: onSearchTapped,
-          icon: Icon(
-            Icons.search,
-            color: Theme.of(context).colorScheme.primary,
-            size: UiSizes.size_24,
-          ),
-          tooltip: AppLocalizations.of(context)!.search,
+            const Spacer(),
+            IconButton(
+              onPressed: onSearchTapped,
+              icon: Icon(
+                Icons.search,
+                color: Theme.of(context).colorScheme.primary,
+                size: UiSizes.size_24,
+              ),
+              tooltip: AppLocalizations.of(context)!.search,
+            ),
+          ],
         ),
       ],
     );
