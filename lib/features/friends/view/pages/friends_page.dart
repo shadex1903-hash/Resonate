@@ -9,6 +9,7 @@ import 'package:resonate/features/friends/viewmodel/friends_list_notifier.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 
 class FriendsPage extends ConsumerWidget {
   const FriendsPage({super.key});
@@ -41,7 +42,7 @@ class FriendsPage extends ConsumerWidget {
     final state = ref.watch(friendsListProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.friends)),
+      appBar: AppBar(title: Text(l10n.friends), actions: const [WalletBalanceBadge()]),
       body: state.rows.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const FriendsEmptyView(isRequestsScreen: false),
