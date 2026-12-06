@@ -18,6 +18,7 @@ import 'package:resonate/utils/debouncer.dart';
 import 'package:resonate/utils/enums/story_category.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/shared/widgets/no_match_view.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 
 class ExplorePage extends ConsumerStatefulWidget {
   const ExplorePage({super.key});
@@ -99,6 +100,11 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(children: [
+                    Text('Keşfet', style: TextStyle(color: colorScheme.onSurface, fontSize: UiSizes.size_22, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    const WalletBalanceBadge(),
+                  ]),
                   TextField(
                     controller: _searchController,
                     style: TextStyle(color: colorScheme.onSecondary),
