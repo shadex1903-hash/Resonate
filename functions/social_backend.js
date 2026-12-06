@@ -382,7 +382,14 @@ exports.expireRoomTimers = onSchedule({
       const [roomSnap, memberSnap] = await Promise.all([tx.get(roomRef), tx.get(doc.ref)]);
       if (!roomSnap.exists || !memberSnap.exists) return;
       const room = roomSnap.data(), member = memberSnap.data();
-      if (member.isSpeaker !== true || member.isAdmin === true) return;
+      if (member.isAdmin === true) {
+        tx.update(doc.ref, {
+          speakerExpiresAt: FieldValue.delete(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return;
+      }
+      if (member.isSpeaker !== true) return;
       const kickOnExpiry = room.expiryMode === 'kick' ||
         room.roomType === 'alpha' || room.roomType === 'private' ||
         room.isPrivate === true || room.isSystemRoom === true;
