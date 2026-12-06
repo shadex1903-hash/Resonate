@@ -151,9 +151,9 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           type: BottomNavigationBarType.fixed,
           currentIndex: selected,
           onTap: _selectTab,
-          backgroundColor: const Color(0xFFF2EDE8),
-          selectedItemColor: const Color(0xFF18BBD8),
-          unselectedItemColor: const Color(0xFF666666),
+          backgroundColor: const Color(0xFF0D0818),
+          selectedItemColor: const Color(0xFFB45CFF),
+          unselectedItemColor: const Color(0xFF887B9E),
           selectedFontSize: 11,
           unselectedFontSize: 11,
           items: const [
