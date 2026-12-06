@@ -49,30 +49,13 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
     await ref.read(requestCallReliabilityProvider)();
   }
 
-  Future<void> _openPage(Widget page) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-    if (mounted) setState(() => _selectedBottomTab = 0);
+  void _selectTab(int index) {
+    setState(() => _selectedBottomTab = index);
+    if (ref.read(tabViewProvider) != 2) {
+      ref.read(tabViewProvider.notifier).setIndex(0);
+    }
   }
 
-  Future<void> _selectTab(int index) async {
-    if (index == 2) {
-      setState(() => _selectedBottomTab = index);
-      await _openPage(const PairChatHubPage());
-      return;
-    }
-    if (index == 4) {
-      setState(() => _selectedBottomTab = index);
-      await _openPage(const FriendsPage());
-      return;
-    }
-    if (index == 5) {
-      setState(() => _selectedBottomTab = index);
-      await _openPage(ProfilePage());
-      return;
-    }
-    setState(() => _selectedBottomTab = index);
-    ref.read(tabViewProvider.notifier).setIndex(0);
-  }
 
   Future<void> _createStandardRoom() async {
     final user = ref.read(currentUserProvider);
@@ -135,7 +118,10 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
             : switch (_selectedBottomTab) {
                 0 => const HomeScreen(initialTab: 0),
                 1 => const ExplorePage(),
+                2 => const PairChatHubPage(),
                 3 => const HomeScreen(initialTab: 1),
+                4 => const FriendsPage(),
+                5 => ProfilePage(),
                 _ => const HomeScreen(initialTab: 0),
               },
         floatingActionButton: internalIndex == 2
