@@ -201,7 +201,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9FB),
+      backgroundColor: const Color(0xFF151B25),
       body: SafeArea(
         child: Column(children: [
           Container(
@@ -439,14 +439,14 @@ class _MiniGameButton extends StatelessWidget {
     borderRadius: BorderRadius.circular(16),
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFD7EAF2))),
+      decoration: BoxDecoration(color: const Color(0xFF252D3A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF344256))),
       child: Row(children: [
         Icon(icon, color: Colors.amber, size: 28),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.bold)),
+          Text(title, style: const TextStyle(color: Color(0xFFF2F6FA), fontWeight: FontWeight.bold)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: Color(0xFF607A8B), fontSize: 11)),
+          Text(subtitle, style: const TextStyle(color: Color(0xFFAAB8C7), fontSize: 11)),
         ])),
       ]),
     ),
