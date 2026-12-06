@@ -29,7 +29,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   VideoPlayerController? _videoController;
   int _activeIndex = 0;
   String? _activePostId;
-  bool _loadingVideo = false;
+  int _videoLoadGeneration = 0;
   bool _uploading = false;
   bool _muted = false;
 
@@ -41,8 +41,8 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   }
 
   Future<void> _loadVideo(String postId, String url) async {
-    if (_activePostId == postId || _loadingVideo) return;
-    _loadingVideo = true;
+    if (_activePostId == postId) return;
+    final generation = ++_videoLoadGeneration;
     final old = _videoController;
     _videoController = null;
     _activePostId = postId;
@@ -54,7 +54,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       await controller.setLooping(true);
       await controller.setVolume(_muted ? 0 : 1);
       await controller.play();
-      if (!mounted || _activePostId != postId) {
+      if (!mounted || generation != _videoLoadGeneration || _activePostId != postId) {
         await controller.dispose();
         return;
       }
@@ -63,8 +63,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     } catch (_) {
       await controller.dispose();
     } finally {
-      _loadingVideo = false;
-      if (mounted) setState(() {});
+      if (mounted && generation == _videoLoadGeneration) setState(() {});
     }
   }
 
@@ -203,7 +202,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
                 final docs = snapshot.data!.docs;
                 if (docs.isEmpty) return _emptyFeed();
-                final safeIndex = _activeIndex.clamp(0, docs.length - 1);
+                final safeIndex = _activeIndex.clamp(0, docs.length - 1).toInt();
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted || safeIndex >= docs.length) return;
                   final data = docs[safeIndex].data();
@@ -215,7 +214,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                   scrollDirection: Axis.vertical,
                   itemCount: docs.length,
                   onPageChanged: (index) {
-                    setState(() { _activeIndex = index; _activePostId = null; });
+                    setState(() { _activeIndex = index; _activePostId = null; _videoLoadGeneration++; });
                     _videoController?.pause();
                     _videoController?.dispose();
                     _videoController = null;
