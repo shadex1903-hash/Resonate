@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:resonate/features/social/data/firebase_purchase_service.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 
 class WalletStorePage extends ConsumerStatefulWidget {
   const WalletStorePage({super.key});
@@ -13,46 +14,51 @@ class WalletStorePage extends ConsumerStatefulWidget {
 class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   late Future<List<Map<String, dynamic>>> gifts;
   late Future<ProductDetailsResponse> products;
-  static const packs = <(String, String, IconData)>[
-    ('alpha_gold_100', '100 Altın', Icons.monetization_on),
-    ('alpha_gold_500', '500 Altın', Icons.monetization_on),
-    ('alpha_gold_1200', '1.200 Altın', Icons.monetization_on),
-    ('alpha_crystal_50', '50 Kristal', Icons.diamond),
-    ('alpha_crystal_250', '250 Kristal', Icons.diamond),
-    ('alpha_plus_monthly', 'Plus Aylık', Icons.workspace_premium),
-    ('alpha_plus_yearly', 'Plus Yıllık', Icons.workspace_premium),
+
+  static const goldPacks = <(String, String, String)>[
+    ('alpha_gold_100', '100 Altın', '+10 Bedava'),
+    ('alpha_gold_500', '500 Altın', '+40 Bedava'),
+    ('alpha_gold_1200', '1.200 Altın', '+100 Bedava'),
+  ];
+  static const crystalPacks = <(String, String, String)>[
+    ('alpha_crystal_50', '50 Kristal', 'Başlangıç Paketi'),
+    ('alpha_crystal_250', '250 Kristal', 'Avantajlı Paket'),
+  ];
+  static const plusPacks = <(String, String, String)>[
+    ('alpha_plus_monthly', 'Plus Aylık', 'Tüm ayrıcalıklar'),
+    ('alpha_plus_yearly', 'Plus Yıllık', 'En avantajlı üyelik'),
   ];
 
   @override
   void initState() {
     super.initState();
-    gifts = ref.read(firebaseSocialRepositoryProvider).fetchGiftCatalogue();
+    final repository = ref.read(firebaseSocialRepositoryProvider);
+    gifts = repository.fetchGiftCatalogue();
     products = ref.read(firebasePurchaseServiceProvider).loadProducts();
   }
 
   Future<void> buy(String id) async {
     try {
-      final service = ref.read(firebasePurchaseServiceProvider);
-      final response = await service.loadProducts();
+      final response = await ref.read(firebasePurchaseServiceProvider).loadProducts();
       final matches = response.productDetails.where((item) => item.id == id);
-      if (matches.isEmpty) throw StateError('Ürün Play Console üzerinde bulunamadı: ' + id);
-      await service.buy(id, matches.first);
+      if (matches.isEmpty) throw StateError('Bu ürün şu anda Google Play mağazasında kullanılamıyor.');
+      await ref.read(firebasePurchaseServiceProvider).buy(id, matches.first);
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
   Future<void> sendGift(Map<String, dynamic> gift) async {
-    final uidController = TextEditingController();
+    final controller = TextEditingController();
     final uid = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
-      title: Text((gift['emoji'] ?? '🎁').toString() + ' ' + (gift['name'] ?? 'Hediye').toString()),
-      content: TextField(controller: uidController, decoration: const InputDecoration(labelText: 'Alıcının kullanıcı kimliği')),
+      title: Text('${gift['emoji'] ?? '🎁'} ${gift['name'] ?? 'Hediye'}'),
+      content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'Alıcının kullanıcı kimliği')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Vazgeç')),
-        ElevatedButton(onPressed: () => Navigator.pop(dialogContext, uidController.text.trim()), child: const Text('Gönder')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Gönder')),
       ],
     ));
-    uidController.dispose();
+    controller.dispose();
     if (uid == null || uid.isEmpty) return;
     try {
       await ref.read(firebaseSocialRepositoryProvider).sendGift(receiverUid: uid, giftId: gift['id'] as String);
@@ -65,142 +71,181 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   @override
   Widget build(BuildContext context) {
     final repository = ref.watch(firebaseSocialRepositoryProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cüzdan ve Mağaza')),
-      body: StreamBuilder<Map<String, dynamic>?>(
-        stream: repository.watchMyEntitlements(),
-        builder: (context, wallet) {
-          final data = wallet.data ?? const <String, dynamic>{};
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF13A9E8), Color(0xFF24BDEB), Color(0xFF1688B8)]),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFB9E7F4)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('ALPHA CÜZDAN', style: TextStyle(color: Colors.white, letterSpacing: 2, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 16),
-                Row(children: [
-                  Expanded(child: _Balance('💎', 'Kristal', (data['crystalBalance'] ?? 0).toString())),
-                  const SizedBox(width: 12),
-                  Expanded(child: _Balance('🪙', 'Altın', (data['goldBalance'] ?? 0).toString())),
-                ]),
-                const SizedBox(height: 12),
-                Text(data['plusActive'] == true ? '👑 Plus üyeliğin aktif' : 'Ücretsiz üyelik', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
-              ]),
-            ),
-            const SizedBox(height: 24),
-            const _Heading('Altın, Kristal ve Plus'),
-            const SizedBox(height: 10),
-            FutureBuilder<ProductDetailsResponse>(
-              future: products,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) return _ErrorBox(snapshot.error.toString());
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                final found = {for (final item in snapshot.data!.productDetails) item.id: item};
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: packs.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.55),
-                  itemBuilder: (context, index) {
-                    final pack = packs[index];
-                    final product = found[pack.$1];
-                    return _ProductCard(pack.$2, pack.$3, product?.price ?? 'Mağazada yok', product != null, product == null ? null : () => buy(pack.$1));
-                  },
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            const _Heading('Hediye Mağazası'),
-            const SizedBox(height: 10),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: gifts,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) return _ErrorBox(snapshot.error.toString());
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: snapshot.data!.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .9),
-                  itemBuilder: (context, index) {
-                    final gift = snapshot.data![index];
-                    return InkWell(
-                      onTap: () => sendGift(gift),
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFD7EAF2))),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text((gift['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 30)),
-                          Text((gift['name'] ?? 'Hediye').toString(), style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
-                          Text((gift['priceGold'] ?? 0).toString() + ' Altın', style: const TextStyle(color: Color(0xFFFFC64A), fontSize: 12)),
-                        ]),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ]);
-        },
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F9FC),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0755B7),
+          foregroundColor: Colors.white,
+          title: const Text('Cüzdan ve Mağaza', style: TextStyle(fontWeight: FontWeight.w900)),
+          actions: [WalletBalanceBadge(onTap: () {})],
+          bottom: const TabBar(
+            indicatorColor: Color(0xFFFFB52E),
+            indicatorWeight: 4,
+            labelColor: Colors.white,
+            unselectedLabelColor: Color(0xFFD8E7FF),
+            tabs: [
+              Tab(text: 'Altın'),
+              Tab(text: 'Altın Kulübü'),
+              Tab(text: 'Kristal'),
+            ],
+          ),
+        ),
+        body: StreamBuilder<Map<String, dynamic>?>(
+          stream: repository.watchMyEntitlements(),
+          builder: (context, wallet) {
+            final data = wallet.data ?? const <String, dynamic>{};
+            return TabBarView(children: [
+              _buildGoldTab(data),
+              _buildPlusTab(data),
+              _buildCrystalTab(data),
+            ]);
+          },
+        ),
       ),
     );
   }
+
+  Widget _buildGoldTab(Map<String, dynamic> wallet) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+    children: [
+      _WalletHero(
+        title: 'Altın Hediyeli Plus Paket',
+        subtitle: 'ALPHA Plus ile sohbetin tadını çıkar, ayrıcalıkların keyfini sür.',
+        icon: Icons.workspace_premium_rounded,
+        onTap: () => DefaultTabController.of(context).animateTo(1),
+      ),
+      const SizedBox(height: 22),
+      const _SectionTitle('Altın Paketleri'),
+      const SizedBox(height: 12),
+      _productsGrid(goldPacks, const [Icons.monetization_on, Icons.savings, Icons.account_balance]),
+      const SizedBox(height: 24),
+      const _SectionTitle('Hediye Mağazası'),
+      const SizedBox(height: 10),
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: gifts,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return const Text('Hediyeler şu anda yüklenemiyor. Lütfen tekrar dene.');
+          final items = snapshot.data ?? const [];
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: items.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .9),
+            itemBuilder: (context, index) {
+              final gift = items[index];
+              return InkWell(
+                onTap: () => sendGift(gift),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE1E8F0))),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text((gift['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 32)),
+                    Text((gift['name'] ?? 'Hediye').toString(), style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w800)),
+                    Text('${gift['priceGold'] ?? 0} Altın', style: const TextStyle(color: Color(0xFFE49A13), fontWeight: FontWeight.w700, fontSize: 12)),
+                  ]),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _buildPlusTab(Map<String, dynamic> wallet) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      _WalletHero(
+        title: 'ALPHA Plus',
+        subtitle: wallet['plusActive'] == true ? 'Plus üyeliğin aktif. Ayrıcalıkların tadını çıkar!' : 'Daha uzun sohbet, daha fazla günlük hak ve özel ayrıcalıklar.',
+        icon: Icons.workspace_premium_rounded,
+        onTap: null,
+      ),
+      const SizedBox(height: 20),
+      _productsGrid(plusPacks, const [Icons.star_rounded, Icons.diamond_rounded]),
+      const SizedBox(height: 12),
+      const Text('Plus üyeliğin; günlük kullanım haklarını artırır, özel avatar ve ayrıcalıklara erişim sağlar.', style: TextStyle(color: Color(0xFF607184), height: 1.5)),
+    ],
+  );
+
+  Widget _buildCrystalTab(Map<String, dynamic> wallet) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      const _WalletHero(title: 'Kristal Mağazası', subtitle: 'Özel avatarlar ve seçkin içerikler için Kristal kullan.', icon: Icons.diamond_rounded),
+      const SizedBox(height: 20),
+      _productsGrid(crystalPacks, const [Icons.diamond_outlined, Icons.diamond_rounded]),
+    ],
+  );
+
+  Widget _productsGrid(List<(String, String, String)> packs, List<IconData> icons) => FutureBuilder<ProductDetailsResponse>(
+    future: products,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return const Text('Google Play ürünleri şu anda yüklenemiyor.');
+      if (!snapshot.hasData) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+      final found = {for (final item in snapshot.data!.productDetails) item.id: item};
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: packs.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .78),
+        itemBuilder: (context, index) {
+          final pack = packs[index];
+          final product = found[pack.$1];
+          return InkWell(
+            onTap: product == null ? null : () => buy(pack.$1),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE2E8F0))),
+              child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3), decoration: BoxDecoration(color: const Color(0xFFFFB52E), borderRadius: BorderRadius.circular(13)), child: Text(pack.$3, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
+                Icon(icons[index % icons.length], size: 38, color: const Color(0xFFE7A51D)),
+                Text(pack.$2, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w800)),
+                Text(product?.price ?? 'Mağazada yok', style: const TextStyle(color: Color(0xFF111827), fontWeight: FontWeight.w900)),
+              ]),
+            ),
+          );
+        },
+      );
+    },
+  );
 }
 
-class _Balance extends StatelessWidget {
-  const _Balance(this.icon, this.label, this.amount);
-  final String icon, label, amount;
+class _WalletHero extends StatelessWidget {
+  const _WalletHero({required this.title, required this.subtitle, required this.icon, this.onTap});
+  final String title, subtitle;
+  final IconData icon;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFD7EAF2))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(icon, style: const TextStyle(fontSize: 22)),
-      Text(amount, style: const TextStyle(color: Color(0xFF172F42), fontSize: 22, fontWeight: FontWeight.w800)),
-      Text(label, style: const TextStyle(color: Color(0xFF607A8B))),
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFFFFF0D1), Color(0xFFFFFFFF), Color(0xFFEAF2FF)]),
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: const Color(0xFFE5EAF2)),
+    ),
+    child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(color: Color(0xFF172F42), fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Text(subtitle, style: const TextStyle(color: Color(0xFF536477), height: 1.35)),
+        if (onTap != null) ...[
+          const SizedBox(height: 14),
+          FilledButton(onPressed: onTap, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF8A00), foregroundColor: Colors.white), child: const Text('Göz At')),
+        ],
+      ])),
+      const SizedBox(width: 10),
+      Icon(icon, size: 76, color: const Color(0xFFFFB52E)),
     ]),
   );
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.value);
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.value);
   final String value;
   @override
-  Widget build(BuildContext context) => Text(value, style: const TextStyle(color: Color(0xFF172F42), fontSize: 18, fontWeight: FontWeight.w800));
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard(this.title, this.icon, this.price, this.enabled, this.onTap);
-  final String title, price;
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(18),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFEAF7FC), Color(0xFFFFFFFF)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFD7EAF2))),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: const Color(0xFFE5A52B), size: 27),
-        const SizedBox(height: 8),
-        Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
-        const SizedBox(height: 5),
-        Text(price, style: TextStyle(color: enabled ? const Color(0xFF1688B8) : const Color(0xFF8296A4), fontSize: 12)),
-      ]),
-    ),
-  );
-}
-
-class _ErrorBox extends StatelessWidget {
-  const _ErrorBox(this.message);
-  final String message;
-  @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: Text(message, style: const TextStyle(color: const Color(0xFF607A8B))));
+  Widget build(BuildContext context) => Text(value, style: const TextStyle(color: Color(0xFF172F42), fontSize: 20, fontWeight: FontWeight.w900));
 }
