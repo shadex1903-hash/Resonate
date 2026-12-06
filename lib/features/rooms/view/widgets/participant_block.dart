@@ -6,7 +6,7 @@ import 'package:focused_menu/focused_menu.dart';
 import 'package:focused_menu/modals.dart';
 import 'package:resonate/features/profile/view/widgets/user_profile_card.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
-import 'package:resonate/features/rooms/model/participant.dart';
+import 'package:resonate/features/rooms/model/participant.dart' as room_model;
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
@@ -50,7 +50,7 @@ class ParticipantBlock extends ConsumerWidget {
   });
 
   final AppwriteRoom room;
-  final Participant participant;
+  final room_model.Participant participant;
 
   final bool featured;
   final bool privateRoomDesign;
@@ -114,7 +114,7 @@ class ParticipantBlock extends ConsumerWidget {
   List<FocusedMenuItem> _menuItems(
     BuildContext context,
     WidgetRef ref,
-    Participant me, {
+    room_model.Participant me, {
     required bool canControlRoom,
   }) {
     if (canControlRoom && !participant.isAdmin) {
