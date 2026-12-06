@@ -441,7 +441,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
       const Text('Şans Çarkı', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       const Icon(Icons.casino, color: Colors.amber, size: 88),
-      const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+      const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B))),
       if (_reward != null) Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Text(_reward == 0 ? 'Bu kez ödül çıkmadı.' : 'Tebrikler! $_reward Altın kazandın.', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
