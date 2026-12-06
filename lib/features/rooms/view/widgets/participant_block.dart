@@ -231,6 +231,8 @@ class ParticipantBlock extends ConsumerWidget {
             speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
                 ? expiry.toDate()
                 : null,
+            likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
+            onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
           );
         },
       ),
@@ -270,6 +272,19 @@ class ParticipantBlock extends ConsumerWidget {
     );
   }
 
+  Future<void> _toggleLike(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(roomsRepositoryProvider).toggleRoomParticipantLike(
+        roomId: room.id,
+        targetUid: participant.uid,
+      );
+    } catch (error) {
+      if (context.mounted) {
+        customSnackbar('Beğeni gönderilemedi', error.toString(), LogType.error);
+      }
+    }
+  }
+
   Future<void> _setRoomMute(
     BuildContext context,
     WidgetRef ref,
@@ -297,6 +312,8 @@ class ParticipantBlock extends ConsumerWidget {
     BuildContext context, {
     String? giftEmoji,
     DateTime? speakerExpiresAt,
+    int likesCount = 0,
+    VoidCallback? onLike,
   }) => SessionParticipantCard(
     uid: participant.uid,
     name: participant.name,
@@ -308,6 +325,8 @@ class ParticipantBlock extends ConsumerWidget {
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
     speakerExpiresAt: speakerExpiresAt,
+    likesCount: likesCount,
+    onLike: onLike,
   );
 }
 
