@@ -22,6 +22,20 @@ class PairChatHubPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _chooseUser(BuildContext context, WidgetRef ref) async {
+    try {
+      ref.read(pairChatProvider.notifier).setLanguage(Localizations.localeOf(context).languageCode);
+      await ref.read(pairChatProvider.notifier).choosePartner();
+      if (context.mounted) context.push(RoutePaths.pairChatUsers);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kullanıcı listesi açılamadı: $error')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final anonymous = ref.watch(pairChatProvider.select((s) => s.isAnonymous));
@@ -90,6 +104,12 @@ class PairChatHubPage extends ConsumerWidget {
                 label: const Text('Rastgele kişi bul'),
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7138FF), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
               )),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: () => _chooseUser(context, ref),
+                icon: const Icon(Icons.person_search, color: Colors.white70),
+                label: const Text('Kullanıcı seçerek sohbet et', style: TextStyle(color: Colors.white70)),
+              ),
               const SizedBox(height: 12),
             ],
           ),
