@@ -61,7 +61,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final profileAsync = profileUserId != null
         ? ref.watch(profileViewProvider(profileUserId))
         : null;
-    final profileData = profileAsync?.value;
+    final profileData = profileAsync?.value ?? const ProfileViewData();
 
     return Scaffold(
       appBar: AppBar(
@@ -99,8 +99,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       ),
       body: Builder(
         builder: (context) {
-          final loading = (profileAsync?.isLoading ?? false) && profileData == null;
-          if (loading || authUser == null) {
+          if (authUser == null) {
             return const AppLoader();
           }
           return SingleChildScrollView(
