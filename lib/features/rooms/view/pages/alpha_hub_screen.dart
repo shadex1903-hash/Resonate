@@ -517,6 +517,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
   bool _busy = false;
   int? _reward;
   String? _error;
+  int _spins = 0;
 
   Future<void> _spin() async {
     if (_busy) return;
@@ -525,53 +526,73 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
       final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call();
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
-      setState(() => _reward = (data['rewardGold'] as num?)?.toInt() ?? 0);
+      setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _spins++; });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _friendlyGameError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Şans Çarkı', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      const Icon(Icons.casino, color: Colors.amber, size: 88),
-      const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B))),
-      if (_reward != null) Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Text(_reward == 0 ? 'Bu kez ödül çıkmadı.' : 'Tebrikler! $_reward Altın kazandın.', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
-      ),
-      if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-      const SizedBox(height: 18),
-      SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: _busy ? null : _spin,
-        child: _busy ? const CircularProgressIndicator() : const Text('1 Altın karşılığında çevir'),
-      )),
-    ]),
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const _GameSheetHeader(title: 'Şans Çarkı', subtitle: 'Şansını dene, Gold kazan. Her tur sunucuda güvenli şekilde hesaplanır.'),
+        const SizedBox(height: 18),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_spins),
+          tween: Tween(begin: 0, end: _spins == 0 ? 0 : (2 * 3.141592653589793 * 5) + ((_reward ?? 0) * 0.55)),
+          duration: const Duration(milliseconds: 1800),
+          curve: Curves.easeOutCubic,
+          builder: (context, angle, child) => Transform.rotate(angle: angle, child: child),
+          child: Container(
+            width: 190, height: 190,
+            decoration: BoxDecoration(shape: BoxShape.circle, gradient: const SweepGradient(colors: [Color(0xFFFFD54F), Color(0xFFFF8F00), Color(0xFF42A5F5), Color(0xFF26A69A), Color(0xFFFFD54F)]), border: Border.all(color: const Color(0xFF9A6500), width: 5), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 7))]),
+            child: const Center(child: Icon(Icons.stars_rounded, color: Colors.white, size: 82)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text('0 · 1 · 2 · 3 GOLD', style: TextStyle(color: Color(0xFF8B5A00), fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        if (_reward != null) Container(
+          margin: const EdgeInsets.only(top: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          decoration: BoxDecoration(color: const Color(0xFFFFF5D6), borderRadius: BorderRadius.circular(16)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.workspace_premium, color: Color(0xFFFFA000), size: 30),
+            const SizedBox(width: 9),
+            Text(_reward == 0 ? 'Bu turda ödül yok' : '$_reward Gold kazandın!', style: const TextStyle(color: Color(0xFF754900), fontSize: 18, fontWeight: FontWeight.w900)),
+          ]),
+        ),
+        if (_error != null) _GameError(message: _error!),
+        const SizedBox(height: 18),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _busy ? null : _spin,
+          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.casino),
+          label: Text(_busy ? 'Çark dönüyor...' : '1 Gold ile çevir'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087DB5), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15)),
+        )),
+        const SizedBox(height: 8),
+        const Text('Ödül oranları ve bakiye değişimi sunucu tarafından belirlenir.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
+      ]),
+    ),
   );
-}
-
-class _MinesGameSheet extends StatefulWidget {
-  const _MinesGameSheet();
-
-  @override
-  State<_MinesGameSheet> createState() => _MinesGameSheetState();
 }
 
 class _MinesGameSheetState extends State<_MinesGameSheet> {
   String? _sessionId;
   final Set<int> _opened = {};
+  final Set<int> _mines = {};
   bool _busy = false;
   bool _lost = false;
   bool _finished = false;
   int _reward = 0;
+  int _cashOutValue = 0;
   String? _error;
 
   Future<void> _start() async {
+    if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
       final result = await FirebaseFunctions.instance.httpsCallable('startGoldMinesGame').call();
@@ -579,10 +600,11 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
       if (!mounted) return;
       setState(() {
         _sessionId = data['sessionId'] as String;
-        _opened.clear(); _lost = false; _finished = false; _reward = 0;
+        _opened.clear(); _mines.clear(); _lost = false; _finished = false;
+        _reward = 0; _cashOutValue = 0;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _friendlyGameError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -599,9 +621,13 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
       setState(() {
         _opened.add(index);
         _lost = data['lost'] == true;
+        _cashOutValue = (data['cashOutGold'] as num?)?.toInt() ?? 0;
+        if (_lost) {
+          _mines.addAll((data['mineIndexes'] as List? ?? const []).whereType<num>().map((v) => v.toInt()));
+        }
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _friendlyGameError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -615,9 +641,9 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
       final result = await FirebaseFunctions.instance.httpsCallable('cashOutGoldMinesGame').call({'sessionId': session});
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
-      setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _finished = true; });
+      setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _cashOutValue = _reward; _finished = true; });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _friendlyGameError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -625,42 +651,135 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final safeCount = _opened.length;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Mayın Tarlası', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('Oyun 1 Altın. 9 kutuda 2 mayın var. Güvenli kutuları aç ve istediğin anda ödülünü al.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
-        const SizedBox(height: 14),
-        if (_sessionId == null)
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _start, child: Text(_busy ? 'Hazırlanıyor...' : '1 Altın ile başla')))
-        else ...[
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 9, mainAxisSpacing: 9),
-            itemCount: 9,
-            itemBuilder: (context, index) {
-              final opened = _opened.contains(index);
-              return FilledButton(
-                onPressed: opened || _busy || _lost || _finished ? null : () => _reveal(index),
-                style: FilledButton.styleFrom(backgroundColor: opened ? (_lost && index == _opened.last ? Colors.red : Colors.green) : const Color(0xFF1255A6)),
-                child: Icon(opened ? (_lost && index == _opened.last ? Icons.warning : Icons.diamond) : Icons.question_mark, color: Colors.white, size: 26),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          Text(_lost ? 'Mayına bastın. Oyun bitti.' : _finished ? 'Ödülün: $_reward Altın' : 'Güvenli kutu: $safeCount · Tahsil edilebilir ödül: ${const [0,1,1,2,3,5,8,12][safeCount]} Altın',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-          if (!_lost && !_finished)
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy || safeCount == 0 ? null : _cashOut, child: const Text('Ödülü al'))),
-          if (_lost || _finished)
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _start, child: const Text('Yeni oyun'))),
-        ],
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-        if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: CircularProgressIndicator()),
-      ]),
+    final safeCount = _opened.length - (_lost ? 1 : 0);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const _GameSheetHeader(title: 'Mayın Tarlası', subtitle: 'Güvenli hücreleri aç, çarpanın yükselsin. Mayına basmadan önce kazancını tahsil et.'),
+          const SizedBox(height: 14),
+          if (_sessionId == null)
+            const _MinesRulesCard()
+          else ...[
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              _GameStat(label: 'Güvenli hücre', value: '$safeCount/7'),
+              _GameStat(label: 'Tahsil edilebilir', value: '$_cashOutValue Gold'),
+              _GameStat(label: 'Mayın', value: '2'),
+            ]),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10),
+              itemCount: 9,
+              itemBuilder: (context, index) {
+                final opened = _opened.contains(index);
+                final isMine = _mines.contains(index);
+                final hitMine = _lost && opened && isMine;
+                final revealedMine = _lost && isMine;
+                final color = revealedMine ? const Color(0xFFC62828) : opened ? const Color(0xFF16865B) : const Color(0xFF155A91);
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: color.withValues(alpha: .22), blurRadius: 7, offset: const Offset(0, 3))]),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: opened || _busy || _lost || _finished ? null : () => _reveal(index),
+                      child: Center(child: Icon(
+                        revealedMine ? Icons.warning_rounded : opened ? Icons.diamond_rounded : Icons.question_mark_rounded,
+                        color: Colors.white, size: 30,
+                      )),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(_lost ? 'Mayına bastın. Bu turun giriş bedeli kaybedildi.' : _finished ? 'Tahsil edildi: $_reward Gold' : 'Güvenli hücre: $safeCount · Bir sonraki tahsilat: $_cashOutValue Gold',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _lost ? const Color(0xFFB71C1C) : const Color(0xFF176B50), fontWeight: FontWeight.w800)),
+            if (!_lost && !_finished)
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: _busy || safeCount == 0 ? null : _cashOut,
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: const Text('Kazancı tahsil et'),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087D59), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+              )),
+            if (_lost || _finished)
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: _busy ? null : _start,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Yeni oyun başlat · 1 Gold'),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF087DB5), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+              )),
+          ],
+          if (_error != null) _GameError(message: _error!),
+          if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: CircularProgressIndicator()),
+          const SizedBox(height: 8),
+          const Text('Mayın yerleri ve ödül tutarı güvenlik için sunucuda saklanır.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
+        ]),
+      ),
     );
   }
+}
+
+class _GameSheetHeader extends StatelessWidget {
+  const _GameSheetHeader({required this.title, required this.subtitle});
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD7EAF2), borderRadius: BorderRadius.circular(9))),
+    const SizedBox(height: 18),
+    Text(title, style: const TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 6),
+    Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF607A8B), fontSize: 13)),
+  ]);
+}
+
+class _MinesRulesCard extends StatelessWidget {
+  const _MinesRulesCard();
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity, padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: const Color(0xFFF0F7FA), borderRadius: BorderRadius.circular(16)),
+    child: const Column(children: [
+      Icon(Icons.grid_view_rounded, color: Color(0xFF087DB5), size: 42),
+      SizedBox(height: 8),
+      Text('9 hücre · 2 mayın', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w900, fontSize: 17)),
+      SizedBox(height: 5),
+      Text('Her oyun 1 Gold. Güvenli hücre açtıkça tahsil edilebilir ödül artar. Mayına basarsan tur sona erer.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B))),
+    ]),
+  );
+}
+
+class _GameStat extends StatelessWidget {
+  const _GameStat({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(label, style: const TextStyle(color: Color(0xFF607A8B), fontSize: 11)),
+    const SizedBox(height: 3),
+    Text(value, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w900)),
+  ]);
+}
+
+class _GameError extends StatelessWidget {
+  const _GameError({required this.message});
+  final String message;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(12)),
+    child: Text(message, style: const TextStyle(color: Color(0xFFB71C1C), fontSize: 12)),
+  );
+}
+
+String _friendlyGameError(Object error) {
+  final value = error.toString();
+  if (value.contains('failed-precondition')) return 'Yeterli Gold yok veya oyun oturumu artık geçerli değil.';
+  if (value.contains('unauthenticated')) return 'Oynamak için hesabına giriş yapmalısın.';
+  return value.replaceFirst('FirebaseFunctionsException: ', '');
 }
