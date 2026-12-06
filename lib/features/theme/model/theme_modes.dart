@@ -187,19 +187,19 @@ class ThemeModes {
   }
 
   static ThemeData setDarkTheme(ThemeModel theme) {
-    const background = Color(0xFF050719);
-    const panel = Color(0xFF101633);
-    const panelRaised = Color(0xFF171F43);
-    const muted = Color(0xFF9AA6D0);
-    const border = Color(0xFF293565);
-    const violet = Color(0xFF7138FF);
-    const gold = Color(0xFFFFC64A);
+    const background = Color(0xFF080511);
+    const panel = Color(0xFF120D20);
+    const panelRaised = Color(0xFF1D1430);
+    const muted = Color(0xFFA99BBE);
+    const border = Color(0xFF302044);
+    const violet = Color(0xFF8B2BFF);
+    const gold = Color(0xFFFFC247);
 
     final scheme = ColorScheme.dark(
       brightness: Brightness.dark,
       primary: theme.primaryColor,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFF392078),
+      primaryContainer: const Color(0xFF35145F),
       onPrimaryContainer: Colors.white,
       secondary: theme.secondaryColor,
       onSecondary: Colors.white,
@@ -212,10 +212,10 @@ class ThemeModes {
       surfaceTint: Colors.transparent,
       surfaceContainer: panel,
       surfaceContainerHigh: panelRaised,
-      surfaceContainerHighest: const Color(0xFF202B58),
+      surfaceContainerHighest: const Color(0xFF281B3D),
       onSurfaceVariant: muted,
       outline: border,
-      outlineVariant: const Color(0xFF1D2853),
+      outlineVariant: const Color(0xFF21162F),
       error: const Color(0xFFFF5577),
       onError: Colors.white,
     );
@@ -265,15 +265,15 @@ class ThemeModes {
         labelMedium: TextStyle(color: muted),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Color(0xFF090D25),
-        selectedItemColor: Color(0xFFB68CFF),
+        backgroundColor: Color(0xFF0D0818),
+        selectedItemColor: Color(0xFFC18AFF),
         unselectedItemColor: muted,
         elevation: 0,
         type: BottomNavigationBarType.fixed,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF090D25),
-        indicatorColor: const Color(0xFF30205F),
+        backgroundColor: const Color(0xFF0D0818),
+        indicatorColor: const Color(0xFF2B1747),
         elevation: 0,
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
