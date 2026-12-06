@@ -48,7 +48,7 @@ void main() {
     repo.usernameAvailableReturn = false;
     final result = await save();
     expect(result.status, OnboardingStatus.usernameUnavailable);
-    expect(repo.createUsernameRowArgs, isNull);
+    expect(repo.createUserRowUid, isNull);
     expect(container.read(onboardingProvider).usernameAvailable, false);
   });
 
@@ -57,12 +57,12 @@ void main() {
     final result = await save();
 
     expect(result.status, OnboardingStatus.success);
-    expect(repo.createUsernameRowArgs?.username, 'newuser');
+    expect(repo.createUsernameRowArgs, isNull);
     expect(repo.updateAccountNameArg, 'New User');
     expect(repo.createUserRowUid, 'u1');
     expect(repo.createUserRowData?['profileImageUrl'], 'http://placeholder');
     expect(repo.createUserRowData?['profileImageID'], isNull);
-    expect(repo.markProfileCompleteCount, 1);
+    expect(repo.markProfileCompleteCount, 0);
     expect(auth.loadCount, before + 1);
   });
 
@@ -78,13 +78,13 @@ void main() {
   });
 
   test('maps the invalid-documentId error to invalidUsernameFormat', () async {
-    repo.createUsernameRowError = Exception('Invalid `documentId` param');
+    repo.createUserRowError = Exception('Invalid `documentId` param');
     final result = await save();
     expect(result.status, OnboardingStatus.invalidUsernameFormat);
   });
 
   test('maps other errors to a generic error with a message', () async {
-    repo.createUsernameRowError = Exception('boom');
+    repo.createUserRowError = Exception('boom');
     final result = await save();
     expect(result.status, OnboardingStatus.error);
     expect(result.message, contains('boom'));
