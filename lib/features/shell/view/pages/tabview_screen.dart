@@ -133,23 +133,32 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     : const Icon(Icons.done),
               )
             : null,
-        bottomNavigationBar: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: selected,
-          onTap: _selectTab,
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          selectedItemColor: Theme.of(context).colorScheme.primary,
-          unselectedItemColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.groups_rounded), label: 'Gruplar'),
-            BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Kanallar'),
-            BottomNavigationBarItem(icon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
-            BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
-            BottomNavigationBarItem(icon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
-            BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profil'),
-          ],
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF071326),
+            border: Border(top: BorderSide(color: Colors.white.withOpacity(.08))),
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, -6))],
+          ),
+          child: SafeArea(
+            top: false,
+            child: NavigationBar(
+              height: 70,
+              backgroundColor: const Color(0xFF071326),
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: const Color(0xFF1A4967),
+              selectedIndex: selected,
+              onDestinationSelected: _selectTab,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Gruplar'),
+                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Keşfet'),
+                NavigationDestination(icon: Icon(Icons.phone_iphone_outlined), selectedIcon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
+                NavigationDestination(icon: Icon(Icons.graphic_eq_outlined), selectedIcon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
+                NavigationDestination(icon: Icon(Icons.mail_outline_rounded), selectedIcon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
+                NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
+              ],
+            ),
+          ),
         ),
       ),
     );
