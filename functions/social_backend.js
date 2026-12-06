@@ -1125,10 +1125,10 @@ exports.revealGoldMinesCell = onCall(async (request) => {
     const mine = (data.mines || []).includes(index);
     if (mine) {
       tx.update(ref, { revealed: next, status: 'lost', endedAt: FieldValue.serverTimestamp() });
-      return { mine: true, safeCount: revealed.length, lost: true };
+      return { mine: true, safeCount: revealed.length, lost: true, mineIndexes: data.mines || [], cashOutGold: 0 };
     }
     tx.update(ref, { revealed: next, updatedAt: FieldValue.serverTimestamp() });
-    return { mine: false, safeCount: next.length, lost: false };
+    return { mine: false, safeCount: next.length, lost: false, cashOutGold: MINES_CASHOUT[next.length] || 0 };
   });
 });
 
@@ -1162,6 +1162,37 @@ exports.cashOutGoldMinesGame = onCall(async (request) => {
 });
 
 
+
+
+exports.listMiniGameHistory = onCall(async (request) => {
+  const uid = uidOf(request);
+  const [transactions, sessions] = await Promise.all([
+    db.collection('miniGameTransactions').where('uid', '==', uid).limit(60).get(),
+    db.collection('miniGameSessions').where('uid', '==', uid).limit(30).get(),
+  ]);
+  const items = [];
+  transactions.docs.forEach((doc) => {
+    const data = doc.data();
+    items.push({
+      id: doc.id, game: data.game || 'unknown',
+      entryGold: Number(data.entryGold || 0), rewardGold: Number(data.rewardGold || 0),
+      status: data.status || 'completed',
+      createdAt: data.createdAt?.toMillis?.() || 0,
+    });
+  });
+  sessions.docs.forEach((doc) => {
+    const data = doc.data();
+    if (data.status === 'lost' || data.status === 'expired') {
+      items.push({
+        id: doc.id, game: 'mines', entryGold: Number(data.entryGold || 1),
+        rewardGold: 0, status: data.status,
+        createdAt: data.createdAt?.toMillis?.() || 0,
+      });
+    }
+  });
+  items.sort((a, b) => b.createdAt - a.createdAt);
+  return { items: items.slice(0, 30) };
+});
 
 exports.stripLegacyUsernameEmails = onSchedule('every 24 hours', async () => {
   const usernames = db.collection('usernames');
