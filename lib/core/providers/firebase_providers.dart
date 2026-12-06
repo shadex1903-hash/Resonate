@@ -114,7 +114,10 @@ class FirebaseProfileRepository {
     final normalized = username.trim().toLowerCase();
     if (currentUsername != null && normalized == currentUsername.trim().toLowerCase()) return true;
     final snapshot = await _firestore.collection('usernames').doc(normalized).get();
-    return !snapshot.exists;
+    if (!snapshot.exists) return true;
+    // A previous interrupted onboarding attempt may already have reserved
+    // this exact username for the signed-in account. Allow that account to retry.
+    return snapshot.data()?['uid'] == currentUid;
   }
 
   Future<void> createUsername({required String username, String? uid, required String email}) async {
@@ -123,8 +126,10 @@ class FirebaseProfileRepository {
     final reference = _firestore.collection('usernames').doc(username.trim().toLowerCase());
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
-      if (existing.exists) throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
-      transaction.set(reference, {'uid': ownerUid, 'createdAt': FieldValue.serverTimestamp()});
+      if (existing.exists && existing.data()?['uid'] != ownerUid) {
+        throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
+      }
+      transaction.set(reference, {'uid': ownerUid, 'createdAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
     });
   }
 
@@ -265,9 +270,8 @@ class FirebaseProfileRepository {
       }
       transaction.set(newRef, {
         'uid': uid,
-        'email': email,
         'createdAt': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
       if (normalizedOld != normalizedNew &&
           oldName.exists &&
           oldName.data()?['uid'] == uid) {
@@ -281,9 +285,11 @@ class FirebaseProfileRepository {
   }
 
   Future<void> updateUsernameEmail(String username, String email) async {
-    await _firestore.collection('usernames').doc(username.toLowerCase()).update({
-      'email': email,
-    });
+    // Email addresses belong only in the private user profile, never in the
+    // publicly readable username availability index.
+    final uid = currentUid;
+    if (uid == null) throw StateError('Firebase oturumu bulunamadı.');
+    await updateProfile(uid, {'email': email});
   }
 
   Future<void> deleteUsername(String username) async {
