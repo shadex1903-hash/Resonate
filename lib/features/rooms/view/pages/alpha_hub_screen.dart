@@ -87,6 +87,17 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(9)))),
               const SizedBox(height: 20),
               const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))),
+              const SizedBox(height: 8),
+              const Center(child: Text(
+                'Ücretsiz üyelik: 25 Altın  ·  ALPHA Plus: 15 Altın',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.w700),
+              )),
+              const Center(child: Text(
+                'Rastgele 3–4 kişilik odalar ücretsizdir.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              )),
               const SizedBox(height: 20),
               _field(name, 'Oda adı'),
               const SizedBox(height: 12),
@@ -129,7 +140,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 24),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: () => Navigator.pop(sheetContext, (name: name.text.trim(), description: description.text.trim(), capacity: capacity, category: category, videoChat: videoChat, color: color)),
-                child: const Text('Oda Oluştur'),
+                child: const Text('Odayı Oluştur · 25 / 15 Altın'),
               )),
             ]),
           ),
