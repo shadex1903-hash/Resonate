@@ -289,9 +289,7 @@ exports.joinLiveKitRoom = onCall({
 });
 
 
-exports.updateRoomCapacity = onCall({
-  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
-}, async (request) => {
+exports.updateRoomCapacity = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
   const uid = request.auth.uid;
   const { roomId, capacity } = request.data || {};
@@ -301,7 +299,6 @@ exports.updateRoomCapacity = onCall({
   }
 
   const roomRef = db.collection('rooms').doc(roomId);
-  let previousCapacity;
   await db.runTransaction(async (tx) => {
     const room = await tx.get(roomRef);
     if (!room.exists || room.data().status !== 'live') {
@@ -318,7 +315,6 @@ exports.updateRoomCapacity = onCall({
     if (capacity < count) {
       throw new HttpsError('failed-precondition', 'Capacity cannot be lower than current occupancy.');
     }
-    previousCapacity = Number(data.capacity || 4);
     tx.update(roomRef, {
       capacity,
       updatedAt: FieldValue.serverTimestamp(),
