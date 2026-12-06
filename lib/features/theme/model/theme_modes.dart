@@ -15,21 +15,21 @@ class ThemeModes {
         brightness: Brightness.light,
         primary: theme.primaryColor,
         onPrimary: theme.onPrimaryColor,
-        primaryContainer: const Color(0xFFE7ECFF),
-        onPrimaryContainer: const Color(0xFF1C2D73),
+        primaryContainer: const Color(0xFFDDF4FC),
+        onPrimaryContainer: const Color(0xFF124B68),
         secondary: theme.secondaryColor,
         onSecondary: theme.onSecondaryColor,
-        secondaryContainer: const Color(0xFFE8EDFA),
-        onSecondaryContainer: const Color(0xFF273451),
+        secondaryContainer: const Color(0xFFE5F6FC),
+        onSecondaryContainer: const Color(0xFF23465A),
         tertiary: const Color(0xFFE2AD43),
         onTertiary: const Color(0xFF382A0B),
         surface: theme.surfaceColor,
         onSurface: theme.onSurfaceColor,
         surfaceTint: Colors.transparent,
-        surfaceContainerHighest: const Color(0xFFE9EDF6),
-        onSurfaceVariant: const Color(0xFF66718A),
-        outline: const Color(0xFFD9DFEC),
-        outlineVariant: const Color(0xFFE8ECF4),
+        surfaceContainerHighest: const Color(0xFFEAF3F7),
+        onSurfaceVariant: const Color(0xFF637B8B),
+        outline: const Color(0xFFD5E5EC),
+        outlineVariant: const Color(0xFFE6F0F4),
         error: const Color(0xFFD32F2F),
         onError: Colors.white,
       ),
@@ -44,11 +44,11 @@ class ThemeModes {
           side: const BorderSide(color: Color(0xFFE9EDF5)),
         ),
       ),
-      iconTheme: const IconThemeData(color: Color(0xFF596783)),
+      iconTheme: const IconThemeData(color: Color(0xFF587488)),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: Colors.white,
         selectedItemColor: theme.primaryColor,
-        unselectedItemColor: const Color(0xFF8993A8),
+        unselectedItemColor: const Color(0xFF8196A5),
         elevation: 0,
         type: BottomNavigationBarType.fixed,
       ),
@@ -60,9 +60,9 @@ class ThemeModes {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: const Color(0xFFEEF1FA),
-        selectedColor: const Color(0xFFE7ECFF),
-        secondarySelectedColor: const Color(0xFFE7ECFF),
-        labelStyle: const TextStyle(color: Color(0xFF34415E)),
+        selectedColor: const Color(0xFFDDF4FC),
+        secondarySelectedColor: const Color(0xFFDDF4FC),
+        labelStyle: const TextStyle(color: Color(0xFF344F60)),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -72,13 +72,13 @@ class ThemeModes {
         elevation: 8,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: const TextStyle(
-          color: Color(0xFF18213A),
+          color: Color(0xFF172F42),
           fontFamily: 'Poppins',
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
         contentTextStyle: const TextStyle(
-          color: Color(0xFF65708A),
+          color: Color(0xFF607A8B),
           fontFamily: 'Poppins',
           fontSize: 14,
         ),
@@ -88,16 +88,16 @@ class ThemeModes {
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: Colors.white,
         showDragHandle: true,
-        dragHandleColor: Color(0xFFD5DCEC),
+        dragHandleColor: Color(0xFFD5E7EE),
       ),
       listTileTheme: const ListTileThemeData(
-        iconColor: Color(0xFF596783),
-        textColor: Color(0xFF18213A),
+        iconColor: Color(0xFF587488),
+        textColor: Color(0xFF172F42),
         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       tabBarTheme: TabBarThemeData(
         labelColor: theme.primaryColor,
-        unselectedLabelColor: const Color(0xFF8993A8),
+        unselectedLabelColor: const Color(0xFF8196A5),
         indicatorColor: theme.primaryColor,
         dividerColor: Colors.transparent,
         labelStyle: const TextStyle(fontWeight: FontWeight.w700),
@@ -105,13 +105,13 @@ class ThemeModes {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE7ECFF),
+        indicatorColor: const Color(0xFFDDF4FC),
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
           TextStyle(
             color: states.contains(WidgetState.selected)
                 ? theme.primaryColor
-                : const Color(0xFF8993A8),
+                : const Color(0xFF8196A5),
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
@@ -129,7 +129,7 @@ class ThemeModes {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: const TextStyle(
-          color: Color(0xFF18213A),
+          color: Color(0xFF172F42),
           fontFamily: 'Poppins',
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -187,19 +187,19 @@ class ThemeModes {
   }
 
   static ThemeData setDarkTheme(ThemeModel theme) {
-    const background = Color(0xFF080511);
-    const panel = Color(0xFF120D20);
-    const panelRaised = Color(0xFF1D1430);
-    const muted = Color(0xFFA99BBE);
-    const border = Color(0xFF302044);
-    const violet = Color(0xFF8B2BFF);
+    const background = Color(0xFF101D2C);
+    const panel = Color(0xFF172B3C);
+    const panelRaised = Color(0xFF203A4D);
+    const muted = Color(0xFFB4CBD8);
+    const border = Color(0xFF31566A);
+    const violet = Color(0xFF13A9E8);
     const gold = Color(0xFFFFC247);
 
     final scheme = ColorScheme.dark(
       brightness: Brightness.dark,
       primary: theme.primaryColor,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFF35145F),
+      primaryContainer: const Color(0xFF164D69),
       onPrimaryContainer: Colors.white,
       secondary: theme.secondaryColor,
       onSecondary: Colors.white,
@@ -212,10 +212,10 @@ class ThemeModes {
       surfaceTint: Colors.transparent,
       surfaceContainer: panel,
       surfaceContainerHigh: panelRaised,
-      surfaceContainerHighest: const Color(0xFF281B3D),
+      surfaceContainerHighest: const Color(0xFF294B60),
       onSurfaceVariant: muted,
       outline: border,
-      outlineVariant: const Color(0xFF21162F),
+      outlineVariant: const Color(0xFF203B4C),
       error: const Color(0xFFFF5577),
       onError: Colors.white,
     );
@@ -265,15 +265,15 @@ class ThemeModes {
         labelMedium: TextStyle(color: muted),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Color(0xFF0D0818),
-        selectedItemColor: Color(0xFFC18AFF),
+        backgroundColor: Color(0xFF142A3B),
+        selectedItemColor: Color(0xFF51C9F0),
         unselectedItemColor: muted,
         elevation: 0,
         type: BottomNavigationBarType.fixed,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF0D0818),
-        indicatorColor: const Color(0xFF2B1747),
+        backgroundColor: const Color(0xFF142A3B),
+        indicatorColor: const Color(0xFF1B526C),
         elevation: 0,
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
