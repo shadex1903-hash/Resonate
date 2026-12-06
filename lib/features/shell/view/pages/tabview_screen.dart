@@ -145,7 +145,12 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.check),
               )
-            : (_selectedBottomTab == 0 || _selectedBottomTab == 3)
+            : _selectedBottomTab == 1
+                ? FloatingActionButton(
+                    onPressed: () => context.push(RoutePaths.createStoryScreen),
+                    child: const Icon(Icons.add),
+                  )
+                : (_selectedBottomTab == 0 || _selectedBottomTab == 3)
                 ? SpeedDial(
                     icon: Icons.add,
                     activeIcon: Icons.close,
