@@ -124,7 +124,7 @@ class FirebaseProfileRepository {
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (existing.exists) throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
-      transaction.set(reference, {'uid': ownerUid, 'email': email, 'createdAt': FieldValue.serverTimestamp()});
+      transaction.set(reference, {'uid': ownerUid, 'createdAt': FieldValue.serverTimestamp()});
     });
   }
 
@@ -183,7 +183,6 @@ class FirebaseProfileRepository {
       final now = FieldValue.serverTimestamp();
       transaction.set(usernameRef, {
         'uid': uid,
-        'email': email,
         'createdAt': now,
       }, SetOptions(merge: true));
       transaction.set(userRef, {
