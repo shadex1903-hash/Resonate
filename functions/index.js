@@ -172,10 +172,9 @@ exports.createLiveKitRoom = onCall({
     throw new HttpsError('invalid-argument', 'Invalid room details.');
   }
 
-  const profile = await db.collection('users').doc(uid).get();
-  const profileData = profile.data() || {};
-  const plus = profileData.plusActive === true && profileData.plusExpiresAt?.toMillis?.() > Date.now();
-  const hostSeconds = plus ? 500 : 300;
+  const profileRef = db.collection('users').doc(uid);
+  const privateRoomFee = roomType === 'private' ? 25 : 0;
+  const hostSeconds = 300;
   const hostExpiresAt = Timestamp.fromMillis(Date.now() + hostSeconds * 1000);
 
   const roomName = `alpha_${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
@@ -191,6 +190,36 @@ exports.createLiveKitRoom = onCall({
   const roomRef = db.collection('rooms').doc(roomName);
   try {
     await db.runTransaction(async (tx) => {
+      const profileSnapshot = await tx.get(profileRef);
+      if (!profileSnapshot.exists) {
+        throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+      }
+      const profileData = profileSnapshot.data() || {};
+      const plus = profileData.plusActive === true &&
+        profileData.plusExpiresAt?.toMillis?.() > Date.now();
+      const fee = roomType === 'private' ? (plus ? 15 : 25) : 0;
+      const goldBalance = Number(profileData.goldBalance || 0);
+      if (!Number.isSafeInteger(goldBalance) || goldBalance < fee) {
+        throw new HttpsError('failed-precondition',
+          fee > 0 ? `Özel oda oluşturmak için ${fee} Altın gerekiyor.` : 'Yetersiz Altın.');
+      }
+      if (fee > 0) {
+        tx.update(profileRef, {
+          goldBalance: goldBalance - fee,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.create(db.collection('goldTransactions').doc(), {
+          uid,
+          type: 'private_room_creation',
+          amount: -fee,
+          balanceAfter: goldBalance - fee,
+          roomId: roomName,
+          roomName: name.trim(),
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      const hostSeconds = plus ? 500 : 300;
+      const hostExpiresAt = Timestamp.fromMillis(Date.now() + hostSeconds * 1000);
       tx.create(roomRef, {
         name: name.trim(),
         description: description.trim(),
