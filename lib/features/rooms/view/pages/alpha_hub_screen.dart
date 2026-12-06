@@ -202,7 +202,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   final data = doc.data();
                   if (_mainTab == 0 && _groupTab == 0) return data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
                   if (_mainTab == 0 && _groupTab == 1) return data['roomType'] == 'private' && data['isSystemRoom'] != true;
-                  return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true;
+                  return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
                 if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Colors.white70)));
                 if (rooms.isEmpty) return const Center(child: Text('Henüz aktif oda yok.', style: TextStyle(color: Colors.white70)));
