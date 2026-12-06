@@ -280,7 +280,10 @@ class PairChat extends _$PairChat {
           '\$id': change.doc.id,
         };
         if (change.type == DocumentChangeType.added) {
-          if (payload['uid'] == uid || payload['isAnonymous'] == true) continue;
+          if (payload['uid'] == uid ||
+              payload['isAnonymous'] == true ||
+              payload['isRandom'] == true ||
+              (payload['status'] != null && payload['status'] != 'waiting')) continue;
           try {
             final newUser = ResonateUser.fromJson({
               ...payload,
