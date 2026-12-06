@@ -10,6 +10,8 @@ class SessionStage extends StatelessWidget {
     required this.tileBuilder,
     required this.controls,
     this.emptyState,
+    this.columns = 3,
+    this.childAspectRatio,
   });
 
   final List<Widget> featured;
@@ -20,6 +22,8 @@ class SessionStage extends StatelessWidget {
 
   final Widget? emptyState;
 
+  final int columns;
+  final double? childAspectRatio;
   final Widget controls;
 
   static EdgeInsets get sectionPadding => EdgeInsets.fromLTRB(
@@ -52,10 +56,10 @@ class SessionStage extends StatelessWidget {
                 padding: sectionPadding,
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
+                    crossAxisCount: columns,
                     crossAxisSpacing: UiSizes.width_8,
                     mainAxisSpacing: UiSizes.height_8,
-                    childAspectRatio: 0.79 / textScale,
+                    childAspectRatio: (childAspectRatio ?? 0.79) / textScale,
                   ),
                   itemCount: tileCount,
                   itemBuilder: tileBuilder,
