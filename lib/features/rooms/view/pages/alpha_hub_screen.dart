@@ -121,7 +121,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 segments: const [ButtonSegment(value: 4, label: Text('4 Kişi')), ButtonSegment(value: 6, label: Text('6 Kişi'))],
                 selected: {capacity},
                 onSelectionChanged: (v) => setSheetState(() => capacity = v.first),
-                style: ButtonStyle(foregroundColor: WidgetStateProperty.all(Colors.white)),
+                style: ButtonStyle(foregroundColor: WidgetStateProperty.all(const Color(0xFF172F42))),
               ),
               const SizedBox(height: 18),
               SwitchListTile(
