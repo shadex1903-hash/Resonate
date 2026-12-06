@@ -986,7 +986,8 @@ const MINES_CASHOUT = [0, 1, 1, 2, 3, 5, 8, 12];
 exports.playGoldWheel = onCall(async (request) => {
   const uid = uidOf(request);
   const accountRef = user(uid);
-  const reward = WHEEL_REWARDS.find((item) => crypto.randomInt(100) < item.below)?.gold ?? 0;
+  const roll = crypto.randomInt(100);
+  const reward = WHEEL_REWARDS.find((item) => roll < item.below)?.gold ?? 0;
   const ledgerRef = db.collection('miniGameTransactions').doc();
   const result = await db.runTransaction(async (tx) => {
     const account = await tx.get(accountRef);
