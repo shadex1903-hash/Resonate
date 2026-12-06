@@ -209,10 +209,10 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF11A8E8), Color(0xFF24BDEB), Color(0xFF52D1E8)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF071326), Color(0xFF12345A), Color(0xFF0B1E38)])),
             child: Column(children: [
               Row(children: [
-                const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
+                const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFC24A), size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -252,13 +252,13 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9), borderRadius: BorderRadius.circular(18)),
+                      decoration: BoxDecoration(color: Color(0xFF183553), borderRadius: BorderRadius.circular(18), border: Border.all(color: Color(0xFF3C6487))),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.monetization_on, color: Color(0xFFFFB300), size: 20),
+                        const Icon(Icons.monetization_on, color: Color(0xFFFFC24A), size: 20),
                         const SizedBox(width: 4),
-                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         const SizedBox(width: 12),
-                        const Icon(Icons.diamond, color: Color(0xFF35BFE0), size: 20),
+                        const Icon(Icons.diamond, color: Color(0xFF65D8F5), size: 20),
                         const SizedBox(width: 4),
                         Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                       ]),
