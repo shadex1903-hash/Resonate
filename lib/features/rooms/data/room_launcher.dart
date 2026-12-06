@@ -24,6 +24,11 @@ class RoomLauncher {
     required String name,
     required String description,
     required List<String> tags,
+    int? requestedCapacity,
+    String roomType = 'standard',
+    String category = 'Sohbet',
+    bool videoChat = false,
+    String roomColor = '6B35F5',
   }) async {
     final repo = _ref.read(roomsRepositoryProvider);
     final result = await repo.createRoom(
@@ -31,6 +36,11 @@ class RoomLauncher {
       description: description,
       tags: tags,
       adminUid: _ref.read(requireUserProvider).uid,
+      requestedCapacity: requestedCapacity,
+      roomType: roomType,
+      category: category,
+      videoChat: videoChat,
+      roomColor: roomColor,
     );
 
     final connected =
