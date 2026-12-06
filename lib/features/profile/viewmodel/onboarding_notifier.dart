@@ -68,11 +68,6 @@ class Onboarding extends _$Onboarding {
         return OnboardingResult.usernameUnavailable;
       }
 
-      await repo.createUsernameRow(
-        username: username.trim(),
-        email: user.email,
-      );
-
       String imageUrl;
       String? imageId;
       if (state.profileImagePath != null) {
@@ -98,7 +93,6 @@ class Onboarding extends _$Onboarding {
         profileImageID: imageId,
         interests: state.interests.toList(),
       );
-      await repo.markProfileComplete();
       await ref.read(authRepositoryProvider).refresh();
       return OnboardingResult.success;
     } on TimeoutException {
