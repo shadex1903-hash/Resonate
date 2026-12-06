@@ -15,6 +15,7 @@ class FakeProfileRepository implements ProfileRepository {
   Object? changeEmailInAuthError;
   Object? changeEmailInDatabasesError;
   Object? createUsernameRowError;
+  Object? createUserRowError;
 
   // Recorded calls.
   String? fetchProfileSummaryArg;
@@ -194,6 +195,7 @@ class FakeProfileRepository implements ProfileRepository {
     String? profileImageID,
     List<Interest> interests = const [],
   }) async {
+    if (createUserRowError != null) throw createUserRowError!;
     createUserRowUid = uid;
     createUserRowData = {
       'name': name,
