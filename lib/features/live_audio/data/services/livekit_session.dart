@@ -141,15 +141,33 @@ class LiveKitSession {
         });
       })
       // Keep the FFT warm for every live mic
-      ..on<TrackSubscribedEvent>((_) => _syncLiveMics())
-      ..on<TrackUnsubscribedEvent>((_) => _syncLiveMics())
-      ..on<TrackPublishedEvent>((_) => _syncLiveMics())
-      ..on<TrackUnpublishedEvent>((_) => _syncLiveMics())
+      ..on<TrackSubscribedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<TrackUnsubscribedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<TrackPublishedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<TrackUnpublishedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
       ..on<LocalTrackPublishedEvent>((_) => _syncLiveMics())
       ..on<TrackMutedEvent>((_) => _syncLiveMics())
       ..on<TrackUnmutedEvent>((_) => _syncLiveMics())
-      ..on<ParticipantConnectedEvent>((_) => _syncLiveMics())
-      ..on<ParticipantDisconnectedEvent>((_) => _syncLiveMics());
+      ..on<ParticipantConnectedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<ParticipantDisconnectedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      });
   }
 
   void _syncLiveMics() {
