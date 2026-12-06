@@ -181,9 +181,38 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 30),
                 const Spacer(),
                 Text(_mainTab == 0 ? 'Grup Sohbet' : 'Odalar', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
-                const Spacer(),
+                IconButton(
+                  tooltip: 'Bilgi',
+                  onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(
+                    title: Text('ALPHA odaları'),
+                    content: Text('ALPHA odaları herkese açıktır. Özel odaları kendin oluşturabilir ve koltuk sayılarını yönetebilirsin.'),
+                  )),
+                  icon: const Icon(Icons.info_outline, color: Colors.white),
+                ),
                 IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())), icon: const Icon(Icons.phone_android, color: Colors.white)),
               ]),
+              Align(
+                alignment: Alignment.centerRight,
+                child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
+                  builder: (context, snapshot) {
+                    final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9), borderRadius: BorderRadius.circular(18)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.monetization_on, color: Color(0xFFFFB300), size: 20),
+                        const SizedBox(width: 4),
+                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.diamond, color: Color(0xFF9B59FF), size: 20),
+                        const SizedBox(width: 4),
+                        Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                      ]),
+                    );
+                  },
+                ),
+              ),
             ]),
           ),
           if (_mainTab == 0) ...[
