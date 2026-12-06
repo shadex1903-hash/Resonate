@@ -1092,6 +1092,29 @@ exports.cashOutGoldMinesGame = onCall(async (request) => {
 });
 
 
+
+exports.stripLegacyUsernameEmails = onSchedule('every 24 hours', async () => {
+  const usernames = db.collection('usernames');
+  let cursor = null;
+  while (true) {
+    let query = usernames.orderBy('__name__').limit(400);
+    if (cursor) query = query.startAfter(cursor);
+    const page = await query.get();
+    if (page.empty) break;
+    const batch = db.batch();
+    let changed = 0;
+    for (const doc of page.docs) {
+      if (Object.prototype.hasOwnProperty.call(doc.data(), 'email')) {
+        batch.update(doc.ref, { email: FieldValue.delete() });
+        changed += 1;
+      }
+    }
+    if (changed) await batch.commit();
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < 400) break;
+  }
+});
+
 exports.expireGoldMinesSessions = onSchedule('every 10 minutes', async () => {
   const cutoff = Timestamp.fromMillis(Date.now() - 30 * 60 * 1000);
   const expired = await db.collection('miniGameSessions')
