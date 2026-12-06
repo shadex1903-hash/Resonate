@@ -300,12 +300,14 @@ exports.joinLiveKitRoom = onCall({
   }
   const roomRef = db.collection('rooms').doc(roomId);
   await db.runTransaction(async (tx) => {
-    const room = await tx.get(roomRef);
+    const memberRef = roomRef.collection('participants').doc(uid);
+    const profileRef = db.collection('users').doc(uid);
+    const [room, member, profile] = await Promise.all([
+      tx.get(roomRef), tx.get(memberRef), tx.get(profileRef),
+    ]);
     if (!room.exists || room.data().status !== 'live') {
       throw new HttpsError('not-found', 'Room is not available.');
     }
-    const memberRef = roomRef.collection('participants').doc(uid);
-    const member = await tx.get(memberRef);
     if (member.exists) return;
     const kicked = await tx.get(roomRef.collection('kickedUsers').doc(uid));
     if (kicked.exists) {
@@ -318,13 +320,24 @@ exports.joinLiveKitRoom = onCall({
     const count = Number(data.participantCount || 0);
     const capacity = Number(data.capacity || 4);
     if (count >= capacity) throw new HttpsError('resource-exhausted', 'Room is full.');
+    const isAlphaRoom = data.roomType === 'alpha' || data.isSystemRoom === true;
+    const plus = profile.exists && profile.data().plusActive === true &&
+      profile.data().plusExpiresAt?.toMillis?.() > Date.now();
+    const speakerSeconds = plus ? 500 : 300;
+    const speakerExpiresAt = isAlphaRoom
+      ? Timestamp.fromMillis(Date.now() + speakerSeconds * 1000)
+      : null;
     tx.create(memberRef, {
       uid,
       isAdmin: false,
       isModerator: false,
-      isSpeaker: false,
+      isSpeaker: isAlphaRoom,
       isMicOn: false,
       hasRequestedToBeSpeaker: false,
+      ...(isAlphaRoom ? {
+        timeRemainingSeconds: speakerSeconds,
+        speakerExpiresAt,
+      } : {}),
       joinedAt: FieldValue.serverTimestamp(),
     });
     tx.update(roomRef, {
