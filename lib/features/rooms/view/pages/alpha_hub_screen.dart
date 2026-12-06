@@ -129,7 +129,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 24),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: () => Navigator.pop(sheetContext, (name: name.text.trim(), description: description.text.trim(), capacity: capacity, category: category, videoChat: videoChat, color: color)),
-                child: const Text('Oda Oluştur'),
+                child: const Text('Oda Oluştur · 15 Altın'),
               )),
             ]),
           ),
