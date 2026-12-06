@@ -349,7 +349,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text('Özel Oda Oluştur', style: TextStyle(color: Colors.white)),
             )
-          : _mainTab == 1
+          : (_mainTab == 0 && _groupTab == 0) || _mainTab == 1
               ? FloatingActionButton.extended(
                   onPressed: _creatingQuickRoom ? null : _createQuickRoom,
                   backgroundColor: const Color(0xFF13A9E8),
