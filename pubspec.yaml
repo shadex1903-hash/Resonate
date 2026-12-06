@@ -37,6 +37,7 @@ dependencies:
   appwrite: ">=28.0.0 <28.1.0"
   audioplayers: ^6.5.1
   cached_network_image: ^3.4.1
+  video_player: ^2.10.0
   circular_countdown_timer: ^0.2.4
   file_picker: ^13.3.0
   flutter:
