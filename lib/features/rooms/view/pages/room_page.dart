@@ -365,10 +365,68 @@ class _Footer extends ConsumerWidget {
     if (state == null) return const SizedBox.shrink();
     final notifier = ref.read(roomSessionProvider(room).notifier);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SessionControlBar(
-        controls: [
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _roomDocumentStream(room.id),
+      builder: (context, roomSnapshot) {
+        final roomData = roomSnapshot.data?.data();
+        final controllerUid = roomData?['roomControllerUid'] as String?;
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (state.me.isSpeaker)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.timer_outlined),
+                    label: const Text('Süreyi uzat'),
+                    onPressed: () async {
+                      try {
+                        final result = await notifier.extendParticipantTime(room: room);
+                        if (!context.mounted) return;
+                        final seconds = (result['secondsAdded'] as num?)?.toInt() ?? 0;
+                        final paidWithGold = result['payment'] == 'gold';
+                        customSnackbar(
+                          'Süre uzatıldı',
+                          paidWithGold
+                              ? '2 Altın karşılığında $seconds saniye eklendi.'
+                              : 'Günlük hakkından $seconds saniye eklendi.',
+                          LogType.success,
+                        );
+                      } catch (error) {
+                        if (context.mounted) {
+                          customSnackbar('Süre uzatılamadı', error.toString(), LogType.error);
+                        }
+                      }
+                    },
+                  ),
+                ),
+              if (controllerUid == null || controllerUid.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.workspace_premium_outlined),
+                    label: const Text('Odayı sahiplen · 1 Altın'),
+                    onPressed: () async {
+                      try {
+                        await ref.read(roomsRepositoryProvider).claimRoomControl(roomId: room.id);
+                        if (context.mounted) {
+                          customSnackbar('Oda kontrolü sende', 'Diğer katılımcıların mikrofonlarını yönetebilirsin.', LogType.success);
+                        }
+                      } catch (error) {
+                        if (context.mounted) customSnackbar('Oda sahiplenilemedi', error.toString(), LogType.error);
+                      }
+                    },
+                  ),
+                )
+              else if (controllerUid == state.me.uid)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Oda kontrolü sende · Katılımcıları susturabilirsin'),
+                ),
+              SessionControlBar(
+                controls: [
           SessionControl(SessionControlKind.leave, onTap: onLeave),
           SessionControl(
             SessionControlKind.mic,
@@ -398,8 +456,12 @@ class _Footer extends ConsumerWidget {
             SessionControlKind.chat,
             onTap: () => openLiveRoomChatSheet(context, room),
           ),
-        ],
-      ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
