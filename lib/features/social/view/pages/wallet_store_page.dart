@@ -85,14 +85,14 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
                 Row(children: [
                   Expanded(child: _Balance('💎', 'Kristal', (data['crystalBalance'] ?? 0).toString())),
                   const SizedBox(width: 12),
-                  Expanded(child: _Balance('🪙', 'Gold', (data['goldBalance'] ?? 0).toString())),
+                  Expanded(child: _Balance('🪙', 'Altın', (data['goldBalance'] ?? 0).toString())),
                 ]),
                 const SizedBox(height: 12),
                 Text(data['plusActive'] == true ? '👑 Plus üyeliğin aktif' : 'Ücretsiz üyelik', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
               ]),
             ),
             const SizedBox(height: 24),
-            const _Heading('Gold, Kristal ve Plus'),
+            const _Heading('Altın, Kristal ve Plus'),
             const SizedBox(height: 10),
             FutureBuilder<ProductDetailsResponse>(
               future: products,
