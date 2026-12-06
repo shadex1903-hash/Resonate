@@ -225,7 +225,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     children: [
                       const Text('ALPHA', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2)),
                       Text(
-                        _mainTab == 0 ? (_groupTab == 0 ? 'ALPHA Odalar' : 'Özel Odalar') : 'Odalar',
+                        _mainTab == 0 ? (_groupTab == 0 ? 'Canlı Topluluk' : 'Özel Alanlar') : 'Hızlı Odalar',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
