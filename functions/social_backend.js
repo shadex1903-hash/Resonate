@@ -574,6 +574,70 @@ exports.listGiftCatalogue = onCall(async (request) => {
   return { gifts: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
 });
 
+
+const AVATAR_CATALOGUE = [
+  { id: 'avatar_neon', name: 'Neon Gece', emoji: '🦹', colors: ['#101A4A', '#E91E63'], currency: 'goldBalance', price: 100 },
+  { id: 'avatar_royal', name: 'Kraliyet', emoji: '👸', colors: ['#7B4D18', '#F7D58B'], currency: 'goldBalance', price: 500 },
+  { id: 'avatar_flame', name: 'Alev', emoji: '🔥', colors: ['#651000', '#FF8A00'], currency: 'crystalBalance', price: 10000 },
+  { id: 'avatar_shadow', name: 'Gölge', emoji: '🥷', colors: ['#06182B', '#0877B8'], currency: 'goldBalance', price: 20000 },
+  { id: 'avatar_ice', name: 'Buz', emoji: '❄️', colors: ['#062A54', '#55C7FF'], currency: 'crystalBalance', price: 20000 },
+  { id: 'avatar_mystic', name: 'Mistik', emoji: '🧙', colors: ['#35004F', '#A855F7'], currency: 'goldBalance', price: 1000 },
+  { id: 'avatar_rose', name: 'Pembe Rüya', emoji: '💗', colors: ['#8D145E', '#F9A8D4'], currency: 'goldBalance', price: 500 },
+  { id: 'avatar_skull', name: 'Ateş Kafatası', emoji: '💀', colors: ['#3B0808', '#F97316'], currency: 'crystalBalance', price: 20000 },
+  { id: 'avatar_pop', name: 'Pop Yıldızı', emoji: '💃', colors: ['#581C87', '#F472B6'], currency: 'goldBalance', price: 100 },
+  { id: 'avatar_street', name: 'Sokak Stili', emoji: '🧢', colors: ['#111827', '#6B7280'], currency: 'goldBalance', price: 50 },
+  { id: 'avatar_cyber', name: 'Cyber', emoji: '🤖', colors: ['#052E2B', '#10B981'], currency: 'goldBalance', price: 1000 },
+  { id: 'avatar_heart', name: 'Sevimli', emoji: '🐻', colors: ['#7C2D12', '#FDBA74'], currency: 'goldBalance', price: 500 },
+  { id: 'avatar_dark', name: 'Karanlık', emoji: '🖤', colors: ['#111111', '#525252'], currency: 'goldBalance', price: 200 },
+  { id: 'avatar_gold', name: 'Altın Maske', emoji: '🎭', colors: ['#713F12', '#FACC15'], currency: 'goldBalance', price: 200 },
+  { id: 'avatar_plus', name: 'Plus Özel', emoji: '👑', colors: ['#312E81', '#FBBF24'], currency: 'plus', price: 0 },
+  { id: 'avatar_legend', name: 'Efsane', emoji: '🐉', colors: ['#064E3B', '#34D399'], currency: 'crystalBalance', price: 1000 },
+];
+
+exports.listAvatarCatalogue = onCall(async (request) => {
+  uidOf(request);
+  return { avatars: AVATAR_CATALOGUE };
+});
+
+exports.purchaseAvatar = onCall(async (request) => {
+  const uid = uidOf(request);
+  const avatarId = required(request.data?.avatarId, 'avatarId', 80);
+  const item = AVATAR_CATALOGUE.find((avatar) => avatar.id === avatarId);
+  if (!item) throw new HttpsError('not-found', 'Avatar bulunamadı.');
+  const profileRef = user(uid);
+  const ledgerRef = db.collection('avatarTransactions').doc();
+  let balanceAfter = 0;
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(profileRef);
+    if (!snapshot.exists) throw new HttpsError('failed-precondition', 'Önce profilini tamamla.');
+    const profile = snapshot.data() || {};
+    const owned = Array.isArray(profile.ownedAvatarIds) ? profile.ownedAvatarIds : [];
+    if (owned.includes(avatarId)) throw new HttpsError('already-exists', 'Bu avatar zaten sende.');
+    const now = Date.now();
+    const plusActive = profile.plusActive === true &&
+      (!profile.plusExpiresAt || (profile.plusExpiresAt.toMillis?.() || Date.parse(profile.plusExpiresAt)) > now);
+    if (item.currency === 'plus') {
+      if (!plusActive) throw new HttpsError('permission-denied', 'Bu avatar yalnızca ALPHA Plus üyelerine özel.');
+      balanceAfter = Number(profile.goldBalance || 0);
+    } else {
+      const balance = Number(profile[item.currency] || 0);
+      if (balance < item.price) throw new HttpsError('failed-precondition', 'Yeterli bakiyen yok.');
+      balanceAfter = balance - item.price;
+      tx.update(profileRef, { [item.currency]: balanceAfter });
+    }
+    tx.update(profileRef, {
+      ownedAvatarIds: FieldValue.arrayUnion(avatarId),
+      equippedAvatarId: avatarId,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(ledgerRef, {
+      uid, avatarId, avatarName: item.name, currency: item.currency,
+      price: item.price, balanceAfter, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { purchased: true, avatarId, balanceAfter };
+});
+
 exports.purchaseCurrencyPack = onCall({ secrets: [playServiceAccount] }, async (request) => {
   const uid = uidOf(request);
   const productId = required(request.data?.productId, 'productId', 100);
