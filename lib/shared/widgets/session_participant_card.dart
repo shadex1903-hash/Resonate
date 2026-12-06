@@ -26,6 +26,7 @@ class SessionParticipantCard extends ConsumerWidget {
     this.handRaised = false,
     this.giftEmoji,
     this.speakerExpiresAt,
+    this.privateRoomDesign = false,
   });
 
   final String uid;
@@ -45,11 +46,12 @@ class SessionParticipantCard extends ConsumerWidget {
   final String? giftEmoji;
 
   final DateTime? speakerExpiresAt;
+  final bool privateRoomDesign;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = resolveAvatarUrl(ref, avatarUrl);
-    final card = featured ? _featured(context, url) : _tile(context, url);
+    final card = privateRoomDesign && !featured ? _privateRoomTile(context, url) : featured ? _featured(context, url) : _tile(context, url);
     if (giftEmoji == null || giftEmoji!.isEmpty) return card;
     return Stack(
       clipBehavior: Clip.none,
@@ -72,6 +74,69 @@ class SessionParticipantCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+
+  Widget _privateRoomTile(BuildContext context, String avatarUrl) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            avatarUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(
+              color: scheme.surfaceContainerHighest,
+              child: Icon(Icons.person, size: 64, color: scheme.onSurfaceVariant),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.black.withValues(alpha: 0.35), Colors.transparent, Colors.black.withValues(alpha: 0.78)],
+                stops: const [0, 0.42, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 9, right: 9,
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: const Icon(Icons.more_horiz, color: Colors.black, size: 22),
+            ),
+          ),
+          Positioned(
+            left: 10, bottom: 10, right: 10,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 7),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                  decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(18)),
+                  child: Text(role, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          Positioned(left: 9, top: 9, child: BadgeMark(uid: uid, size: 25)),
+          if (speakerExpiresAt != null)
+            Positioned(right: 9, top: 43, child: _CountdownBadge(expiresAt: speakerExpiresAt!)),
+          if (isMicOn == false)
+            const Positioned(left: 9, bottom: 58, child: CircleAvatar(radius: 13, backgroundColor: Colors.red,
+              child: Icon(Icons.mic_off, size: 15, color: Colors.white))),
+        ],
+      ),
     );
   }
 
