@@ -101,7 +101,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Text('Keşfet', style: TextStyle(color: colorScheme.onSurface, fontSize: UiSizes.size_22, fontWeight: FontWeight.w800)),
+                    Text('Keşfet', style: TextStyle(color: colorScheme.onSurface, fontSize: 22, fontWeight: FontWeight.w800)),
                     const Spacer(),
                     const WalletBalanceBadge(),
                   ]),
