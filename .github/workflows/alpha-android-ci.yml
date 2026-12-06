@@ -86,4 +86,4 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Rebuild trigger: regenerate validated Android APK artifacts.
+# Rebuild trigger: validate analyzer fixes and regenerate Android APK artifacts.
