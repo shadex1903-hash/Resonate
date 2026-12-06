@@ -325,6 +325,14 @@ class RoomsRepository {
         hasRequestedToBeSpeaker: data['hasRequestedToBeSpeaker'] as bool? ?? false,
       );
 
+  Future<bool> isParticipantRoomMuted({
+    required String roomId,
+    required String uid,
+  }) async {
+    final snapshot = await _rooms.doc(roomId).collection('participants').doc(uid).get();
+    return snapshot.data()?['isRoomMuted'] == true;
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> participantStream(String roomId) =>
       _rooms.doc(roomId).collection('participants').snapshots();
 
