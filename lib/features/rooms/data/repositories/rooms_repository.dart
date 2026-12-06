@@ -112,10 +112,15 @@ class RoomsRepository {
     required String description,
     required List<String> tags,
     required String adminUid,
+    int? requestedCapacity,
+    String roomType = 'standard',
+    String category = 'Sohbet',
+    bool videoChat = false,
+    String roomColor = '6B35F5',
   }) async {
     // Temporary trusted LiveKit issuer. Firestore is the source of truth for
     // room metadata and participants; token issuance stays server-side.
-    final capacity = 3 + math.Random().nextInt(2);
+    final capacity = requestedCapacity ?? (3 + math.Random().nextInt(2));
     final Map<String, dynamic> response;
     if (_firebaseFunctions != null) {
       final result = await _firebaseFunctions
@@ -125,6 +130,10 @@ class RoomsRepository {
             'description': description,
             'tags': tags,
             'capacity': capacity,
+            'roomType': roomType,
+            'category': category,
+            'videoChat': videoChat,
+            'roomColor': roomColor,
           });
       response = Map<String, dynamic>.from(result.data as Map);
     } else {
@@ -142,6 +151,10 @@ class RoomsRepository {
           'adminUid': adminUid,
           'tags': tags,
           'capacity': capacity,
+          'roomType': roomType,
+          'category': category,
+          'videoChat': videoChat,
+          'roomColor': roomColor,
         },
       );
     }
