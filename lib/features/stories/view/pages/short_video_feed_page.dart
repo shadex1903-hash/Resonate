@@ -4,13 +4,14 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
+import 'package:resonate/features/stories/data/services/media_picker_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _navy = Color(0xFF071326);
@@ -68,7 +69,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   }
 
   Future<void> _pickAndPublishVideo() async {
-    final picked = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 180));
+    final picked = await MediaPickerService().pickVideo(maxDuration: const Duration(seconds: 180));
     if (picked == null || !mounted) return;
     final caption = TextEditingController();
     final shouldPublish = await showModalBottomSheet<bool>(
@@ -121,10 +122,10 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       ])),
     );
     if (choice == null) return;
-    final picker = ImagePicker();
-    final XFile? picked = choice == 'video'
-        ? await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60))
-        : await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1440);
+    final picker = MediaPickerService();
+    final picked = choice == 'video'
+        ? await picker.pickVideo(maxDuration: const Duration(seconds: 60))
+        : await picker.pickImage(imageQuality: 88, maxWidth: 1440);
     if (picked == null) return;
     setState(() => _uploading = true);
     try {
@@ -144,6 +145,16 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (Firebase.apps.isEmpty) {
+      return const Scaffold(
+        backgroundColor: _navy,
+        body: SafeArea(
+          child: Center(
+            child: Text('Video akışı için bağlantı hazırlanıyor…', style: TextStyle(color: Colors.white70)),
+          ),
+        ),
+      );
+    }
     final db = ref.watch(firestoreProvider);
     final uid = ref.watch(firebaseAuthProvider).currentUser?.uid;
     final videos = db.collection('videoPosts').where('status', isEqualTo: 'published').orderBy('createdAt', descending: true).limit(40).snapshots();
