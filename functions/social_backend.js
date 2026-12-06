@@ -1173,6 +1173,7 @@ exports.listMiniGameHistory = onCall(async (request) => {
   const items = [];
   transactions.docs.forEach((doc) => {
     const data = doc.data();
+    if (data.game === 'mines' && data.status === 'started') return;
     items.push({
       id: doc.id, game: data.game || 'unknown',
       entryGold: Number(data.entryGold || 0), rewardGold: Number(data.rewardGold || 0),
