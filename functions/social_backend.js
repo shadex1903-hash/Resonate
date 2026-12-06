@@ -369,12 +369,22 @@ exports.expireRoomTimers = onSchedule({
   let speakerBatch = db.batch(), speakerWrites = 0;
   for (const doc of speakers.docs) {
     const data = doc.data();
-    if (data.isSpeaker !== true || data.isAdmin === true) continue;
-    speakerBatch.update(doc.ref, {
-      isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
-      speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    if (data.isSpeaker !== true) continue;
+    if (data.isAdmin === true) {
+      // Hosts expire through rooms.hostExpiresAt, not the speaker timer.
+      // Remove this stale index field so expired host seats cannot permanently
+      // occupy the bounded collectionGroup query and starve regular speakers.
+      speakerBatch.update(doc.ref, {
+        speakerExpiresAt: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else {
+      speakerBatch.update(doc.ref, {
+        isSpeaker: false, isMicOn: false, hasRequestedToBeSpeaker: false,
+        speakerExpiresAt: FieldValue.delete(), activeGift: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
     if (++speakerWrites === 450) {
       speakerBatches.push(speakerBatch.commit());
       speakerBatch = db.batch();
