@@ -494,18 +494,27 @@ exports.grantDailyAction = onCall(async (request) => {
     const limits = plus ? PLUS : FREE, usage = d.dailyUsage?.date === today ? { ...d.dailyUsage } : { date: today };
     const used = Number(usage[action] || 0); if (used >= limits[action]) throw new HttpsError('resource-exhausted', 'Daily limit reached.');
     usage[action] = used + 1;
-    const seconds = action === 'micEntries' ? (plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS) : (action === 'extensions' && plus ? PLUS_EXTENSION_SECONDS : 0);
+    let seconds = action === 'micEntries'
+      ? (plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS)
+      : (action === 'extensions' && plus ? PLUS_EXTENSION_SECONDS : 0);
     tx.set(ref, { dailyUsage: usage, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     if (participantRef && seconds > 0) {
       const member = participant.data();
-      const nextExpiry = member.isSpeaker === true && member.isAdmin !== true
-        ? Timestamp.fromMillis(Math.max(Date.now(), member.speakerExpiresAt?.toMillis?.() || 0) + seconds * 1000)
-        : null;
-      tx.update(participantRef, {
-        timeRemainingSeconds: FieldValue.increment(seconds),
-        ...(nextExpiry ? { speakerExpiresAt: nextExpiry } : {}),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      const currentExpiry = member.speakerExpiresAt?.toMillis?.() || 0;
+      // Speaker assignment already starts the 300/500 second seat timer.
+      // Consuming the daily mic-entry right must not silently double that timer.
+      if (member.isSpeaker === true && member.isAdmin !== true && currentExpiry > Date.now()) {
+        seconds = 0;
+      } else {
+        const nextExpiry = member.isSpeaker === true && member.isAdmin !== true
+          ? Timestamp.fromMillis(Date.now() + seconds * 1000)
+          : null;
+        tx.update(participantRef, {
+          timeRemainingSeconds: FieldValue.increment(seconds),
+          ...(nextExpiry ? { speakerExpiresAt: nextExpiry } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
     }
     return { used: usage[action], limit: limits[action], seconds };
   });
