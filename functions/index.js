@@ -155,11 +155,20 @@ exports.createLiveKitRoom = onCall({
 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
   const uid = request.auth.uid;
-  const { name, description = '', tags = [], capacity = 4 } = request.data || {};
+  const {
+    name, description = '', tags = [], capacity = 4,
+    roomType = 'standard', category = 'Sohbet',
+    videoChat = false, roomColor = '6B35F5',
+  } = request.data || {};
+  const allowedCapacity = roomType === 'private' ? [4, 6, 8, 10, 12] : [3, 4, 100];
   if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
       typeof description !== 'string' || description.length > 500 ||
       !Array.isArray(tags) || tags.length > 10 ||
-      ![3, 4, 100].includes(capacity)) {
+      !allowedCapacity.includes(capacity) ||
+      !['standard', 'private'].includes(roomType) ||
+      typeof category !== 'string' || category.length > 40 ||
+      typeof videoChat !== 'boolean' ||
+      typeof roomColor !== 'string' || !/^[0-9A-Fa-f]{6}$/.test(roomColor)) {
     throw new HttpsError('invalid-argument', 'Invalid room details.');
   }
 
@@ -188,7 +197,12 @@ exports.createLiveKitRoom = onCall({
         ownerUid: uid,
         capacity,
         participantCount: 1,
-        isPrivate: false,
+        isPrivate: roomType === 'private',
+        roomType,
+        category: category.trim(),
+        videoChat,
+        roomColor,
+        isSystemRoom: false,
         isLocked: false,
         expiryMode: 'kick',
         hostExpiresAt,
@@ -223,6 +237,52 @@ exports.createLiveKitRoom = onCall({
     try { await roomService.deleteRoom(roomName); } catch (_) {}
     throw new HttpsError('internal', 'Could not create the room.', { cause: String(error) });
   }
+});
+
+
+exports.ensureAlphaRooms = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const { roomService } = livekitClients();
+  const definitions = [
+    { id: 'alpha_public_1', name: 'Ortaya Karışık', capacity: 4, color: '5B2DA8' },
+    { id: 'alpha_public_2', name: 'Yeni İnsanlar', capacity: 4, color: 'E91E63' },
+    { id: 'alpha_public_3', name: 'Serbest Sohbet', capacity: 6, color: 'F59E0B' },
+  ];
+  for (const definition of definitions) {
+    const roomRef = db.collection('rooms').doc(definition.id);
+    const existing = await roomRef.get();
+    if (existing.exists && existing.data().status === 'live') continue;
+    const listed = await roomService.listRooms([definition.id]);
+    if (!listed.length) {
+      await roomService.createRoom({
+        name: definition.id,
+        emptyTimeout: 60 * 60 * 24 * 365,
+        maxParticipants: definition.capacity,
+      });
+    }
+    await roomRef.set({
+      name: definition.name,
+      description: 'Herkese açık, sürekli aktif ALPHA odası',
+      ownerUid: '__alpha_system__',
+      roomType: 'alpha',
+      isSystemRoom: true,
+      category: 'Sohbet',
+      roomColor: definition.color,
+      capacity: definition.capacity,
+      participantCount: Number(existing.data()?.participantCount || 0),
+      isPrivate: false,
+      isLocked: false,
+      expiryMode: 'kick',
+      status: 'live',
+      tags: ['ALPHA', 'Herkese Açık'],
+      reportedUsers: [],
+      createdAt: existing.data()?.createdAt || FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+  return { rooms: definitions.map(({ id, name, capacity }) => ({ id, name, capacity })) };
 });
 
 exports.joinLiveKitRoom = onCall({
