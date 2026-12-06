@@ -81,13 +81,15 @@ Future<void> _showMiniGameHistory(BuildContext context) async {
               final wheel = item['game'] == 'wheel';
               final entry = (item['entryGold'] as num?)?.toInt() ?? 0;
               final reward = (item['rewardGold'] as num?)?.toInt() ?? 0;
+              final status = (item['status'] ?? 'completed').toString();
+              final net = wheel ? reward - entry : status == 'cashed_out' ? reward - 1 : -entry;
               final timestamp = (item['createdAt'] as num?)?.toInt() ?? 0;
               final date = timestamp > 0 ? DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal() : null;
               return ListTile(
                 leading: CircleAvatar(backgroundColor: const Color(0xFFEAF5FA), child: Icon(wheel ? Icons.casino : Icons.grid_view_rounded, color: const Color(0xFF087DB5))),
                 title: Text(wheel ? 'Şans Çarkı' : 'Mayın Tarlası', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
-                subtitle: Text('${date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'} · ${item['status'] ?? 'tamamlandı'}', style: const TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
-                trailing: Text('${reward - entry >= 0 ? '+' : ''}${reward - entry} Gold', style: TextStyle(color: reward >= entry ? const Color(0xFF16865B) : const Color(0xFFC62828), fontWeight: FontWeight.w900)),
+                subtitle: Text('${date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'} · ${status}', style: const TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
+                trailing: Text('${net >= 0 ? '+' : ''}$net Gold', style: TextStyle(color: net >= 0 ? const Color(0xFF16865B) : const Color(0xFFC62828), fontWeight: FontWeight.w900)),
               );
             },
           )),
