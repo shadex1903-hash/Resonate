@@ -562,15 +562,28 @@ const DEFAULT_GIFTS = [
 exports.listGiftCatalogue = onCall(async (request) => {
   uidOf(request);
   const collection = db.collection('giftCatalogue');
+  // Repair partially seeded catalogues as well as completely empty ones.
+  // A single stale document must never leave the shop with zero visible gifts.
+  const defaults = ['rose', 'coffee', 'heart', 'star', 'crown'];
   const existing = await collection.get();
-  if (existing.empty) {
+  const existingIds = new Set(existing.docs.map((doc) => doc.id));
+  const missing = DEFAULT_GIFTS.filter((gift, index) => !existingIds.has(defaults[index]));
+  if (missing.length) {
     const batch = db.batch();
-    DEFAULT_GIFTS.forEach((gift, index) => {
-      batch.set(collection.doc(['rose', 'coffee', 'heart', 'star', 'crown'][index]), gift);
+    missing.forEach((gift) => {
+      const index = DEFAULT_GIFTS.indexOf(gift);
+      batch.set(collection.doc(defaults[index]), gift);
     });
     await batch.commit();
   }
   const snapshot = await collection.where('active', '==', true).orderBy('sort').get();
+  if (snapshot.empty) {
+    const batch = db.batch();
+    DEFAULT_GIFTS.forEach((gift, index) => batch.set(collection.doc(defaults[index]), gift));
+    await batch.commit();
+    const repaired = await collection.where('active', '==', true).orderBy('sort').get();
+    return { gifts: repaired.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+  }
   return { gifts: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
 });
 
