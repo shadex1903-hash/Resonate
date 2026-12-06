@@ -419,8 +419,8 @@ exports.updateRoomCapacity = onCall(async (request) => {
     if (data.ownerUid !== uid) {
       throw new HttpsError('permission-denied', 'Only the room creator can change capacity.');
     }
-    if (data.roomType === 'alpha' || data.isSystemRoom === true) {
-      throw new HttpsError('failed-precondition', 'Alpha room capacity is fixed.');
+    if (data.roomType !== 'private' || data.isSystemRoom === true) {
+      throw new HttpsError('failed-precondition', 'Only private room creators can change capacity.');
     }
     const count = Number(data.participantCount || 0);
     if (capacity < count) {
