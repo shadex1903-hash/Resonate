@@ -256,13 +256,45 @@ class _RoomPreviewCard extends StatelessWidget {
           ]),
           const SizedBox(height: 12),
           Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
+            builder: (context, snapshot) {
+              final members = snapshot.data?.docs ?? const [];
+              return Row(children: [
+                for (final member in members.take(5))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 5),
+                    child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      future: FirebaseFirestore.instance.collection('users').doc(member.id).get(),
+                      builder: (context, profile) {
+                        final user = profile.data?.data();
+                        final url = user?['profileImageUrl'] as String? ?? user?['photoUrl'] as String?;
+                        return CircleAvatar(
+                          radius: 17,
+                          backgroundColor: Colors.black26,
+                          backgroundImage: url == null || url.isEmpty ? null : NetworkImage(url),
+                          child: url == null || url.isEmpty ? const Icon(Icons.person, color: Colors.white70, size: 17) : null,
+                        );
+                      },
+                    ),
+                  ),
+                if (members.length > 5)
+                  CircleAvatar(radius: 17, backgroundColor: Colors.black38, child: Text('+${members.length - 5}', style: const TextStyle(color: Colors.white, fontSize: 11))),
+                const Spacer(),
+                if (data['videoChat'] == true)
+                  const Icon(Icons.videocam, color: Colors.white, size: 19),
+                if (data['isLocked'] == true)
+                  const Padding(padding: EdgeInsets.only(left: 7), child: Icon(Icons.lock, color: Colors.white, size: 17)),
+              ]);
+            },
+          ),
+          const SizedBox(height: 12),
           Row(children: [
             Icon(isAlpha ? Icons.public : Icons.lock_outline, color: Colors.white),
             const SizedBox(width: 8),
-            Text(isAlpha ? 'Sürekli açık ALPHA odası' : '${data['category'] ?? 'Özel oda'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-            const Spacer(),
-            FilledButton(onPressed: count >= capacity ? null : onJoin, child: const Text('Katıl')),
+            Expanded(child: Text(isAlpha ? 'Sürekli açık ALPHA odası' : '${data['category'] ?? 'Özel oda'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+            FilledButton(onPressed: count >= capacity || data['isLocked'] == true ? null : onJoin, child: const Text('Katıl')),
           ]),
         ]),
       ),
