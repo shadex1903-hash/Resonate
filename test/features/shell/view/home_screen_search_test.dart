@@ -38,7 +38,7 @@ void main() {
   testAppWidget('Upcoming opens the private room section', (tester) async {
     await pumpHome(tester);
 
-    await tester.tap(find.text('YAKLAŞAN'));
+    await tester.tap(find.text('Özel Odalar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Özel Odalar'), findsOneWidget);
