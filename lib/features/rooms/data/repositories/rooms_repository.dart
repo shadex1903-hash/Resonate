@@ -379,6 +379,23 @@ class RoomsRepository {
     });
   }
 
+  Future<void> updateRoomCapacity({
+    required String roomId,
+    required int capacity,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required to change room capacity.');
+    }
+    if (capacity < 2 || capacity > 12) {
+      throw ArgumentError.value(capacity, 'capacity', 'Must be between 2 and 12.');
+    }
+    await functions.httpsCallable('updateRoomCapacity').call({
+      'roomId': roomId,
+      'capacity': capacity,
+    });
+  }
+
   Future<void> setRoomLock({required String roomId, required bool locked}) async {
     final functions = _firebaseFunctions;
     if (functions == null) {
