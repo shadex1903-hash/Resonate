@@ -404,10 +404,13 @@ exports.expireRoomTimers = onSchedule({
         room.roomType === 'alpha' || room.roomType === 'private' ||
         room.isPrivate === true || room.isSystemRoom === true;
       if (kickOnExpiry) {
-        const count = Number(room.participantCount || 1);
+        const count = Number(room.participantCount || 0);
+        const permanentAlpha = room.roomType === 'alpha' || room.isSystemRoom === true;
         tx.delete(doc.ref);
         tx.update(roomRef, {
-          participantCount: Math.max(1, count - 1),
+          participantCount: permanentAlpha
+            ? Math.max(0, count - 1)
+            : Math.max(1, count - 1),
           updatedAt: FieldValue.serverTimestamp(),
         });
         shouldDisconnect = true;
