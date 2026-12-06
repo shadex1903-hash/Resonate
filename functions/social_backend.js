@@ -1543,3 +1543,109 @@ exports.deleteFriendRequest = onCall(async (request) => {
   });
   return { deleted: true };
 });
+
+
+// TikTok-style short video posts and Instagram-style 24-hour stories.
+exports.publishShortVideo = onCall(async (request) => {
+  const uid = uidOf(request);
+  const data = request.data || {};
+  const mediaUrl = required(data.mediaUrl, 'mediaUrl', 2048);
+  const caption = typeof data.caption === 'string' ? data.caption.trim().slice(0, 500) : '';
+  const postId = required(data.postId, 'postId', 150);
+  if (!mediaUrl.startsWith('https://firebasestorage.googleapis.com/') ||
+      !mediaUrl.includes('/o/shortVideos%2F' + uid + '%2F')) {
+    throw new HttpsError('permission-denied', 'Video must be uploaded to your own Resonate storage path.');
+  }
+  const profile = await user(uid).get();
+  const userData = profile.data() || {};
+  const ref = db.collection('videoPosts').doc(postId);
+  await ref.create({
+    uid, mediaUrl, caption,
+    authorName: userData.displayName || userData.username || 'ALPHA kullanıcısı',
+    username: userData.username || '',
+    avatarUrl: userData.photoUrl || userData.profileImageUrl || '',
+    likesCount: 0, viewsCount: 0, commentsCount: 0,
+    createdAt: FieldValue.serverTimestamp(), status: 'published',
+  });
+  return { postId };
+});
+
+exports.toggleShortVideoLike = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const ref = db.collection('videoPosts').doc(postId);
+  const likeRef = ref.collection('likes').doc(uid);
+  const liked = await db.runTransaction(async (tx) => {
+    const post = await tx.get(ref);
+    if (!post.exists || post.data().status !== 'published') {
+      throw new HttpsError('not-found', 'Video bulunamadı.');
+    }
+    const like = await tx.get(likeRef);
+    if (like.exists) {
+      tx.delete(likeRef);
+      tx.update(ref, { likesCount: FieldValue.increment(-1) });
+      return false;
+    }
+    tx.create(likeRef, { uid, createdAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { likesCount: FieldValue.increment(1) });
+    return true;
+  });
+  return { liked };
+});
+
+exports.recordShortVideoView = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const ref = db.collection('videoPosts').doc(postId);
+  const viewRef = ref.collection('views').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const post = await tx.get(ref);
+    if (!post.exists || post.data().status !== 'published') return;
+    const view = await tx.get(viewRef);
+    if (!view.exists) {
+      tx.create(viewRef, { uid, createdAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { viewsCount: FieldValue.increment(1) });
+    }
+  });
+  return { recorded: true };
+});
+
+exports.publishSocialStory = onCall(async (request) => {
+  const uid = uidOf(request);
+  const data = request.data || {};
+  const mediaUrl = required(data.mediaUrl, 'mediaUrl', 2048);
+  const mediaType = data.mediaType === 'video' ? 'video' : 'image';
+  const storyId = required(data.storyId, 'storyId', 150);
+  if (!mediaUrl.startsWith('https://firebasestorage.googleapis.com/') ||
+      !mediaUrl.includes('/o/socialStories%2F' + uid + '%2F')) {
+    throw new HttpsError('permission-denied', 'Story media must belong to the current user.');
+  }
+  const profile = await user(uid).get();
+  const userData = profile.data() || {};
+  const now = Timestamp.now();
+  await db.collection('socialStories').doc(storyId).create({
+    uid, mediaUrl, mediaType,
+    caption: typeof data.caption === 'string' ? data.caption.trim().slice(0, 180) : '',
+    authorName: userData.displayName || userData.username || 'ALPHA kullanıcısı',
+    username: userData.username || '',
+    avatarUrl: userData.photoUrl || userData.profileImageUrl || '',
+    createdAt: FieldValue.serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(now.toMillis() + 24 * 60 * 60 * 1000),
+  });
+  return { storyId };
+});
+
+exports.recordSocialStoryView = onCall(async (request) => {
+  const uid = uidOf(request);
+  const storyId = required(request.data?.storyId, 'storyId', 150);
+  const ref = db.collection('socialStories').doc(storyId);
+  const viewerRef = ref.collection('views').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const story = await tx.get(ref);
+    if (!story.exists || story.data().expiresAt?.toMillis() <= Date.now()) return;
+    if (story.data().uid === uid) return;
+    const viewer = await tx.get(viewerRef);
+    if (!viewer.exists) tx.create(viewerRef, { uid, viewedAt: FieldValue.serverTimestamp() });
+  });
+  return { recorded: true };
+});
