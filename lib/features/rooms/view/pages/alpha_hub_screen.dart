@@ -338,24 +338,219 @@ class _RoomPreviewCard extends StatelessWidget {
 
 class _MiniGameStrip extends StatelessWidget {
   const _MiniGameStrip();
+
   @override
   Widget build(BuildContext context) => Row(children: [
-    Expanded(child: _MiniGameButton(icon: Icons.casino, title: 'Şans Çarkı', onTap: () => _showGame(context, 'Şans Çarkı'))),
+    Expanded(child: _MiniGameButton(
+      icon: Icons.casino,
+      title: 'Şans Çarkı',
+      subtitle: '1 Altın · 0–3 Altın ödül',
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF242424),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (_) => const _WheelGameSheet(),
+      ),
+    )),
     const SizedBox(width: 10),
-    Expanded(child: _MiniGameButton(icon: Icons.grid_view_rounded, title: 'Mayın Tarlası', onTap: () => _showGame(context, 'Mayın Tarlası'))),
+    Expanded(child: _MiniGameButton(
+      icon: Icons.grid_view_rounded,
+      title: 'Mayın Tarlası',
+      subtitle: '1 Altın · güvenli kutuları aç',
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF242424),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (_) => const _MinesGameSheet(),
+      ),
+    )),
   ]);
-  void _showGame(BuildContext context, String title) => showDialog<void>(context: context, builder: (_) => AlertDialog(
-    title: Text(title), content: const Text('Mini oyun ekranı hazır. Altınla oynama ve ödül kuralları sunucu tarafında tanımlanmadan bakiye işlemi yapılmaz.'),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat'))],
-  ));
 }
 
 class _MiniGameButton extends StatelessWidget {
-  const _MiniGameButton({required this.icon, required this.title, required this.onTap});
-  final IconData icon; final String title; final VoidCallback onTap;
+  const _MiniGameButton({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16), child: Container(
-    padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF303030), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
-    child: Row(children: [Icon(icon, color: Colors.amber), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))]),
-  ));
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: const Color(0xFF303030), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+      child: Row(children: [
+        Icon(icon, color: Colors.amber, size: 28),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        ])),
+      ]),
+    ),
+  );
+}
+
+class _WheelGameSheet extends StatefulWidget {
+  const _WheelGameSheet();
+
+  @override
+  State<_WheelGameSheet> createState() => _WheelGameSheetState();
+}
+
+class _WheelGameSheetState extends State<_WheelGameSheet> {
+  bool _busy = false;
+  int? _reward;
+  String? _error;
+
+  Future<void> _spin() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; _reward = null; });
+    try {
+      final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() => _reward = (data['rewardGold'] as num?)?.toInt() ?? 0);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Şans Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      const Icon(Icons.casino, color: Colors.amber, size: 88),
+      const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+      if (_reward != null) Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(_reward == 0 ? 'Bu kez ödül çıkmadı.' : 'Tebrikler! $_reward Altın kazandın.', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
+      ),
+      if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+      const SizedBox(height: 18),
+      SizedBox(width: double.infinity, child: FilledButton(
+        onPressed: _busy ? null : _spin,
+        child: _busy ? const CircularProgressIndicator() : const Text('1 Altın karşılığında çevir'),
+      )),
+    ]),
+  );
+}
+
+class _MinesGameSheet extends StatefulWidget {
+  const _MinesGameSheet();
+
+  @override
+  State<_MinesGameSheet> createState() => _MinesGameSheetState();
+}
+
+class _MinesGameSheetState extends State<_MinesGameSheet> {
+  String? _sessionId;
+  final Set<int> _opened = {};
+  bool _busy = false;
+  bool _lost = false;
+  bool _finished = false;
+  int _reward = 0;
+  String? _error;
+
+  Future<void> _start() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await FirebaseFunctions.instance.httpsCallable('startGoldMinesGame').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() {
+        _sessionId = data['sessionId'] as String;
+        _opened.clear(); _lost = false; _finished = false; _reward = 0;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reveal(int index) async {
+    final session = _sessionId;
+    if (session == null || _busy || _lost || _finished || _opened.contains(index)) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await FirebaseFunctions.instance.httpsCallable('revealGoldMinesCell').call({'sessionId': session, 'index': index});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() {
+        _opened.add(index);
+        _lost = data['lost'] == true;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cashOut() async {
+    final session = _sessionId;
+    if (session == null || _busy || _lost || _finished || _opened.isEmpty) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await FirebaseFunctions.instance.httpsCallable('cashOutGoldMinesGame').call({'sessionId': session});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _finished = true; });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safeCount = _opened.length;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Mayın Tarlası', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('Oyun 1 Altın. 9 kutuda 2 mayın var. Güvenli kutuları aç ve istediğin anda ödülünü al.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 14),
+        if (_sessionId == null)
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _start, child: Text(_busy ? 'Hazırlanıyor...' : '1 Altın ile başla')))
+        else ...[
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 9, mainAxisSpacing: 9),
+            itemCount: 9,
+            itemBuilder: (context, index) {
+              final opened = _opened.contains(index);
+              return FilledButton(
+                onPressed: opened || _busy || _lost || _finished ? null : () => _reveal(index),
+                style: FilledButton.styleFrom(backgroundColor: opened ? (_lost && index == _opened.last ? Colors.red : Colors.green) : const Color(0xFF1255A6)),
+                child: Icon(opened ? (_lost && index == _opened.last ? Icons.warning : Icons.diamond) : Icons.question_mark, color: Colors.white, size: 26),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Text(_lost ? 'Mayına bastın. Oyun bitti.' : _finished ? 'Ödülün: $_reward Altın' : 'Güvenli kutu: $safeCount · Tahsil edilebilir ödül: ${const [0,1,1,2,3,5,8,12][safeCount]} Altın',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          if (!_lost && !_finished)
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy || safeCount == 0 ? null : _cashOut, child: const Text('Ödülü al'))),
+          if (_lost || _finished)
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _start, child: const Text('Yeni oyun'))),
+        ],
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+        if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: CircularProgressIndicator()),
+      ]),
+    );
+  }
 }
