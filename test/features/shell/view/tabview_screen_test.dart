@@ -1,3 +1,5 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/data/repositories/auth_repository.dart';
 import 'package:resonate/features/auth/model/auth_state.dart';
 import 'package:resonate/features/rooms/data/live_rooms.dart';
@@ -24,7 +27,7 @@ import 'package:resonate/utils/ui_sizes.dart';
 import '../../rooms/rooms_test_helpers.dart';
 import '../../stories/view/stories_test_helpers.dart';
 
-class StubTabView extends TabView {
+class _NoopFirebaseFunctions extends Fake implements FirebaseFunctions {}\n\nclass StubTabView extends TabView {
   StubTabView(this.initial);
 
   final int initial;
@@ -96,6 +99,8 @@ void main() {
           ),
         ),
         getStorageBoxProvider.overrideWithValue(storage),
+        firestoreProvider.overrideWithValue(FakeFirebaseFirestore()),
+        firebaseFunctionsProvider.overrideWithValue(_NoopFirebaseFunctions()),
         tabViewProvider.overrideWith(() => tabView),
         liveRoomsProvider.overrideWith(() => FakeLiveRooms()),
         upcomingRoomsProvider.overrideWith(FakeUpcomingRooms.new),
