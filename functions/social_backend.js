@@ -944,6 +944,9 @@ exports.claimRoomControl = onCall(async (request) => {
     if (!room.exists || room.data().status !== 'live' || !member.exists || !account.exists) {
       throw new HttpsError('permission-denied', 'Join the active room before claiming it.');
     }
+    if (room.data().roomType === 'alpha' || room.data().isSystemRoom === true) {
+      throw new HttpsError('failed-precondition', 'Alpha rooms do not have a room claimant.');
+    }
     if (room.data().roomControllerUid && room.data().roomControllerUid !== uid) {
       throw new HttpsError('already-exists', 'This room has already been claimed.');
     }
