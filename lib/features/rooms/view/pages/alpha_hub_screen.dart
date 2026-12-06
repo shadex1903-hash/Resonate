@@ -167,7 +167,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 24),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: () => Navigator.pop(sheetContext, (name: name.text.trim(), description: description.text.trim(), capacity: capacity, category: category, videoChat: videoChat, color: color)),
-                child: const Text('Odayı Oluştur · 25 / 15 Altın'),
+                child: const Text('Odayı Oluştur'),
               )),
             ]),
           ),
@@ -225,7 +225,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     children: [
                       const Text('ALPHA', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2)),
                       Text(
-                        _mainTab == 0 ? (_groupTab == 0 ? 'Canlı Topluluk' : 'Özel Alanlar') : 'Hızlı Odalar',
+                        _mainTab == 0 ? (_groupTab == 0 ? 'ALPHA Odalar' : 'Özel Odalar') : 'Hızlı Odalar',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
