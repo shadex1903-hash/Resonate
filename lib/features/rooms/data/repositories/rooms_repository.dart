@@ -266,8 +266,13 @@ class RoomsRepository {
       if (!room.exists || !participant.exists) return;
       final count = (room.data()?['participantCount'] as num?)?.toInt() ?? 1;
       transaction.delete(participantRef);
+      final roomData = room.data() ?? const <String, dynamic>{};
+      final isPermanentAlpha = roomData['roomType'] == 'alpha' ||
+          roomData['isSystemRoom'] == true;
       transaction.update(roomRef, {
-        'participantCount': count > 1 ? count - 1 : 1,
+        'participantCount': isPermanentAlpha
+            ? (count - 1).clamp(0, 100)
+            : (count > 1 ? count - 1 : 1),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });
