@@ -18,7 +18,7 @@ class WalletBalanceBadge extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Material(
-            color: const Color(0xFFEAF1FF),
+            color: const Color(0xFF142B49),
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
               onTap: onTap,
@@ -54,7 +54,7 @@ class _WalletAmount extends StatelessWidget {
     children: [
       Text(icon, style: const TextStyle(fontSize: 15)),
       const SizedBox(width: 6),
-      Text(value.toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF172F42))),
+      Text(value.toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
     ],
   );
 }
