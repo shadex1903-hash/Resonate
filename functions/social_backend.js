@@ -960,6 +960,35 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
 });
 
 
+
+exports.toggleRoomParticipantLike = onCall(async (request) => {
+  const uid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const targetUid = required(request.data?.targetUid, 'targetUid', 150);
+  if (uid === targetUid) throw new HttpsError('invalid-argument', 'You cannot like yourself.');
+  const roomRef = db.collection('rooms').doc(roomId);
+  const actorRef = roomRef.collection('participants').doc(uid);
+  const targetRef = roomRef.collection('participants').doc(targetUid);
+  const likeRef = targetRef.collection('likes').doc(uid);
+  return db.runTransaction(async (tx) => {
+    const [room, actor, target, like] = await Promise.all([
+      tx.get(roomRef), tx.get(actorRef), tx.get(targetRef), tx.get(likeRef),
+    ]);
+    if (!room.exists || room.data().status !== 'live' || !actor.exists || !target.exists) {
+      throw new HttpsError('permission-denied', 'Both users must be in the same active room.');
+    }
+    const count = Number(target.data().likesCount || 0);
+    if (like.exists) {
+      tx.delete(likeRef);
+      tx.update(targetRef, { likesCount: Math.max(0, count - 1), updatedAt: FieldValue.serverTimestamp() });
+      return { liked: false, likesCount: Math.max(0, count - 1) };
+    }
+    tx.create(likeRef, { uid, createdAt: FieldValue.serverTimestamp() });
+    tx.update(targetRef, { likesCount: count + 1, updatedAt: FieldValue.serverTimestamp() });
+    return { liked: true, likesCount: count + 1 };
+  });
+});
+
 exports.claimRoomControl = onCall(async (request) => {
   const uid = uidOf(request);
   const roomId = required(request.data?.roomId, 'roomId', 150);
