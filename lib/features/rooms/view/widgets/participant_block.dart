@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,14 @@ class _FocusedMenuItemData {
 Stream<DocumentSnapshot<Map<String, dynamic>>>? _participantDocumentStream(String roomId, String uid) {
   try {
     return FirebaseFirestore.instance.collection('rooms').doc(roomId).collection('participants').doc(uid).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomControlDocumentStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('rooms').doc(roomId).snapshots();
   } on FirebaseException {
     return null;
   }
@@ -101,8 +111,18 @@ class ParticipantBlock extends ConsumerWidget {
   List<FocusedMenuItem> _menuItems(
     BuildContext context,
     WidgetRef ref,
-    Participant me,
-  ) {
+    Participant me, {
+    required bool canControlRoom,
+  }) {
+    if (canControlRoom && !participant.isAdmin) {
+      final muted = !participant.isMicOn;
+      return _makeItems(context, [
+        _FocusedMenuItemData(
+          muted ? 'Mikrofonu aç' : 'Mikrofonu kapat',
+          () => _setRoomMute(context, ref, muted),
+        ),
+      ]);
+    }
     if ((!me.isAdmin && !me.isModerator) || participant.isAdmin) return [];
     final notifier = ref.read(roomSessionProvider(room).notifier);
 
@@ -188,10 +208,6 @@ class ParticipantBlock extends ConsumerWidget {
     if (me == null) return const SizedBox.shrink();
 
     final avatarUrl = resolveAvatarUrl(ref, participant.dpUrl);
-    final canOpenMenu =
-        (me.isAdmin || (me.isModerator && !participant.isModerator)) &&
-        !participant.isAdmin;
-
     final card = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: () => showUserProfileCard(
@@ -207,34 +223,78 @@ class ParticipantBlock extends ConsumerWidget {
           final gift = participant.isSpeaker && data?['activeGift'] is Map
               ? Map<String, dynamic>.from(data!['activeGift'] as Map)
               : null;
-          return _card(context, giftEmoji: gift?['emoji'] as String?);
+          final expiry = data?['speakerExpiresAt'];
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _card(context, giftEmoji: gift?['emoji'] as String?),
+              if (participant.isSpeaker && expiry is Timestamp)
+                Positioned(
+                  top: -6,
+                  right: -6,
+                  child: _ParticipantCountdown(expiresAt: expiry.toDate()),
+                ),
+            ],
+          );
         },
       ),
     );
 
-    if (!canOpenMenu) return card;
-
-    return FocusedMenuHolder(
-      onPressed: () {},
-      menuItemExtent: MediaQuery.textScalerOf(context).scale(UiSizes.height_45),
-      menuWidth: MediaQuery.sizeOf(context).width * 0.62,
-      menuBoxDecoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary,
-        borderRadius: BorderRadius.circular(5.0),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary,
-          width: UiSizes.width_1,
-        ),
-      ),
-      duration: const Duration(milliseconds: 100),
-      animateMenuItems: true,
-      blurBackgroundColor: Theme.of(
-        context,
-      ).colorScheme.surface.withValues(alpha: 0.54),
-      menuItems: _menuItems(context, ref, me),
-      openWithTap: true,
-      child: card,
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _roomControlDocumentStream(room.id),
+      builder: (context, roomSnapshot) {
+        final roomData = roomSnapshot.data?.data();
+        final canControlRoom = roomData?['roomControllerUid'] == me.uid;
+        final canModerate =
+            (me.isAdmin || (me.isModerator && !participant.isModerator)) &&
+            !participant.isAdmin;
+        if (!canModerate && !canControlRoom) return card;
+        return FocusedMenuHolder(
+          onPressed: () {},
+          menuItemExtent: MediaQuery.textScalerOf(context).scale(UiSizes.height_45),
+          menuWidth: MediaQuery.sizeOf(context).width * 0.62,
+          menuBoxDecoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary,
+            borderRadius: BorderRadius.circular(5.0),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary,
+              width: UiSizes.width_1,
+            ),
+          ),
+          duration: const Duration(milliseconds: 100),
+          animateMenuItems: true,
+          blurBackgroundColor: Theme.of(
+            context,
+          ).colorScheme.surface.withValues(alpha: 0.54),
+          menuItems: _menuItems(context, ref, me, canControlRoom: canControlRoom),
+          openWithTap: true,
+          child: card,
+        );
+      },
     );
+  }
+
+  Future<void> _setRoomMute(
+    BuildContext context,
+    WidgetRef ref,
+    bool muted,
+  ) async {
+    try {
+      await ref.read(roomsRepositoryProvider).setRoomParticipantMute(
+        roomId: room.id,
+        targetUid: participant.uid,
+        muted: muted,
+      );
+      if (context.mounted) {
+        customSnackbar(
+          muted ? 'Mikrofon kapatıldı' : 'Mikrofon açıldı',
+          muted ? '${participant.name} susturuldu.' : '${participant.name} için susturma kaldırıldı.',
+          LogType.success,
+        );
+      }
+    } catch (error) {
+      if (context.mounted) customSnackbar('İşlem başarısız', error.toString(), LogType.error);
+    }
   }
 
   Widget _card(BuildContext context, {String? giftEmoji}) => SessionParticipantCard(
@@ -247,4 +307,65 @@ class ParticipantBlock extends ConsumerWidget {
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
   );
+}
+
+class _ParticipantCountdown extends StatefulWidget {
+  const _ParticipantCountdown({required this.expiresAt});
+  final DateTime expiresAt;
+
+  @override
+  State<_ParticipantCountdown> createState() => _ParticipantCountdownState();
+}
+
+class _ParticipantCountdownState extends State<_ParticipantCountdown> {
+  Timer? _timer;
+  late DateTime _now;
+
+  @override
+  void initState() {
+    super.initState();
+    _now = DateTime.now();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ParticipantCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiresAt != widget.expiresAt) {
+      _now = DateTime.now();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = widget.expiresAt.difference(_now).inSeconds.clamp(0, 86400);
+    final minutes = (remaining ~/ 60).toString().padLeft(2, '0');
+    final seconds = (remaining % 60).toString().padLeft(2, '0');
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: remaining <= 30 ? Colors.red.shade700 : Colors.black87,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white70, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        child: Text(
+          '$minutes:$seconds',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
 }
