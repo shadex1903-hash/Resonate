@@ -1,30 +1,26 @@
 import 'package:resonate/utils/dev_log.dart';
 
-import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate/features/friends/view/widgets/pair_chat_dialog.dart';
-import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
-import 'package:resonate/features/settings/data/call_reliability.dart';
-import 'package:resonate/features/settings/data/feature_flags.dart';
-import 'package:resonate/features/settings/model/app_feature.dart';
+import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
+import 'package:resonate/features/friends/view/pages/friends_page.dart';
+import 'package:resonate/features/profile/view/pages/profile_page.dart';
+import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
+import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
-import 'package:resonate/features/shell/view/widgets/profile_avatar.dart';
 import 'package:resonate/features/shell/viewmodel/tabview_notifier.dart';
 import 'package:resonate/features/stories/view/pages/explore_page.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 import 'package:resonate/routes/route_paths.dart';
-import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/utils/utils.dart';
 
-// Asked at most once per install; Settings keeps offering it afterwards.
 const String _callReliabilityAskedKey = 'callReliabilityAsked';
 
 class TabViewScreen extends ConsumerStatefulWidget {
@@ -36,6 +32,7 @@ class TabViewScreen extends ConsumerStatefulWidget {
 
 class _TabViewScreenState extends ConsumerState<TabViewScreen> {
   bool _isRoomCreating = false;
+  int _selectedBottomTab = 0;
 
   @override
   void initState() {
@@ -43,14 +40,6 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerCallReliability());
   }
 
-  // Incoming calls ride a push, and Android stops delivering promptly once it
-  // puts the app to sleep, so a call after a long idle arrives as a silent
-  // notification instead of ringing. The exemption is what fixes that, and
-  // Android never offers it on its own: the app has to fire
-  // ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which is what opens Android's
-  // own "Allow ... to run in the background?" dialog. Asked once, here rather
-  // than at launch, because it only matters to a signed-in user who can be
-  // called; Settings keeps offering it afterwards.
   Future<void> _offerCallReliability() async {
     final box = ref.read(getStorageBoxProvider);
     if (box.read<bool>(_callReliabilityAskedKey) ?? false) return;
@@ -60,188 +49,138 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
     await ref.read(requestCallReliabilityProvider)();
   }
 
-  Future<void> _onDonePressed(BuildContext context) async {
-    final index = ref.read(tabViewProvider);
+  Future<void> _openPage(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (mounted) setState(() => _selectedBottomTab = 0);
+  }
+
+  Future<void> _selectTab(int index) async {
     if (index == 2) {
-      if (_isRoomCreating) return;
-      setState(() => _isRoomCreating = true);
-      try {
-        final room = await createRoomFormKey.currentState?.submit();
-        if (!context.mounted) return;
-        if (room != null) {
-          await openRoomSheet(context, room);
-        }
-        ref.read(tabViewProvider.notifier).setIndex(0);
-        if (createRoomFormKey.currentState?.isScheduled ?? false) {
-          isLiveSelected = false;
-        }
-      } catch (e) {
-        log('Room creation error: $e');
-        if (context.mounted) {
-          customSnackbar(
-            AppLocalizations.of(context)!.error,
-            '${AppLocalizations.of(context)!.failedToCreateRoom}: $e',
-            LogType.error,
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isRoomCreating = false);
+      setState(() => _selectedBottomTab = index);
+      await _openPage(const PairChatHubPage());
+      return;
+    }
+    if (index == 4) {
+      setState(() => _selectedBottomTab = index);
+      await _openPage(const FriendsPage());
+      return;
+    }
+    if (index == 5) {
+      setState(() => _selectedBottomTab = index);
+      await _openPage(ProfilePage());
+      return;
+    }
+    setState(() => _selectedBottomTab = index);
+    ref.read(tabViewProvider.notifier).setIndex(0);
+  }
+
+  Future<void> _createStandardRoom() async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    if (!user.isEmailVerified) {
+      AppUtils.showDialog(
+        context: context,
+        title: AppLocalizations.of(context)!.emailVerificationRequired,
+        middleText: AppLocalizations.of(context)!.emailVerificationMessage,
+        onFirstBtnPressed: () {
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          router.push(RoutePaths.emailVerification);
+        },
+        onSecondBtnPressed: () => Navigator.of(context).pop(),
+        firstBtnText: AppLocalizations.of(context)!.verify,
+      );
+      return;
+    }
+    ref.read(tabViewProvider.notifier).setIndex(2);
+  }
+
+  Future<void> _onDonePressed(BuildContext context) async {
+    if (_isRoomCreating) return;
+    setState(() => _isRoomCreating = true);
+    try {
+      final room = await createRoomFormKey.currentState?.submit();
+      if (!context.mounted) return;
+      if (room != null) await openRoomSheet(context, room);
+      ref.read(tabViewProvider.notifier).setIndex(0);
+      setState(() => _selectedBottomTab = 0);
+    } catch (error) {
+      log('Room creation error: $error');
+      if (context.mounted) {
+        customSnackbar(
+          AppLocalizations.of(context)!.error,
+          '${AppLocalizations.of(context)!.failedToCreateRoom}: $error',
+          LogType.error,
+        );
       }
-    } else {
-      context.push(RoutePaths.createStoryScreen);
+    } finally {
+      if (mounted) setState(() => _isRoomCreating = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final index = ref.watch(tabViewProvider);
+    final internalIndex = ref.watch(tabViewProvider);
+    final selected = internalIndex == 2 ? 0 : _selectedBottomTab;
     return PopScope(
-      canPop: index == 0,
+      canPop: selected == 0 && internalIndex != 2,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         ref.read(tabViewProvider.notifier).setIndex(0);
+        setState(() => _selectedBottomTab = 0);
       },
       child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: UiSizes.size_56,
-          automaticallyImplyLeading: false,
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: UiSizes.width_35,
-                height: UiSizes.height_35,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(11),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF39C7FF), Color(0xFF7138FF)],
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x557138FF),
-                      blurRadius: 14,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.graphic_eq_rounded,
-                  color: Colors.white,
-                  size: 23,
-                ),
-              ),
-              SizedBox(width: UiSizes.width_10),
-              Text(
-                'ALPHA',
-                style: TextStyle(
-                  fontSize: UiSizes.size_23,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-          centerTitle: false,
-          actions: [profileAvatar(context)],
-        ),
-        floatingActionButton: (index == 0)
-            ? SpeedDial(
-                icon: Icons.add_call,
-                childrenButtonSize: Size(UiSizes.width_56, UiSizes.height_56),
-                activeIcon: Icons.close,
-                elevation: 8.0,
-                spacing: 10,
-                spaceBetweenChildren: 6,
-                animationCurve: Curves.elasticInOut,
-                children: [
-                  SpeedDialChild(
-                    child: Icon(Icons.multitrack_audio, size: UiSizes.size_24),
-                    label: AppLocalizations.of(context)!.audioRoom,
-                    labelStyle: TextStyle(fontSize: UiSizes.size_14),
-                    onTap: () async {
-                      final user = ref.read(currentUserProvider);
-                      if (user == null) return;
-                      if (user.isEmailVerified) {
-                        ref.read(tabViewProvider.notifier).setIndex(2);
-                        return;
-                      }
-                      AppUtils.showDialog(
-                        context: context,
-                        title: AppLocalizations.of(
-                          context,
-                        )!.emailVerificationRequired,
-                        middleText: AppLocalizations.of(
-                          context,
-                        )!.emailVerificationMessage,
-                        onFirstBtnPressed: () {
-                          final router = GoRouter.of(context);
-                          Navigator.of(context).pop();
-                          router.push(RoutePaths.emailVerification);
-                        },
-                        onSecondBtnPressed: () => Navigator.of(context).pop(),
-                        firstBtnText: AppLocalizations.of(context)!.verify,
-                      );
-                    },
-                  ),
-                  if (ref.watch(featureEnabledProvider(AppFeature.pairChat)))
-                    SpeedDialChild(
-                      child: Icon(
-                        Icons.people_alt_rounded,
-                        size: UiSizes.size_24,
-                      ),
-                      label: AppLocalizations.of(context)!.pairChat,
-                      labelStyle: TextStyle(fontSize: UiSizes.size_14),
-                      onTap: () => showPairChatDialog(context),
-                    ),
-                ],
-              )
-            : FloatingActionButton(
-                shape: const CircleBorder(),
-                onPressed: _isRoomCreating
-                    ? null
-                    : () => _onDonePressed(context),
-                child: _isRoomCreating
-                    ? SizedBox(
-                        width: UiSizes.width_25,
-                        height: UiSizes.height_24_6,
-                        child: CircularProgressIndicator(
-                          color: Theme.of(context).colorScheme.onPrimary,
-                          strokeWidth: UiSizes.width_2,
-                        ),
-                      )
-                    : Icon(
-                        index == 2 ? Icons.done : Icons.audiotrack_rounded,
-                        size: UiSizes.size_24,
-                      ),
-              ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        bottomNavigationBar: AnimatedBottomNavigationBar(
-          height: UiSizes.size_56,
-          activeColor: const Color(0xFFB68CFF),
-          backgroundColor: const Color(0xFF090D25),
-          inactiveColor: const Color(0xFF8995C2),
-          splashRadius: 0,
-          shadow: const Shadow(color: Colors.transparent),
-          iconSize: UiSizes.size_30,
-          icons: const [Icons.home_rounded, Icons.search],
-          leftCornerRadius: 30.0,
-          rightCornerRadius: 30.0,
-          notchMargin: UiSizes.size_8,
-          activeIndex: index,
-          gapLocation: GapLocation.center,
-          notchSmoothness: NotchSmoothness.defaultEdge,
-          borderWidth: 0.0,
-          borderColor: Colors.transparent,
-          onTap: (i) => ref.read(tabViewProvider.notifier).setIndex(i),
-        ),
-        body: (index == 0)
-            ? const HomeScreen()
-            : (index == 2)
+        body: internalIndex == 2
             ? CreateRoomPage()
-            : const ExplorePage(),
+            : switch (_selectedBottomTab) {
+                0 => const HomeScreen(initialTab: 0),
+                1 => const ExplorePage(),
+                3 => const HomeScreen(initialTab: 1),
+                _ => const HomeScreen(initialTab: 0),
+              },
+        floatingActionButton: internalIndex == 2
+            ? FloatingActionButton(
+                onPressed: _isRoomCreating ? null : () => _onDonePressed(context),
+                child: _isRoomCreating
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.check),
+              )
+            : (_selectedBottomTab == 0 || _selectedBottomTab == 3)
+                ? SpeedDial(
+                    icon: Icons.add,
+                    activeIcon: Icons.close,
+                    children: [
+                      SpeedDialChild(
+                        child: const Icon(Icons.multitrack_audio),
+                        label: 'Sesli oda oluştur',
+                        onTap: _createStandardRoom,
+                      ),
+                      SpeedDialChild(
+                        child: const Icon(Icons.auto_stories),
+                        label: 'Hikâye oluştur',
+                        onTap: () => context.push(RoutePaths.createStoryScreen),
+                      ),
+                    ],
+                  )
+                : null,
+        bottomNavigationBar: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          currentIndex: selected,
+          onTap: _selectTab,
+          backgroundColor: const Color(0xFFF2EDE8),
+          selectedItemColor: const Color(0xFF18BBD8),
+          unselectedItemColor: const Color(0xFF666666),
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.groups_rounded), label: 'Gruplar'),
+            BottomNavigationBarItem(icon: Icon(Icons.menu_rounded), label: 'Kanallar'),
+            BottomNavigationBarItem(icon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
+            BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
+            BottomNavigationBarItem(icon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
+            BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profil'),
+          ],
+        ),
       ),
     );
   }
