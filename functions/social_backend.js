@@ -1,5 +1,5 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
-const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
@@ -448,6 +448,21 @@ exports.expireRoomTimers = onSchedule({
     } catch (_) {}
   }
 });
+
+exports.releaseRoomControlOnLeave = onDocumentDeleted('rooms/{roomId}/participants/{uid}', async (event) => {
+  const { roomId, uid } = event.params;
+  const roomRef = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    if (!room.exists || room.data().roomControllerUid !== uid) return;
+    tx.update(roomRef, {
+      roomControllerUid: FieldValue.delete(),
+      roomControllerClaimedAt: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+});
+
 exports.clearRoomGiftWhenSpeakerDemoted = onDocumentUpdated('rooms/{roomId}/participants/{uid}', async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
