@@ -116,7 +116,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold))),
               const SizedBox(height: 8),
               const Center(child: Text(
-                'Ücretsiz üyelik: 25 Altın  ·  ALPHA Plus: 15 Altın',
+                'Oda oluşturma ücreti üyelik durumuna göre hesaplanır.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.amber, fontWeight: FontWeight.w700),
               )),
