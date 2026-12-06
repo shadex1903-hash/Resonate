@@ -31,6 +31,7 @@ import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/features/profile/view/pages/followers_screen.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/features/social/view/pages/wallet_store_page.dart';
+import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 import 'package:resonate/features/profile/view/pages/avatar_market_page.dart';
 
@@ -192,14 +193,51 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              ActivityAvatar(
-                imageUrl: imageUrl,
-                status: status,
-                radius: UiSizes.width_66,
-                dotSize: UiSizes.size_24,
-                backgroundColor: Theme.of(context).colorScheme.secondary,
-                badgeGlyph: worn?.icon,
-                badgeLabel: worn?.label(l10n),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  ActivityAvatar(
+                    imageUrl: imageUrl,
+                    status: status,
+                    radius: UiSizes.width_66,
+                    dotSize: UiSizes.size_24,
+                    backgroundColor: Theme.of(context).colorScheme.secondary,
+                    badgeGlyph: worn?.icon,
+                    badgeLabel: worn?.label(l10n),
+                  ),
+                  if (!_isCreator)
+                    StreamBuilder<Map<String, dynamic>?>(
+                      stream: ref.watch(firebaseSocialRepositoryProvider).watchMyEntitlements(),
+                      builder: (context, snapshot) {
+                        final id = snapshot.data?['equippedAvatarId']?.toString();
+                        const emojiById = {
+                          'avatar_neon': '🦹', 'avatar_royal': '👸',
+                          'avatar_flame': '🔥', 'avatar_shadow': '🥷',
+                          'avatar_ice': '❄️', 'avatar_mystic': '🧙',
+                          'avatar_rose': '💗', 'avatar_skull': '💀',
+                          'avatar_pop': '💃', 'avatar_street': '🧢',
+                          'avatar_cyber': '🤖', 'avatar_heart': '🐻',
+                          'avatar_dark': '🖤', 'avatar_gold': '🎭',
+                          'avatar_plus': '👑', 'avatar_legend': '🐉',
+                        };
+                        final emoji = emojiById[id];
+                        if (emoji == null) return const SizedBox.shrink();
+                        return IgnorePointer(
+                          child: Container(
+                            width: UiSizes.width_112,
+                            height: UiSizes.width_112,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF111827).withOpacity(.82),
+                              border: Border.all(color: const Color(0xFFFFB52E), width: 3),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(emoji, style: const TextStyle(fontSize: 54)),
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
               if (!_isCreator)
                 const Positioned(
