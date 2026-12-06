@@ -59,7 +59,7 @@ class ThemeModes {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFFEEF1FA),
+        backgroundColor: const Color(0xFFEAF3F7),
         selectedColor: const Color(0xFFDDF4FC),
         secondarySelectedColor: const Color(0xFFDDF4FC),
         labelStyle: const TextStyle(color: Color(0xFF344F60)),
@@ -136,10 +136,10 @@ class ThemeModes {
         ),
       ),
       textTheme: const TextTheme(
-        bodyLarge: TextStyle(color: Colors.black),
-        titleMedium: TextStyle(color: Colors.black54),
+        bodyLarge: TextStyle(color: Color(0xFF172F42)),
+        titleMedium: TextStyle(color: Color(0xFF607A8B)),
       ),
-      dividerTheme: const DividerThemeData(color: Colors.black54),
+      dividerTheme: const DividerThemeData(color: Color(0xFFD7EAF2), thickness: 0.8),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: theme.primaryColor,
