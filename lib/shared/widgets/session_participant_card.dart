@@ -27,6 +27,8 @@ class SessionParticipantCard extends ConsumerWidget {
     this.giftEmoji,
     this.speakerExpiresAt,
     this.privateRoomDesign = false,
+    this.likesCount = 0,
+    this.onLike,
   });
 
   final String uid;
@@ -47,6 +49,8 @@ class SessionParticipantCard extends ConsumerWidget {
 
   final DateTime? speakerExpiresAt;
   final bool privateRoomDesign;
+  final int likesCount;
+  final VoidCallback? onLike;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,6 +113,26 @@ class SessionParticipantCard extends ConsumerWidget {
               padding: const EdgeInsets.all(5),
               decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
               child: const Icon(Icons.more_horiz, color: Colors.black, size: 22),
+            ),
+          ),
+          Positioned(
+            right: 9,
+            bottom: 78,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: onLike,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.favorite, color: Color(0xFFFF526F), size: 16),
+                    const SizedBox(width: 4),
+                    Text('$likesCount', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
             ),
           ),
           Positioned(
