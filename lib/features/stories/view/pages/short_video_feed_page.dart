@@ -290,9 +290,12 @@ class _StoryBubble extends StatelessWidget {
         decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF8B5CF6), const Color(0xFFFF4D8D), _gold])),
         child: Container(
           padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: _navy, shape: BoxShape.circle),
-          child: ClipOval(child: imageUrl != null && imageUrl!.isNotEmpty
-              ? Image.network(imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white))
-              : const Icon(Icons.person, color: Colors.white)),
+          child: ClipOval(child: Stack(fit: StackFit.expand, children: [
+            imageUrl != null && imageUrl!.isNotEmpty
+                ? Image.network(imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white))
+                : const Icon(Icons.person, color: Colors.white),
+            if (isOwn) const Align(alignment: Alignment.bottomRight, child: CircleAvatar(radius: 10, backgroundColor: _cyan, child: Icon(Icons.add, color: _navy, size: 14))),
+          ])),
         ),
       ),
       const SizedBox(height: 5),
@@ -320,7 +323,9 @@ class _VideoPostCard extends StatelessWidget {
             : const Center(child: CircularProgressIndicator(color: _cyan))),
         Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.76)]))))),
         Positioned(right: 12, bottom: 28, child: Column(children: [
-          _Action(icon: Icons.favorite_rounded, label: 'Beğen', onTap: onLike, color: const Color(0xFFFF477E)),
+          _Action(icon: Icons.favorite_rounded, label: '${data['likesCount'] ?? 0}', onTap: onLike, color: const Color(0xFFFF477E)),
+          const SizedBox(height: 20),
+          _Action(icon: Icons.visibility_rounded, label: '${data['viewsCount'] ?? 0}', onTap: () {}, color: Colors.white70),
           const SizedBox(height: 20),
           _Action(icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, label: 'Ses', onTap: onToggleMute),
           const SizedBox(height: 20),
@@ -364,6 +369,7 @@ class _StoryViewerState extends State<_StoryViewer> {
   int _index = 0;
   VideoPlayerController? _controller;
   Timer? _storyTimer;
+  bool _advancing = false;
 
   @override
   void initState() {
@@ -381,7 +387,7 @@ class _StoryViewerState extends State<_StoryViewer> {
       final controller = VideoPlayerController.networkUrl(Uri.parse(data['mediaUrl'] as String));
       try {
         await controller.initialize();
-        await controller.setLooping(true);
+        await controller.setLooping(false);
         await controller.play();
         controller.addListener(_onVideoProgress);
         if (!mounted) { await controller.dispose(); return; }
@@ -400,10 +406,12 @@ class _StoryViewerState extends State<_StoryViewer> {
   }
 
   void _next() {
+    if (_advancing) return;
+    _advancing = true;
     _storyTimer?.cancel();
     if (_index + 1 >= widget.items.length) { Navigator.pop(context); return; }
     setState(() => _index++);
-    _loadCurrent();
+    _loadCurrent().whenComplete(() => _advancing = false);
   }
 
   @override
