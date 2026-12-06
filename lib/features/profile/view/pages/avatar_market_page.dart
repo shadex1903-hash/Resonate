@@ -119,7 +119,7 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
                                 ),
                                 Positioned(left: 0, right: 0, bottom: 0, child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
-                                  color: Colors.black.withValues(alpha: .55),
+                                  color: Colors.black.withOpacity(.55),
                                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                                     Text((avatar['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 2),
