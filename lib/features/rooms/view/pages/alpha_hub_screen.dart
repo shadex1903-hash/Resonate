@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
@@ -44,7 +45,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     if (_seeding) return;
     setState(() { _seeding = true; _seedError = null; });
     try {
-      await FirebaseFunctions.instance.httpsCallable('ensureAlphaRooms').call();
+      await ref.read(firebaseFunctionsProvider).httpsCallable('ensureAlphaRooms').call();
     } catch (error) {
       if (mounted) setState(() => _seedError = error.toString());
     } finally {
@@ -53,7 +54,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> get _roomStream =>
-      FirebaseFirestore.instance.collection('rooms').where('status', isEqualTo: 'live').snapshots();
+      ref.read(firestoreProvider).collection('rooms').where('status', isEqualTo: 'live').snapshots();
 
   Future<void> _join(String id) async {
     try {
@@ -225,7 +226,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
+                  stream: ref.read(firestoreProvider).collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
                   builder: (context, snapshot) {
                     final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
                     return Container(
