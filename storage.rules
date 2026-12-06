@@ -7,8 +7,7 @@ service firebase.storage {
         request.auth.uid == uid &&
         request.resource.size < 5 * 1024 * 1024 &&
         request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null &&
-        request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     match /stories/{uid}/{storyId}/{fileName=**} {
@@ -20,8 +19,6 @@ service firebase.storage {
          request.resource.contentType.matches('audio/.*'));
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
-  }
-}
 
     match /shortVideos/{uid}/{fileName=**} {
       allow read: if request.auth != null;
