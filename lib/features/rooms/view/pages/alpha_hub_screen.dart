@@ -3,7 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate/features/friends/view/widgets/pair_chat_dialog.dart';
+import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
@@ -172,7 +172,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 const Spacer(),
                 Text(_mainTab == 0 ? 'Grup Sohbet' : 'Odalar', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
                 const Spacer(),
-                IconButton(onPressed: () => showPairChatDialog(context), icon: const Icon(Icons.phone_android, color: Colors.white)),
+                IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())), icon: const Icon(Icons.phone_android, color: Colors.white)),
               ]),
               const SizedBox(height: 10),
               SegmentedButton<int>(
