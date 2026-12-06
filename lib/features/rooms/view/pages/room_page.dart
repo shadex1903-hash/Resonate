@@ -370,6 +370,8 @@ class _Footer extends ConsumerWidget {
       builder: (context, roomSnapshot) {
         final roomData = roomSnapshot.data?.data();
         final controllerUid = roomData?['roomControllerUid'] as String?;
+        final isAlphaRoom = roomData?['roomType'] == 'alpha' ||
+            roomData?['isSystemRoom'] == true;
         return Align(
           alignment: Alignment.bottomCenter,
           child: Column(
@@ -402,7 +404,7 @@ class _Footer extends ConsumerWidget {
                     },
                   ),
                 ),
-              if (controllerUid == null || controllerUid.isEmpty)
+              if (!isAlphaRoom && (controllerUid == null || controllerUid.isEmpty))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: FilledButton.icon(
@@ -420,7 +422,7 @@ class _Footer extends ConsumerWidget {
                     },
                   ),
                 )
-              else if (controllerUid == state.me.uid)
+              else if (!isAlphaRoom && controllerUid == state.me.uid)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text('Oda kontrolü sende · Katılımcıları susturabilirsin'),
