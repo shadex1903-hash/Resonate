@@ -157,6 +157,16 @@ class CustomAppBarLiveRoom extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        Text(
+          'ALPHA',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
+            fontSize: UiSizes.size_20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        SizedBox(width: UiSizes.width_20),
         GestureDetector(
           onTap: () => onTabSelected(true),
           child: Text(
