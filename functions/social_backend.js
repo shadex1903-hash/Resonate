@@ -796,9 +796,9 @@ async function matchRandomPairRequest(requestId) {
       if (!freshRequest.exists || !freshOther.exists) return false;
       const a = freshRequest.data();
       const b = freshOther.data();
-      if (a.status === 'matched' || b.status === 'matched' ||
+      if (a.status !== 'waiting' || b.status !== 'waiting' ||
           a.isRandom !== true || b.isRandom !== true ||
-          a.uid === b.uid || a.status === 'cancelled' || b.status === 'cancelled') return false;
+          !a.uid || !b.uid || a.uid === b.uid) return false;
       if (a.languageIso && b.languageIso && a.languageIso !== b.languageIso) return false;
 
       tx.create(pairRef, {
