@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:livekit_client/livekit_client.dart';
 import 'package:resonate/features/live_audio/data/services/audio_band_tracker.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_session.dart';
@@ -38,6 +40,13 @@ class LiveKitController extends _$LiveKitController {
 
   Future<void> setCameraEnabled(bool enabled) =>
       _session?.setCameraEnabled(enabled) ?? Future.value();
+
+  Widget? videoViewFor(String identity) {
+    final track = videoTrackFor(identity);
+    return track == null
+        ? null
+        : VideoTrackRenderer(track, fit: VideoViewFit.cover);
+  }
 
   VideoTrack? videoTrackFor(String identity) {
     final room = _session?.room;
