@@ -48,6 +48,7 @@ const FREE_MIC_SECONDS = 300;
 const PLUS_MIC_SECONDS = 500;
 // Plus extension grants 500 seconds per action.
 const PLUS_EXTENSION_SECONDS = 500;
+const MICROPHONE_SOURCE = 'MICROPHONE';
 const PLUS_PRODUCTS = new Set(['alpha_plus_monthly', 'alpha_plus_yearly']);
 const uidOf = (r) => { if (!r.auth) throw new HttpsError('unauthenticated', 'Sign in required.'); return r.auth.uid; };
 const required = (v, n, max = 500) => { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new HttpsError('invalid-argument', 'Invalid ' + n); return v.trim(); };
@@ -318,12 +319,17 @@ exports.moderateRoomParticipant = onCall({
       targetProfile.data().plusExpiresAt?.toMillis?.() > Date.now();
     const seconds = plus ? PLUS_MIC_SECONDS : FREE_MIC_SECONDS;
     const isSpeaker = action !== 'listener';
+    const speakerExpiresAt = isSpeaker && target.data().isAdmin !== true
+      ? Timestamp.fromMillis(Date.now() + seconds * 1000)
+      : FieldValue.delete();
     tx.update(targetRef, {
       isModerator: action === 'moderator',
       isSpeaker,
       isMicOn: false,
+      isRoomMuted: false,
       hasRequestedToBeSpeaker: false,
-      speakerExpiresAt: FieldValue.delete(),
+      speakerExpiresAt,
+      timeRemainingSeconds: isSpeaker ? seconds : 0,
       activeGift: isSpeaker ? (target.data().activeGift || null) : FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -916,6 +922,83 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
     return { secondsAdded: seconds, used: payment === 'daily' ? usage.extensions : used,
       limit, targetUid, payment, goldSpent: payment === 'gold' ? 2 : 0 };
   });
+});
+
+
+exports.claimRoomControl = onCall(async (request) => {
+  const uid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const roomRef = db.collection('rooms').doc(roomId);
+  const accountRef = user(uid);
+  await db.runTransaction(async (tx) => {
+    const [room, member, account] = await Promise.all([
+      tx.get(roomRef), tx.get(roomRef.collection('participants').doc(uid)), tx.get(accountRef),
+    ]);
+    if (!room.exists || room.data().status !== 'live' || !member.exists || !account.exists) {
+      throw new HttpsError('permission-denied', 'Join the active room before claiming it.');
+    }
+    if (room.data().roomControllerUid && room.data().roomControllerUid !== uid) {
+      throw new HttpsError('already-exists', 'This room has already been claimed.');
+    }
+    if (room.data().roomControllerUid === uid) return;
+    const balance = Number(account.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', '1 Gold is required to claim room control.');
+    }
+    tx.update(accountRef, { goldBalance: balance - 1, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(roomRef, {
+      roomControllerUid: uid,
+      roomControllerClaimedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { claimed: true, goldSpent: 1 };
+});
+
+exports.setRoomParticipantMute = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  const uid = uidOf(request);
+  const roomId = required(request.data?.roomId, 'roomId', 150);
+  const targetUid = required(request.data?.targetUid, 'targetUid', 150);
+  const muted = request.data?.muted;
+  if (typeof muted !== 'boolean' || targetUid === uid) {
+    throw new HttpsError('invalid-argument', 'Invalid mute request.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const [room, actor, target] = await Promise.all([
+      tx.get(roomRef), tx.get(roomRef.collection('participants').doc(uid)),
+      tx.get(roomRef.collection('participants').doc(targetUid)),
+    ]);
+    if (!room.exists || room.data().status !== 'live' ||
+        room.data().roomControllerUid !== uid || !actor.exists || !target.exists) {
+      throw new HttpsError('permission-denied', 'Only the room claimant can manage other microphones.');
+    }
+    if (target.data().isAdmin === true) {
+      throw new HttpsError('permission-denied', 'The room host cannot be muted by the claimant.');
+    }
+    tx.update(roomRef.collection('participants').doc(targetUid), {
+      isMicOn: muted ? false : target.data().isMicOn === true,
+      isRoomMuted: muted,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+
+  // Apply the mute to the actual LiveKit microphone track as well as Firestore.
+  try {
+    const { roomService } = livekitClients();
+    const participants = await roomService.listParticipants(roomId);
+    const liveParticipant = participants.find((p) => p.identity === targetUid);
+    const microphone = liveParticipant?.tracks?.find((track) =>
+      track.source ===  MICROPHONE_SOURCE || track.type === 'AUDIO');
+    if (microphone?.sid) {
+      await roomService.mutePublishedTrack(roomId, targetUid, microphone.sid, muted);
+    }
+  } catch (error) {
+    if (muted) throw new HttpsError('internal', 'Could not mute the LiveKit microphone.', { cause: String(error) });
+  }
+  return { muted, targetUid };
 });
 
 exports.deleteFirebaseChapter = onCall(async (request) => {
