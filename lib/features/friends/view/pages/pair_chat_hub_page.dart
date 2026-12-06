@@ -77,7 +77,7 @@ class PairChatHubPage extends ConsumerWidget {
               final friendLimit = plus ? 10 : 5;
               final micLimit = plus ? 30 : 15;
               int remaining(String key, int limit) =>
-                  math.max(0, limit - (isToday ? (usage[key] as num?)?.toInt() ?? 0 : 0));
+                  math.max(0, limit - (isToday ? (usage[key] as num?)?.toInt() ?? 0 : 0)).toInt();
 
               return LayoutBuilder(
                 builder: (context, constraints) {
