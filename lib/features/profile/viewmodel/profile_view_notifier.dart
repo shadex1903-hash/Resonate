@@ -21,15 +21,15 @@ class ProfileView extends _$ProfileView {
     final stories = ref.watch(storiesRepositoryProvider);
     final currentUid = ref.read(currentUserProvider)?.uid;
 
+    // Load the visible profile and follower count first. Liked-story discovery
+    // can scan a large feed, so it runs after the profile is already rendered.
     final results = await Future.wait([
       stories.fetchCreatedStories(creatorId, viewerUid: currentUid),
-      stories.fetchLikedStories(creatorId, viewerUid: currentUid),
       repo.fetchFollowers(creatorId),
     ]);
 
     final created = results[0] as List<Story>;
-    final liked = results[1] as List<Story>;
-    final followers = results[2] as List<FollowerUserModel>;
+    final followers = results[1] as List<FollowerUserModel>;
 
     FollowerUserModel? mine;
     for (final follower in followers) {
@@ -43,13 +43,26 @@ class ProfileView extends _$ProfileView {
         .followersChanged(creatorId)
         .listen((_) => unawaited(_refreshFollowers(creatorId)));
 
-    return ProfileViewData(
+    final initial = ProfileViewData(
       createdStories: created,
-      likedStories: liked,
+      likedStories: const [],
       followers: followers,
       isFollowing: mine != null,
       followerDocumentId: mine?.docId,
     );
+    Future<void>.microtask(() => _loadLikedStories(creatorId, currentUid));
+    return initial;
+  }
+
+  Future<void> _loadLikedStories(String creatorId, String? viewerUid) async {
+    try {
+      final liked = await ref.read(storiesRepositoryProvider)
+          .fetchLikedStories(creatorId, viewerUid: viewerUid);
+      if (!ref.mounted || state.value == null) return;
+      state = AsyncData(state.value!.copyWith(likedStories: liked));
+    } catch (_) {
+      // Keep the already-rendered profile available if this secondary feed fails.
+    }
   }
 
   Future<void> _refreshFollowers(String creatorId) async {
