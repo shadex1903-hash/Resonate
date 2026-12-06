@@ -450,7 +450,8 @@ class _MiniGameStrip extends StatelessWidget {
   const _MiniGameStrip();
 
   @override
-  Widget build(BuildContext context) => Row(children: [
+  Widget build(BuildContext context) => Column(children: [
+    Row(children: [
     Expanded(child: _MiniGameButton(
       icon: Icons.casino,
       title: 'Şans Çarkı',
@@ -476,7 +477,54 @@ class _MiniGameStrip extends StatelessWidget {
         builder: (_) => const _MinesGameSheet(),
       ),
     )),
+    ]),
+    Align(alignment: Alignment.centerRight, child: TextButton.icon(
+      onPressed: () => _showMiniGameHistory(context),
+      icon: const Icon(Icons.history, size: 17, color: Color(0xFFB9D7E8)),
+      label: const Text('Oyun geçmişim', style: TextStyle(color: Color(0xFFB9D7E8))),
+    )),
   ]);
+}
+
+Future<void> _showMiniGameHistory(BuildContext context) async {
+  try {
+    final result = await FirebaseFunctions.instance.httpsCallable('listMiniGameHistory').call();
+    final data = Map<String, dynamic>.from(result.data as Map);
+    final items = (data['items'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: Colors.white, isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Oyun geçmişim', style: TextStyle(color: Color(0xFF172F42), fontSize: 22, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          if (items.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Henüz oyun geçmişin yok.', style: TextStyle(color: Color(0xFF607A8B))))),
+          if (items.isNotEmpty) Flexible(child: ListView.separated(
+            shrinkWrap: true, itemCount: items.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final wheel = item['game'] == 'wheel';
+              final entry = (item['entryGold'] as num?)?.toInt() ?? 0;
+              final reward = (item['rewardGold'] as num?)?.toInt() ?? 0;
+              final timestamp = (item['createdAt'] as num?)?.toInt() ?? 0;
+              final date = timestamp > 0 ? DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal() : null;
+              return ListTile(
+                leading: CircleAvatar(backgroundColor: const Color(0xFFEAF5FA), child: Icon(wheel ? Icons.casino : Icons.grid_view_rounded, color: const Color(0xFF087DB5))),
+                title: Text(wheel ? 'Şans Çarkı' : 'Mayın Tarlası', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
+                subtitle: Text('${date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'} · ${item['status'] ?? 'tamamlandı'}', style: const TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
+                trailing: Text('${reward - entry >= 0 ? '+' : ''}${reward - entry} Gold', style: TextStyle(color: reward >= entry ? const Color(0xFF16865B) : const Color(0xFFC62828), fontWeight: FontWeight.w900)),
+              );
+            },
+          )),
+        ]),
+      )),
+    );
+  } catch (error) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Oyun geçmişi alınamadı: $error')));
+  }
 }
 
 class _MiniGameButton extends StatelessWidget {
@@ -674,9 +722,7 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
               itemCount: 9,
               itemBuilder: (context, index) {
                 final opened = _opened.contains(index);
-                final isMine = _mines.contains(index);
-                final hitMine = _lost && opened && isMine;
-                final revealedMine = _lost && isMine;
+                final revealedMine = _lost && _mines.contains(index);
                 final color = revealedMine ? const Color(0xFFC62828) : opened ? const Color(0xFF16865B) : const Color(0xFF155A91);
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
