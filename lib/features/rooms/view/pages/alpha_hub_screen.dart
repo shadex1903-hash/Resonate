@@ -144,11 +144,21 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 18),
               const Text('Koltuk sayısı', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              SegmentedButton<int>(
-                segments: const [ButtonSegment(value: 4, label: Text('4 Kişi')), ButtonSegment(value: 6, label: Text('6 Kişi'))],
-                selected: {capacity},
-                onSelectionChanged: (v) => setSheetState(() => capacity = v.first),
-                style: ButtonStyle(foregroundColor: WidgetStateProperty.all(const Color(0xFF172F42))),
+              DropdownButtonFormField<int>(
+                value: capacity,
+                dropdownColor: Colors.white,
+                style: const TextStyle(color: Color(0xFF172F42)),
+                decoration: _decoration(),
+                items: List<DropdownMenuItem<int>>.generate(
+                  12,
+                  (index) => DropdownMenuItem<int>(
+                    value: index + 1,
+                    child: Text('${index + 1} Kişi'),
+                  ),
+                ),
+                onChanged: (value) {
+                  if (value != null) setSheetState(() => capacity = value);
+                },
               ),
               const SizedBox(height: 18),
               SwitchListTile(
