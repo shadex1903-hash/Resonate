@@ -173,10 +173,6 @@ exports.createLiveKitRoom = onCall({
   }
 
   const profileRef = db.collection('users').doc(uid);
-  const privateRoomFee = roomType === 'private' ? 25 : 0;
-  const hostSeconds = 300;
-  const hostExpiresAt = Timestamp.fromMillis(Date.now() + hostSeconds * 1000);
-
   const roomName = `alpha_${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
   const { roomService } = livekitClients();
   await roomService.createRoom({
