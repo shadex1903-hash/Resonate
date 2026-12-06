@@ -28,7 +28,9 @@ import 'package:resonate/utils/ui_sizes.dart';
 import '../../rooms/rooms_test_helpers.dart';
 import '../../stories/view/stories_test_helpers.dart';
 
-class _NoopFirebaseFunctions extends Fake implements FirebaseFunctions {}\n\nclass StubTabView extends TabView {
+class _NoopFirebaseFunctions extends Fake implements FirebaseFunctions {}
+
+class StubTabView extends TabView {
   StubTabView(this.initial);
 
   final int initial;
