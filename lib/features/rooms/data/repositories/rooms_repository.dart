@@ -396,6 +396,30 @@ class RoomsRepository {
     });
   }
 
+  Future<void> claimRoomControl({required String roomId}) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required to claim room control.');
+    }
+    await functions.httpsCallable('claimRoomControl').call({'roomId': roomId});
+  }
+
+  Future<void> setRoomParticipantMute({
+    required String roomId,
+    required String targetUid,
+    required bool muted,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required to manage room microphones.');
+    }
+    await functions.httpsCallable('setRoomParticipantMute').call({
+      'roomId': roomId,
+      'targetUid': targetUid,
+      'muted': muted,
+    });
+  }
+
   Future<void> setRoomLock({required String roomId, required bool locked}) async {
     final functions = _firebaseFunctions;
     if (functions == null) {
