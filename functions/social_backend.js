@@ -380,7 +380,11 @@ exports.expireRoomTimers = onSchedule({
     let shouldDisconnect = false;
     await db.runTransaction(async (tx) => {
       const [roomSnap, memberSnap] = await Promise.all([tx.get(roomRef), tx.get(doc.ref)]);
-      if (!roomSnap.exists || !memberSnap.exists) return;
+      if (!memberSnap.exists) return;
+      if (!roomSnap.exists) {
+        tx.delete(doc.ref);
+        return;
+      }
       const room = roomSnap.data(), member = memberSnap.data();
       if (member.isAdmin === true) {
         tx.update(doc.ref, {
@@ -389,7 +393,13 @@ exports.expireRoomTimers = onSchedule({
         });
         return;
       }
-      if (member.isSpeaker !== true) return;
+      if (member.isSpeaker !== true) {
+        tx.update(doc.ref, {
+          speakerExpiresAt: FieldValue.delete(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return;
+      }
       const kickOnExpiry = room.expiryMode === 'kick' ||
         room.roomType === 'alpha' || room.roomType === 'private' ||
         room.isPrivate === true || room.isSystemRoom === true;
