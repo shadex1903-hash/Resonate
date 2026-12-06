@@ -50,7 +50,7 @@ class ProfileView extends _$ProfileView {
       isFollowing: mine != null,
       followerDocumentId: mine?.docId,
     );
-    Future<void>.microtask(() => _loadLikedStories(creatorId, currentUid));
+    unawaited(Future<void>.delayed(Duration.zero, () => _loadLikedStories(creatorId, currentUid)));
     return initial;
   }
 
