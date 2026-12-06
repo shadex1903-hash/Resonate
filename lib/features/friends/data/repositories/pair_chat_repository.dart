@@ -75,7 +75,10 @@ class PairChatRepository {
         .get();
     final users = <ResonateUser>[];
     for (final doc in result.docs) {
-      if (doc.data()['uid'] == excludeUid) continue;
+      if (doc.data()['uid'] == excludeUid ||
+          doc.data()['status'] == 'matched' ||
+          doc.data()['status'] == 'cancelled' ||
+          doc.data()['isRandom'] == true) continue;
       try {
         users.add(ResonateUser.fromJson({...doc.data(), 'docId': doc.id}));
       } catch (_) {
