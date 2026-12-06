@@ -25,16 +25,13 @@ class AlphaHubScreen extends ConsumerStatefulWidget {
 class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   late int _mainTab;
   int _groupTab = 0;
-  bool _seeding = false;
   bool _creatingQuickRoom = false;
-  String? _seedError;
 
   @override
   void initState() {
     super.initState();
     _mainTab = widget.initialTab;
     _groupTab = widget.initialGroupTab;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureRooms());
   }
 
   @override
@@ -42,18 +39,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab || oldWidget.initialGroupTab != widget.initialGroupTab) {
       setState(() { _mainTab = widget.initialTab; _groupTab = widget.initialGroupTab; });
-    }
-  }
-
-  Future<void> _ensureRooms() async {
-    if (_seeding) return;
-    setState(() { _seeding = true; _seedError = null; });
-    try {
-      await ref.read(firebaseFunctionsProvider).httpsCallable('ensureAlphaRooms').call();
-    } catch (error) {
-      if (mounted) setState(() => _seedError = error.toString());
-    } finally {
-      if (mounted) setState(() => _seeding = false);
     }
   }
 
@@ -305,22 +290,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   if (_mainTab == 0 && _groupTab == 1) return data['roomType'] == 'private' && data['isSystemRoom'] != true;
                   return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
-                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) {
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                    children: [
-                      const AlphaMiniGameStrip(),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 28),
-                        child: Text(
-                          'ALPHA odaları hazırlanamadı. $_seedError',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFB7C4D1)),
-                        ),
-                      ),
-                    ],
-                  );
-                }
                 if (rooms.isEmpty) {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
