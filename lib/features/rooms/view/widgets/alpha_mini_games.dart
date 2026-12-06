@@ -290,6 +290,13 @@ class _LuckyWheelGameSheetState extends State<_LuckyWheelGameSheet> {
   );
 }
 
+class _MinesGameSheet extends StatefulWidget {
+  const _MinesGameSheet();
+
+  @override
+  State<_MinesGameSheet> createState() => _MinesGameSheetState();
+}
+
 class _MinesGameSheetState extends State<_MinesGameSheet> {
   String? _sessionId;
   final Set<int> _opened = {};
