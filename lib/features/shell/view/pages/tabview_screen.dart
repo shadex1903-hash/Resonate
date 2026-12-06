@@ -51,9 +51,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
 
   void _selectTab(int index) {
     setState(() => _selectedBottomTab = index);
-    if (ref.read(tabViewProvider) != 2) {
-      ref.read(tabViewProvider.notifier).setIndex(0);
-    }
+    ref.read(tabViewProvider.notifier).setIndex(0);
   }
 
 
