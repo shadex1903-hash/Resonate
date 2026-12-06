@@ -77,7 +77,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final settings = await showModalBottomSheet<({String name, String description, int capacity, String category, bool videoChat, String color})>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF242424),
+      backgroundColor: const Color(0xFF120D20),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
@@ -107,7 +107,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: category,
-                dropdownColor: const Color(0xFF303030),
+                dropdownColor: const Color(0xFF1D1430),
                 style: const TextStyle(color: Colors.white),
                 decoration: _decoration(),
                 items: const ['Ortaya Karışık', 'İlişkiler', 'Müzik', 'Oyun', 'Dertleşme', 'Tanışalım']
@@ -168,7 +168,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   InputDecoration _decoration() => InputDecoration(
-    filled: true, fillColor: const Color(0xFF171717),
+    filled: true, fillColor: const Color(0xFF1D1430),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
   );
 
@@ -181,12 +181,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF222222),
+      backgroundColor: const Color(0xFF080511),
       body: SafeArea(
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF063B87), Color(0xFF075AC4)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF241044), Color(0xFF54209A), Color(0xFF8B2BFF)])),
             child: Column(children: [
               Row(children: [
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 30),
@@ -268,7 +268,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         ]),
       ),
       floatingActionButton: _mainTab == 0 && _groupTab == 1
-          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF075AC4), child: const Icon(Icons.add, color: Colors.white, size: 34))
+          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF8B2BFF), child: const Icon(Icons.add, color: Colors.white, size: 34))
           : null,
     );
   }
@@ -359,7 +359,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF242424),
+        backgroundColor: const Color(0xFF120D20),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _WheelGameSheet(),
       ),
@@ -372,7 +372,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF242424),
+        backgroundColor: const Color(0xFF120D20),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _MinesGameSheet(),
       ),
@@ -393,7 +393,7 @@ class _MiniGameButton extends StatelessWidget {
     borderRadius: BorderRadius.circular(16),
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: const Color(0xFF303030), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+      decoration: BoxDecoration(color: const Color(0xFF1D1430), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
       child: Row(children: [
         Icon(icon, color: Colors.amber, size: 28),
         const SizedBox(width: 9),
