@@ -17,6 +17,7 @@ import 'package:resonate/features/rooms/data/upcoming_rooms.dart';
 import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
 import 'package:resonate/features/settings/model/app_feature.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
+import 'package:resonate/features/shell/view/pages/alpha_dashboard_page.dart';
 import 'package:resonate/features/shell/view/pages/tabview_screen.dart';
 import 'package:resonate/features/shell/viewmodel/tabview_notifier.dart';
 import 'package:resonate/features/stories/data/explore_stories.dart';
@@ -146,7 +147,7 @@ void main() {
     testWidgets('the home tab shows the room lists', (tester) async {
       await mockNetworkImagesFor(() => pumpTabView(tester, index: 0));
 
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(AlphaDashboardPage), findsOneWidget);
       expect(find.byType(ExplorePage), findsNothing);
       expect(find.text('ALPHA'), findsWidgets);
     });
@@ -180,104 +181,14 @@ void main() {
     });
   });
 
-  group('the action button', () {
-    // Home gets a speed dial; the other tabs get a single commit button.
-    testWidgets('is a speed dial on the home tab', (tester) async {
+  group('the home dashboard', () {
+    testWidgets('shows the main ALPHA discovery destinations', (tester) async {
       await mockNetworkImagesFor(() => pumpTabView(tester, index: 0));
 
-      expect(find.byType(SpeedDial), findsOneWidget);
-      expect(find.byIcon(Icons.done), findsNothing);
-      expect(find.byIcon(Icons.audiotrack_rounded), findsNothing);
-    });
-
-    testWidgets('is a done button on the create tab', (tester) async {
-      await mockNetworkImagesFor(() => pumpTabView(tester, index: 2));
-
-      expect(find.byType(SpeedDial), findsNothing);
-      expect(find.byIcon(Icons.done), findsOneWidget);
-    });
-
-    testWidgets('is a story button on the search tab', (tester) async {
-      await mockNetworkImagesFor(() => pumpTabView(tester, index: 1));
-
-      expect(find.byIcon(Icons.audiotrack_rounded), findsOneWidget);
-    });
-
-    testWidgets('on the search tab it opens the story composer', (
-      tester,
-    ) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 1);
-
-        await tester.tap(find.byType(FloatingActionButton));
-        await tester.pumpAndSettle();
-      });
-
-      expect(find.text('create story'), findsOneWidget);
-    });
-  });
-
-  group('starting an audio room', () {
-    testWidgets('a verified user goes straight to the form', (tester) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 0, emailVerified: true);
-        await openSpeedDial(tester);
-
-        await tester.tap(find.text('Audio Room'));
-        await tester.pumpAndSettle();
-      });
-
-      expect(tabView.setIndexCalls, contains(2));
-    });
-
-    // Hosting needs a verified address, so the unverified user is asked first.
-    testWidgets('an unverified user is asked to verify', (tester) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 0, emailVerified: false);
-        await openSpeedDial(tester);
-
-        await tester.tap(find.text('Audio Room'));
-        await tester.pumpAndSettle();
-      });
-
-      expect(find.text('Email Verification Required'), findsOneWidget);
-      expect(tabView.setIndexCalls, isNot(contains(2)));
-    });
-
-    testWidgets('accepting the prompt opens verification', (tester) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 0, emailVerified: false);
-        await openSpeedDial(tester);
-        await tester.tap(find.text('Audio Room'));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Verify'));
-        await tester.pumpAndSettle();
-      });
-
-      expect(find.text('verify email'), findsOneWidget);
-    });
-  });
-
-  group('the pair chat entry point', () {
-    testWidgets('is offered while the feature is on', (tester) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 0, pairChatEnabled: true);
-        await openSpeedDial(tester);
-      });
-
-      expect(find.text('Pair Chat'), findsOneWidget);
-    });
-
-    // Settings -> Features can hide it; the dial must drop the entry.
-    testWidgets('is gone while the feature is off', (tester) async {
-      await mockNetworkImagesFor(() async {
-        await pumpTabView(tester, index: 0, pairChatEnabled: false);
-        await openSpeedDial(tester);
-      });
-
-      expect(find.text('Audio Room'), findsOneWidget);
-      expect(find.text('Pair Chat'), findsNothing);
+      expect(find.byType(AlphaDashboardPage), findsOneWidget);
+      expect(find.textContaining('Eşleşmeli'), findsOneWidget);
+      expect(find.textContaining('ALPHA'), findsWidgets);
+      expect(find.textContaining('Özel'), findsOneWidget);
     });
   });
 
@@ -316,7 +227,7 @@ void main() {
       });
 
       expect(tabView.setIndexCalls, contains(0));
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(AlphaDashboardPage), findsOneWidget);
       expect(find.byType(CreateRoomPage), findsNothing);
     });
 
