@@ -44,12 +44,14 @@ class ParticipantBlock extends ConsumerWidget {
     required this.room,
     required this.participant,
     this.featured = false,
+    this.privateRoomDesign = false,
   });
 
   final AppwriteRoom room;
   final Participant participant;
 
   final bool featured;
+  final bool privateRoomDesign;
 
   String _userRole(BuildContext context) {
     if (participant.isAdmin) return AppLocalizations.of(context)!.admin;
@@ -301,6 +303,7 @@ class ParticipantBlock extends ConsumerWidget {
     role: _userRole(context),
     avatarUrl: participant.dpUrl,
     featured: featured,
+    privateRoomDesign: privateRoomDesign,
     isMicOn: participant.isSpeaker ? participant.isMicOn : null,
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
