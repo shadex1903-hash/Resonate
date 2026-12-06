@@ -216,7 +216,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                         const SizedBox(width: 4),
                         Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                         const SizedBox(width: 12),
-                        const Icon(Icons.diamond, color: Color(0xFF9B59FF), size: 20),
+                        const Icon(Icons.diamond, color: Color(0xFF35BFE0), size: 20),
                         const SizedBox(width: 4),
                         Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                       ]),
@@ -300,7 +300,7 @@ class _RoomPreviewCard extends StatelessWidget {
             const Icon(Icons.people, color: Colors.white70, size: 18),
           ]),
           const SizedBox(height: 12),
-          Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF607A8B))),
+          Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 12),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
