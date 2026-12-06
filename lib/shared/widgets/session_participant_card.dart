@@ -29,6 +29,7 @@ class SessionParticipantCard extends ConsumerWidget {
     this.privateRoomDesign = false,
     this.likesCount = 0,
     this.onLike,
+    this.videoView,
   });
 
   final String uid;
@@ -51,6 +52,7 @@ class SessionParticipantCard extends ConsumerWidget {
   final bool privateRoomDesign;
   final int likesCount;
   final VoidCallback? onLike;
+  final Widget? videoView;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,14 +91,17 @@ class SessionParticipantCard extends ConsumerWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            avatarUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              color: scheme.surfaceContainerHighest,
-              child: Icon(Icons.person, size: 64, color: scheme.onSurfaceVariant),
+          if (videoView != null)
+            videoView!
+          else
+            Image.network(
+              avatarUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: scheme.surfaceContainerHighest,
+                child: Icon(Icons.person, size: 64, color: scheme.onSurfaceVariant),
+              ),
             ),
-          ),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
