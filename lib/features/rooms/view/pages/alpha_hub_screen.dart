@@ -184,12 +184,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 const Spacer(),
                 IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())), icon: const Icon(Icons.phone_android, color: Colors.white)),
               ]),
-              const SizedBox(height: 10),
-              SegmentedButton<int>(
-                segments: const [ButtonSegment(value: 0, label: Text('Grup Sohbet')), ButtonSegment(value: 1, label: Text('Odalar'))],
-                selected: {_mainTab},
-                onSelectionChanged: (v) => setState(() => _mainTab = v.first),
-              ),
             ]),
           ),
           if (_mainTab == 0) ...[
