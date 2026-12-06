@@ -10,6 +10,7 @@ class PairChatHubPage extends ConsumerWidget {
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
     try {
+      ref.read(pairChatProvider.notifier).setLanguage(Localizations.localeOf(context).languageCode);
       await ref.read(pairChatProvider.notifier).quickMatch();
       if (context.mounted) context.push(RoutePaths.pairing);
     } catch (error) {
