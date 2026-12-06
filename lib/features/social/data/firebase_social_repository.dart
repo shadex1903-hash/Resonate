@@ -472,6 +472,11 @@ class FirebaseSocialRepository {
     return Map<String, dynamic>.from(result.data as Map);
   }
 
+  Future<Map<String, dynamic>> equipAvatar(String avatarId) async {
+    final result = await _call('equipAvatar').call({'avatarId': avatarId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<Map<String, dynamic>> purchaseCurrencyPack({
     required String productId, required String purchaseToken,
   }) async {
