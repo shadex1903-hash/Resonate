@@ -2,7 +2,6 @@ import 'package:resonate/utils/dev_log.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/friends/view/pages/friends_page.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
@@ -15,7 +14,6 @@ import 'package:resonate/features/shell/view/pages/alpha_dashboard_page.dart';
 import 'package:resonate/features/shell/viewmodel/tabview_notifier.dart';
 import 'package:resonate/features/stories/view/pages/explore_page.dart';
 import 'package:resonate/l10n/app_localizations.dart';
-import 'package:resonate/routes/route_paths.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 
