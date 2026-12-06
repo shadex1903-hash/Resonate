@@ -416,11 +416,37 @@ class FirebaseSocialRepository {
   Future<void> endLiveChapter(String roomId) async { await _call('endLiveChapterRecord').call({'roomId': roomId}); }
 
   Future<List<Map<String, dynamic>>> fetchGiftCatalogue() async {
-    final result = await _call('listGiftCatalogue').call();
+    try {
+      final result = await _call('listGiftCatalogue').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final gifts = (data['gifts'] as List<dynamic>? ?? const [])
+          .map((gift) => Map<String, dynamic>.from(gift as Map))
+          .toList();
+      if (gifts.isNotEmpty) return gifts;
+    } on FirebaseFunctionsException catch (error) {
+      // Keep the shop usable while a newly added callable is awaiting deployment.
+      if (error.code != 'not-found' && error.code != 'unavailable') rethrow;
+    }
+    return const [
+      {'id': 'rose', 'name': 'Gül', 'priceGold': 10, 'emoji': '🌹'},
+      {'id': 'coffee', 'name': 'Kahve', 'priceGold': 25, 'emoji': '☕'},
+      {'id': 'heart', 'name': 'Kalp', 'priceGold': 50, 'emoji': '💜'},
+      {'id': 'star', 'name': 'Yıldız', 'priceGold': 100, 'emoji': '⭐'},
+      {'id': 'crown', 'name': 'Taç', 'priceGold': 500, 'emoji': '👑'},
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAvatarCatalogue() async {
+    final result = await _call('listAvatarCatalogue').call();
     final data = Map<String, dynamic>.from(result.data as Map);
-    return (data['gifts'] as List<dynamic>? ?? const [])
-        .map((gift) => Map<String, dynamic>.from(gift as Map))
+    return (data['avatars'] as List<dynamic>? ?? const [])
+        .map((avatar) => Map<String, dynamic>.from(avatar as Map))
         .toList();
+  }
+
+  Future<Map<String, dynamic>> purchaseAvatar(String avatarId) async {
+    final result = await _call('purchaseAvatar').call({'avatarId': avatarId});
+    return Map<String, dynamic>.from(result.data as Map);
   }
 
   Future<Map<String, dynamic>> purchaseCurrencyPack({
