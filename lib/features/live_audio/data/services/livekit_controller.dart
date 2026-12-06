@@ -80,6 +80,10 @@ class LiveKitController extends _$LiveKitController {
           event is TrackUnpublishedEvent ||
           event is TrackSubscribedEvent ||
           event is TrackUnsubscribedEvent ||
+          event is LocalTrackPublishedEvent ||
+          event is LocalTrackUnpublishedEvent ||
+          event is TrackMutedEvent ||
+          event is TrackUnmutedEvent ||
           event is ParticipantConnectedEvent ||
           event is ParticipantDisconnectedEvent) {
         if (!_videoChangesController.isClosed) _videoChangesController.add(null);
