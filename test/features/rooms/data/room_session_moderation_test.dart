@@ -121,10 +121,15 @@ void main() {
     expect(moderationFunctions.calls, hasLength(1));
     final call = moderationFunctions.calls.single;
     expect(call.name, 'moderateRoomParticipant');
-    expect(call.data, <String, dynamic>{
-      'roomId': _roomId,
-      'targetUid': 'guest',
-      'action': 'moderator',
+    // Compare the callable payload field-by-field. The matcher can otherwise
+    // compare the nested map wrapper by identity and report a false mismatch.
+    expect(call.data['roomId'], _roomId);
+    expect(call.data['targetUid'], 'guest');
+    expect(call.data['action'], 'moderator');
+    expect(call.data.keys.toSet(), {
+      'roomId',
+      'targetUid',
+      'action',
     });
   });
 
