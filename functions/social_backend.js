@@ -490,6 +490,10 @@ exports.grantDailyAction = onCall(async (request) => {
     if (action === 'micEntries' && (!participantRef || !participant?.exists)) {
       throw new HttpsError('permission-denied', 'Join a room before entering the microphone.');
     }
+    if (action === 'micEntries' &&
+        (participant.data().isSpeaker !== true || participant.data().isRoomMuted === true)) {
+      throw new HttpsError('permission-denied', 'You must have an active, unmuted speaker seat.');
+    }
     const d = snap.data(), plus = d.plusActive === true && d.plusExpiresAt?.toMillis?.() > Date.now();
     const limits = plus ? PLUS : FREE, usage = d.dailyUsage?.date === today ? { ...d.dailyUsage } : { date: today };
     const used = Number(usage[action] || 0); if (used >= limits[action]) throw new HttpsError('resource-exhausted', 'Daily limit reached.');
