@@ -120,19 +120,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              Color(0xFF21134F),
-                              Color(0xFF121A3B),
-                              Color(0xFF101633),
+                              Color(0xFF13A9E8),
+                              Color(0xFF24BDEB),
+                              Color(0xFF1688B8),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: const Color(0xFF59409A),
+                            color: const Color(0xFFB9E7F4),
                             width: 0.8,
                           ),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x332D0E79),
+                              color: Color(0x2213A9E8),
                               blurRadius: 20,
                               offset: Offset(0, 8),
                             ),
