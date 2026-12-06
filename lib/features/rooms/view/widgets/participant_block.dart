@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focused_menu/focused_menu.dart';
@@ -7,6 +8,7 @@ import 'package:resonate/features/profile/view/widgets/user_profile_card.dart';
 import 'package:resonate/features/rooms/model/appwrite_room.dart';
 import 'package:resonate/features/rooms/model/participant.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
+import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/shared/widgets/session_participant_card.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -225,14 +227,24 @@ class ParticipantBlock extends ConsumerWidget {
               ? Map<String, dynamic>.from(data!['activeGift'] as Map)
               : null;
           final expiry = data?['speakerExpiresAt'];
-          return _card(
-            context,
-            giftEmoji: gift?['emoji'] as String?,
-            speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
-                ? expiry.toDate()
-                : null,
-            likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
-            onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
+          return StreamBuilder<void>(
+            stream: ref.read(liveKitControllerProvider.notifier).videoChanges,
+            builder: (context, _) {
+              final videoTrack = ref.read(liveKitControllerProvider.notifier)
+                  .videoTrackFor(participant.uid);
+              return _card(
+                context,
+                giftEmoji: gift?['emoji'] as String?,
+                speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
+                    ? expiry.toDate()
+                    : null,
+                likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
+                onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
+                videoView: videoTrack == null
+                    ? null
+                    : VideoTrackRenderer(videoTrack, fit: VideoViewFit.cover),
+              );
+            },
           );
         },
       ),
@@ -314,6 +326,7 @@ class ParticipantBlock extends ConsumerWidget {
     DateTime? speakerExpiresAt,
     int likesCount = 0,
     VoidCallback? onLike,
+    Widget? videoView,
   }) => SessionParticipantCard(
     uid: participant.uid,
     name: participant.name,
@@ -327,6 +340,7 @@ class ParticipantBlock extends ConsumerWidget {
     speakerExpiresAt: speakerExpiresAt,
     likesCount: likesCount,
     onLike: onLike,
+    videoView: videoView,
   );
 }
 
