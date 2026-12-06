@@ -413,8 +413,8 @@ class RoomsRepository {
     if (functions == null) {
       throw StateError('Firebase Functions is required to change room capacity.');
     }
-    if (capacity < 2 || capacity > 12) {
-      throw ArgumentError.value(capacity, 'capacity', 'Must be between 2 and 12.');
+    if (capacity < 1 || capacity > 12) {
+      throw ArgumentError.value(capacity, 'capacity', 'Koltuk sayısı 1 ile 12 arasında olmalıdır.');
     }
     await functions.httpsCallable('updateRoomCapacity').call({
       'roomId': roomId,
