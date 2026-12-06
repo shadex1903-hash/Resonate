@@ -134,7 +134,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     onPressed: () => context.push(RoutePaths.createStoryScreen),
                     child: const Icon(Icons.add),
                   )
-                : (_selectedBottomTab == 0 || _selectedBottomTab == 3)
+                : (_selectedBottomTab == 3)
                 ? SpeedDial(
                     icon: Icons.add,
                     activeIcon: Icons.close,
@@ -143,11 +143,6 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                         child: const Icon(Icons.multitrack_audio),
                         label: 'Sesli oda oluştur',
                         onTap: _createStandardRoom,
-                      ),
-                      SpeedDialChild(
-                        child: const Icon(Icons.auto_stories),
-                        label: 'Hikâye oluştur',
-                        onTap: () => context.push(RoutePaths.createStoryScreen),
                       ),
                     ],
                   )
