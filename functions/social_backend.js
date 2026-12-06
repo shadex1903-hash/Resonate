@@ -1085,6 +1085,23 @@ exports.cashOutGoldMinesGame = onCall(async (request) => {
   });
 });
 
+
+exports.expireGoldMinesSessions = onSchedule('every 10 minutes', async () => {
+  const cutoff = Timestamp.fromMillis(Date.now() - 30 * 60 * 1000);
+  const expired = await db.collection('miniGameSessions')
+    .where('status', '==', 'active')
+    .where('createdAt', '<=', cutoff)
+    .limit(400)
+    .get();
+  if (expired.empty) return;
+  const batch = db.batch();
+  expired.docs.forEach((doc) => batch.update(doc.ref, {
+    status: 'expired',
+    endedAt: FieldValue.serverTimestamp(),
+  }));
+  await batch.commit();
+});
+
 exports.toggleRoomParticipantLike = onCall(async (request) => {
   const uid = uidOf(request);
   const roomId = required(request.data?.roomId, 'roomId', 150);
