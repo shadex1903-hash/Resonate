@@ -29,7 +29,6 @@ void main() {
     await pumpHome(tester);
 
     expect(find.text('ALPHA Odalar'), findsOneWidget);
-    expect(find.text('ALPHA Odalar'), findsOneWidget);
     expect(find.text('Özel Odalar'), findsOneWidget);
     expect(find.text('Şans Çarkı'), findsOneWidget);
     expect(find.text('Mayın Tarlası'), findsOneWidget);
