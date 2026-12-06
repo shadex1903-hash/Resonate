@@ -59,13 +59,14 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       onPopInvokedWithResult: (didPop, result) => _clearAndReset(),
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        appBar: AppBar(),
+        appBar: AppBar(backgroundColor: const Color(0xFF090D29), foregroundColor: Colors.white, elevation: 0),
         body: Container(
           padding: EdgeInsets.symmetric(
             horizontal: UiSizes.width_20,
             vertical: UiSizes.height_20,
           ),
           width: double.maxFinite,
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF090D29), Color(0xFF050719), Color(0xFF101033)])),
           child: Form(
             key: _formKey,
             child: Column(
@@ -76,7 +77,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     SizedBox(height: UiSizes.height_20),
                     Text(
                       l10n.createAccount,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white),
                     ),
                     SizedBox(height: UiSizes.height_40),
                     TextFormField(
@@ -86,7 +87,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
-                      decoration: InputDecoration(hintText: l10n.email),
+                      decoration: InputDecoration(filled: true, fillColor: Colors.white, hintText: l10n.email),
                     ),
                     SizedBox(height: UiSizes.height_10),
                     TextFormField(
@@ -108,6 +109,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       autocorrect: false,
                       decoration: InputDecoration(
                         errorMaxLines: 2,
+                        filled: true,
+                        fillColor: Colors.white,
                         hintText: l10n.password,
                         suffixIcon: Semantics(
                           label: formState.passwordVisible
@@ -143,6 +146,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       enableSuggestions: false,
                       autocorrect: false,
                       decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Colors.white,
                         hintText: l10n.confirmPassword,
                         suffixIcon: Semantics(
                           label: formState.confirmPasswordVisible
@@ -243,7 +248,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(l10n.alreadyHaveAccount),
+                    Text(l10n.alreadyHaveAccount, style: const TextStyle(color: Colors.white)),
                     GestureDetector(
                       onTap: () {
                         _clearAndReset();
