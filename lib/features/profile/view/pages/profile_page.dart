@@ -224,8 +224,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         if (emoji == null) return const SizedBox.shrink();
                         return IgnorePointer(
                           child: Container(
-                            width: UiSizes.width_112,
-                            height: UiSizes.width_112,
+                            width: UiSizes.width_66 * 2,
+                            height: UiSizes.width_66 * 2,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: const Color(0xFF111827).withOpacity(.82),
