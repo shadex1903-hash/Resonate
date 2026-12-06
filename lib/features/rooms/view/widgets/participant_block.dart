@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -225,17 +223,12 @@ class ParticipantBlock extends ConsumerWidget {
               ? Map<String, dynamic>.from(data!['activeGift'] as Map)
               : null;
           final expiry = data?['speakerExpiresAt'];
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              _card(context, giftEmoji: gift?['emoji'] as String?),
-              if (participant.isSpeaker && expiry is Timestamp)
-                Positioned(
-                  top: -6,
-                  right: -6,
-                  child: _ParticipantCountdown(expiresAt: expiry.toDate()),
-                ),
-            ],
+          return _card(
+            context,
+            giftEmoji: gift?['emoji'] as String?,
+            speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
+                ? expiry.toDate()
+                : null,
           );
         },
       ),
@@ -298,7 +291,11 @@ class ParticipantBlock extends ConsumerWidget {
     }
   }
 
-  Widget _card(BuildContext context, {String? giftEmoji}) => SessionParticipantCard(
+  Widget _card(
+    BuildContext context, {
+    String? giftEmoji,
+    DateTime? speakerExpiresAt,
+  }) => SessionParticipantCard(
     uid: participant.uid,
     name: participant.name,
     role: _userRole(context),
@@ -307,66 +304,7 @@ class ParticipantBlock extends ConsumerWidget {
     isMicOn: participant.isSpeaker ? participant.isMicOn : null,
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
+    speakerExpiresAt: speakerExpiresAt,
   );
 }
 
-class _ParticipantCountdown extends StatefulWidget {
-  const _ParticipantCountdown({required this.expiresAt});
-  final DateTime expiresAt;
-
-  @override
-  State<_ParticipantCountdown> createState() => _ParticipantCountdownState();
-}
-
-class _ParticipantCountdownState extends State<_ParticipantCountdown> {
-  Timer? _timer;
-  late DateTime _now;
-
-  @override
-  void initState() {
-    super.initState();
-    _now = DateTime.now();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _ParticipantCountdown oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.expiresAt != widget.expiresAt) {
-      _now = DateTime.now();
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final remaining = widget.expiresAt.difference(_now).inSeconds.clamp(0, 86400);
-    final minutes = (remaining ~/ 60).toString().padLeft(2, '0');
-    final seconds = (remaining % 60).toString().padLeft(2, '0');
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: remaining <= 30 ? Colors.red.shade700 : Colors.black87,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white70, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        child: Text(
-          '$minutes:$seconds',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
