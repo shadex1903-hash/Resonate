@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,7 +6,6 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
@@ -182,7 +182,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
-                    _StoryBubble(isOwn: true, label: 'Hikâyen', onTap: _pickAndPublishStory),
+                    _StoryBubble(isOwn: true, label: 'Hikâyen', imageUrl: byUser[uid]?.first.data()['avatarUrl'] as String?, hasStory: (byUser[uid]?.isNotEmpty ?? false), onTap: (byUser[uid]?.isNotEmpty ?? false) ? () => _openStoryViewer(byUser[uid]!) : _pickAndPublishStory),
                     for (final entry in ordered.where((e) => e.key != uid))
                       _StoryBubble(
                         label: (entry.value.first.data()['username'] as String?)?.isNotEmpty == true
@@ -275,10 +275,11 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 }
 
 class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({required this.label, required this.onTap, this.imageUrl, this.isOwn = false});
+  const _StoryBubble({required this.label, required this.onTap, this.imageUrl, this.isOwn = false, this.hasStory = false});
   final String label;
   final String? imageUrl;
   final bool isOwn;
+  final bool hasStory;
   final VoidCallback onTap;
 
   @override
@@ -295,6 +296,7 @@ class _StoryBubble extends StatelessWidget {
               : const Icon(Icons.person, color: Colors.white)),
         ),
       ),
+      if (isOwn && !hasStory) const Positioned(),
       const SizedBox(height: 5),
       Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10)),
     ])),
@@ -363,6 +365,7 @@ class _StoryViewer extends StatefulWidget {
 class _StoryViewerState extends State<_StoryViewer> {
   int _index = 0;
   VideoPlayerController? _controller;
+  Timer? _storyTimer;
 
   @override
   void initState() {
@@ -382,20 +385,31 @@ class _StoryViewerState extends State<_StoryViewer> {
         await controller.initialize();
         await controller.setLooping(true);
         await controller.play();
+        controller.addListener(_onVideoProgress);
         if (!mounted) { await controller.dispose(); return; }
         setState(() => _controller = controller);
       } catch (_) { await controller.dispose(); }
+    } else {
+      _storyTimer?.cancel();
+      _storyTimer = Timer(const Duration(seconds: 5), _next);
     }
   }
 
+  void _onVideoProgress() {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.position >= controller.value.duration && controller.value.duration > Duration.zero) _next();
+  }
+
   void _next() {
+    _storyTimer?.cancel();
     if (_index + 1 >= widget.items.length) { Navigator.pop(context); return; }
     setState(() => _index++);
     _loadCurrent();
   }
 
   @override
-  void dispose() { _controller?.dispose(); super.dispose(); }
+  void dispose() { _storyTimer?.cancel(); _controller?.removeListener(_onVideoProgress); _controller?.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
