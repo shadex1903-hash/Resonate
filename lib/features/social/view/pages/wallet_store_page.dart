@@ -74,17 +74,19 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F9FC),
+        backgroundColor: const Color(0xFF071326),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0755B7),
+          backgroundColor: const Color(0xFF0B1E38),
+          elevation: 0,
+          scrolledUnderElevation: 0,
           foregroundColor: Colors.white,
           title: const Text('Cüzdan ve Mağaza', style: TextStyle(fontWeight: FontWeight.w900)),
           actions: const [WalletBalanceBadge()],
           bottom: const TabBar(
             indicatorColor: Color(0xFFFFB52E),
             indicatorWeight: 4,
-            labelColor: Colors.white,
-            unselectedLabelColor: Color(0xFFD8E7FF),
+            labelColor: Color(0xFFFFD27A),
+            unselectedLabelColor: Color(0xFF9FB4CF),
             tabs: [
               Tab(text: 'Altın'),
               Tab(text: 'Altın Kulübü'),
@@ -140,7 +142,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
                 onTap: () => sendGift(gift),
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE1E8F0))),
+                  decoration: BoxDecoration(color: const Color(0xFF122641), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withOpacity(.08))),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text((gift['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 32)),
                     Text((gift['name'] ?? 'Hediye').toString(), style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w800)),
@@ -199,7 +201,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
             borderRadius: BorderRadius.circular(20),
             child: Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE2E8F0))),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF304967))),
               child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3), decoration: BoxDecoration(color: const Color(0xFFFFB52E), borderRadius: BorderRadius.circular(13)), child: Text(pack.$3, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
                 Icon(icons[index % icons.length], size: 38, color: const Color(0xFFE7A51D)),
@@ -225,7 +227,7 @@ class _WalletHero extends StatelessWidget {
     decoration: BoxDecoration(
       gradient: const LinearGradient(colors: [Color(0xFFFFF0D1), Color(0xFFFFFFFF), Color(0xFFEAF2FF)]),
       borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: const Color(0xFFE5EAF2)),
+      border: Border.all(color: const Color(0xFF34516F)),
     ),
     child: Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
