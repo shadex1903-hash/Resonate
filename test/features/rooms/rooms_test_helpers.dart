@@ -189,6 +189,11 @@ class FakeRoomLauncher implements RoomLauncher {
     required String name,
     required String description,
     required List<String> tags,
+    String category = 'general',
+    int? requestedCapacity,
+    String roomColor = '',
+    String roomType = 'private',
+    bool videoChat = false,
   }) => throw UnimplementedError();
 }
 
