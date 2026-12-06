@@ -188,7 +188,7 @@ exports.createLiveKitRoom = onCall({
     maxParticipants: 12,
   });
 
-  const roomRef = db.collection('rooms').doc();
+  const roomRef = db.collection('rooms').doc(roomName);
   try {
     await db.runTransaction(async (tx) => {
       tx.create(roomRef, {
