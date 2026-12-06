@@ -76,10 +76,16 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly([
           'name', 'description', 'ownerUid', 'capacity',
           'participantCount', 'isPrivate', 'createdAt', 'updatedAt',
-          'status', 'tags', 'reportedUsers'
+          'status', 'tags', 'reportedUsers', 'roomType', 'category',
+          'videoChat', 'roomColor', 'isLocked', 'expiryMode',
+          'hostExpiresAt', 'isSystemRoom'
         ]) &&
-        request.resource.data.capacity in [3, 4] &&
-        request.resource.data.participantCount == 1;
+        request.resource.data.capacity in [3, 4, 6, 8, 10, 12] &&
+        request.resource.data.participantCount == 1 &&
+        (!request.resource.data.keys().hasAny(['roomType']) ||
+         request.resource.data.roomType in ['standard', 'private']) &&
+        (!request.resource.data.keys().hasAny(['isSystemRoom']) ||
+         request.resource.data.isSystemRoom == false);
 
       // Owners can edit room settings. Joining/leaving users may change only
       // the count in the same atomic transaction as their membership change.
