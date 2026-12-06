@@ -450,6 +450,9 @@ exports.deleteLiveKitRoom = onCall({
   const roomRef = db.collection('rooms').doc(roomId);
   const room = await roomRef.get();
   if (!room.exists) return { deleted: true };
+  if (room.data().isSystemRoom === true || room.data().roomType === 'alpha') {
+    throw new HttpsError('failed-precondition', 'ALPHA sistem odaları silinemez.');
+  }
   if (room.data().ownerUid !== uid) {
     throw new HttpsError('permission-denied', 'Only the room owner can end it.');
   }
