@@ -119,7 +119,7 @@ class ParticipantBlock extends ConsumerWidget {
       final muted = participant.isMicOn;
       return _makeItems(context, [
         _FocusedMenuItemData(
-          muted ? 'Mikrofonu aç' : 'Mikrofonu kapat',
+          muted ? 'Mikrofonu kapat' : 'Mikrofonu aç',
           () => _setRoomMute(context, ref, muted),
         ),
       ]);
