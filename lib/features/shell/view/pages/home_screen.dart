@@ -3,11 +3,11 @@ import 'package:resonate/features/rooms/view/pages/alpha_hub_screen.dart';
 
 bool isLiveSelected = true;
 
-/// Main discovery surface: ALPHA and private group rooms, plus the separate
-/// quick-room catalogue. Existing room joining remains handled by RoomLauncher.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
-  Widget build(BuildContext context) => const AlphaHubScreen();
+  Widget build(BuildContext context) => AlphaHubScreen(initialTab: initialTab);
 }
