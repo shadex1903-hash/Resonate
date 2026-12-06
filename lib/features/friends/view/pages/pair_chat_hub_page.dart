@@ -93,7 +93,7 @@ class PairChatHubPage extends ConsumerWidget {
                               const Expanded(
                                 child: Text('Ortaya Karışık', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
                               ),
-                              _walletChip(data['goldBalance']),
+                              _walletChip(data['goldBalance'], data['crystalBalance']),
                             ],
                           ),
                           SizedBox(height: compact ? 20 : 34),
@@ -213,13 +213,17 @@ class PairChatHubPage extends ConsumerWidget {
     );
   }
 
-  Widget _walletChip(dynamic value) => Container(
+  Widget _walletChip(dynamic gold, dynamic crystal) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9), borderRadius: BorderRadius.circular(22)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFC13D), size: 20),
       const SizedBox(width: 5),
-      Text('${value ?? 0}', style: const TextStyle(color: _navy, fontWeight: FontWeight.w800)),
+      Text('${gold ?? 0}', style: const TextStyle(color: _navy, fontWeight: FontWeight.w800)),
+      const SizedBox(width: 10),
+      const Icon(Icons.diamond_rounded, color: _cyan, size: 19),
+      const SizedBox(width: 4),
+      Text('${crystal ?? 0}', style: const TextStyle(color: _navy, fontWeight: FontWeight.w800)),
     ]),
   );
 }
