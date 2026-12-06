@@ -974,6 +974,116 @@ exports.extendRoomParticipantTime = onCall(async (request) => {
 
 
 
+
+const WHEEL_REWARDS = [
+  { below: 35, gold: 0 },
+  { below: 75, gold: 1 },
+  { below: 95, gold: 2 },
+  { below: 100, gold: 3 },
+];
+const MINES_CASHOUT = [0, 1, 1, 2, 3, 5, 8, 12];
+
+exports.playGoldWheel = onCall(async (request) => {
+  const uid = uidOf(request);
+  const accountRef = user(uid);
+  const reward = WHEEL_REWARDS.find((item) => crypto.randomInt(100) < item.below)?.gold ?? 0;
+  const ledgerRef = db.collection('miniGameTransactions').doc();
+  const result = await db.runTransaction(async (tx) => {
+    const account = await tx.get(accountRef);
+    if (!account.exists) throw new HttpsError('not-found', 'Profile not found.');
+    const balance = Number(account.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', 'Şans Çarkı için 1 Altın gerekli.');
+    }
+    const balanceAfter = balance - 1 + reward;
+    tx.update(accountRef, { goldBalance: balanceAfter, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(ledgerRef, {
+      uid, game: 'wheel', entryGold: 1, rewardGold: reward,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { rewardGold: reward, balanceAfter };
+  });
+  return result;
+});
+
+exports.startGoldMinesGame = onCall(async (request) => {
+  const uid = uidOf(request);
+  const accountRef = user(uid);
+  const gameRef = db.collection('miniGameSessions').doc();
+  const mines = new Set();
+  while (mines.size < 2) mines.add(crypto.randomInt(9));
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(accountRef);
+    if (!account.exists) throw new HttpsError('not-found', 'Profile not found.');
+    const balance = Number(account.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', 'Mayın Tarlası için 1 Altın gerekli.');
+    }
+    tx.update(accountRef, { goldBalance: balance - 1, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(gameRef, {
+      uid, game: 'mines', mines: [...mines], revealed: [],
+      status: 'active', entryGold: 1, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { sessionId: gameRef.id, cellCount: 9, mineCount: 2 };
+});
+
+exports.revealGoldMinesCell = onCall(async (request) => {
+  const uid = uidOf(request);
+  const sessionId = required(request.data?.sessionId, 'sessionId', 150);
+  const index = request.data?.index;
+  if (!Number.isInteger(index) || index < 0 || index > 8) {
+    throw new HttpsError('invalid-argument', 'Invalid cell.');
+  }
+  const ref = db.collection('miniGameSessions').doc(sessionId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data().uid !== uid || snap.data().status !== 'active') {
+      throw new HttpsError('failed-precondition', 'This game is no longer active.');
+    }
+    const data = snap.data();
+    const revealed = Array.isArray(data.revealed) ? data.revealed : [];
+    if (revealed.includes(index)) throw new HttpsError('already-exists', 'This cell was already opened.');
+    const next = [...revealed, index];
+    const mine = (data.mines || []).includes(index);
+    if (mine) {
+      tx.update(ref, { revealed: next, status: 'lost', endedAt: FieldValue.serverTimestamp() });
+      return { mine: true, safeCount: revealed.length, lost: true };
+    }
+    tx.update(ref, { revealed: next, updatedAt: FieldValue.serverTimestamp() });
+    return { mine: false, safeCount: next.length, lost: false };
+  });
+});
+
+exports.cashOutGoldMinesGame = onCall(async (request) => {
+  const uid = uidOf(request);
+  const sessionId = required(request.data?.sessionId, 'sessionId', 150);
+  const gameRef = db.collection('miniGameSessions').doc(sessionId);
+  const accountRef = user(uid);
+  const ledgerRef = db.collection('miniGameTransactions').doc();
+  return db.runTransaction(async (tx) => {
+    const [game, account] = await Promise.all([tx.get(gameRef), tx.get(accountRef)]);
+    if (!game.exists || game.data().uid !== uid || game.data().status !== 'active' || !account.exists) {
+      throw new HttpsError('failed-precondition', 'This game cannot be cashed out.');
+    }
+    const safeCount = (game.data().revealed || []).length;
+    if (safeCount < 1 || safeCount > 7) {
+      throw new HttpsError('failed-precondition', 'Open at least one safe cell first.');
+    }
+    const reward = MINES_CASHOUT[safeCount] || 0;
+    const balanceAfter = Number(account.data().goldBalance || 0) + reward;
+    tx.update(accountRef, { goldBalance: balanceAfter, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(gameRef, {
+      status: 'cashed_out', rewardGold: reward, endedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(ledgerRef, {
+      uid, game: 'mines', entryGold: 1, rewardGold: reward,
+      safeCount, createdAt: FieldValue.serverTimestamp(),
+    });
+    return { rewardGold: reward, balanceAfter, safeCount };
+  });
+});
+
 exports.toggleRoomParticipantLike = onCall(async (request) => {
   const uid = uidOf(request);
   const roomId = required(request.data?.roomId, 'roomId', 150);
