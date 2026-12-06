@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -14,6 +16,7 @@ class WalletStorePage extends ConsumerStatefulWidget {
 class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   late Future<List<Map<String, dynamic>>> gifts;
   late Future<ProductDetailsResponse> products;
+  StreamSubscription<PurchaseOutcome>? _purchaseSubscription;
 
   static const goldPacks = <(String, String, String)>[
     ('alpha_gold_100', '100 Altın', '+10 Bedava'),
@@ -34,7 +37,31 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
     super.initState();
     final repository = ref.read(firebaseSocialRepositoryProvider);
     gifts = repository.fetchGiftCatalogue();
-    products = ref.read(firebasePurchaseServiceProvider).loadProducts();
+    final purchaseService = ref.read(firebasePurchaseServiceProvider);
+    products = purchaseService.loadProducts();
+    _purchaseSubscription = purchaseService.outcomes.listen((outcome) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(outcome.success
+            ? 'Satın alma tamamlandı. Bakiyen güncellendi.'
+            : (outcome.message ?? 'Satın alma tamamlanamadı.')),
+      ));
+    });
+  }
+
+  @override
+  void dispose() {
+    _purchaseSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> restorePurchases() async {
+    try {
+      await ref.read(firebasePurchaseServiceProvider).restore();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Satın alımların kontrol ediliyor.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
   }
 
   Future<void> buy(String id) async {
@@ -168,6 +195,8 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
       ),
       const SizedBox(height: 20),
       _productsGrid(plusPacks, const [Icons.star_rounded, Icons.diamond_rounded]),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: restorePurchases, icon: const Icon(Icons.restore_rounded), label: const Text('Satın alımları geri yükle'), style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF54708F)))),
       const SizedBox(height: 12),
       const Text('Plus üyeliğin; günlük kullanım haklarını artırır, özel avatar ve ayrıcalıklara erişim sağlar.', style: TextStyle(color: Color(0xFF607184), height: 1.5)),
     ],
