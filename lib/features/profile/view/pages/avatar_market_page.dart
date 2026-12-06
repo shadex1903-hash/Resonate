@@ -26,7 +26,16 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
 
   Future<void> _purchase(Map<String, dynamic> avatar, Set<String> owned) async {
     final id = avatar['id']?.toString() ?? '';
-    if (id.isEmpty || owned.contains(id)) return;
+    if (id.isEmpty) return;
+    if (owned.contains(id)) {
+      try {
+        await ref.read(firebaseSocialRepositoryProvider).equipAvatar(id);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Avatar profiline takıldı.')));
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+      return;
+    }
     final currency = avatar['currency']?.toString() ?? 'goldBalance';
     final price = (avatar['price'] as num?)?.toInt() ?? 0;
     final confirmed = await showDialog<bool>(
