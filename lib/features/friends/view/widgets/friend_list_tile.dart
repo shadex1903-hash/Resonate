@@ -91,10 +91,11 @@ class FriendListTile extends ConsumerWidget {
                   ],
                 )
               : IconButton(
-                  onPressed: onCall,
+                  tooltip: blocksCalls ? 'Bu arkadaş şu anda aranamaz' : 'Arkadaşını ara',
+                  onPressed: blocksCalls ? null : onCall,
                   color: blocksCalls
                       ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : null,
+                      : Theme.of(context).colorScheme.primary,
                   icon: Icon(
                     blocksCalls ? Icons.phone_disabled : Icons.call,
                   ),
