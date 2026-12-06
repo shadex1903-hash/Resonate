@@ -286,6 +286,65 @@ exports.joinLiveKitRoom = onCall({
   }
 });
 
+
+exports.updateRoomCapacity = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const { roomId, capacity } = request.data || {};
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
+      !Number.isInteger(capacity) || capacity < 2 || capacity > 12) {
+    throw new HttpsError('invalid-argument', 'Invalid room capacity.');
+  }
+
+  const roomRef = db.collection('rooms').doc(roomId);
+  let previousCapacity;
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    if (!room.exists || room.data().status !== 'live') {
+      throw new HttpsError('not-found', 'Room is not available.');
+    }
+    const data = room.data();
+    if (data.ownerUid !== uid) {
+      throw new HttpsError('permission-denied', 'Only the room creator can change capacity.');
+    }
+    if (data.roomType === 'alpha' || data.isSystemRoom === true) {
+      throw new HttpsError('failed-precondition', 'Alpha room capacity is fixed.');
+    }
+    const count = Number(data.participantCount || 0);
+    if (capacity < count) {
+      throw new HttpsError('failed-precondition', 'Capacity cannot be lower than current occupancy.');
+    }
+    previousCapacity = Number(data.capacity || 4);
+    tx.update(roomRef, {
+      capacity,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+
+  try {
+    const { roomService } = livekitClients();
+    await roomService.updateRoom(roomId, { maxParticipants: capacity });
+  } catch (error) {
+    // Roll back Firestore if LiveKit rejects the capacity update.
+    await db.runTransaction(async (tx) => {
+      const room = await tx.get(roomRef);
+      if (!room.exists || room.data().ownerUid !== uid ||
+          Number(room.data().capacity) !== capacity) return;
+      tx.update(roomRef, {
+        capacity: previousCapacity,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+    throw new HttpsError('internal', 'Could not update LiveKit room capacity.', {
+      cause: String(error),
+    });
+  }
+
+  return { roomId, capacity };
+});
+
 exports.deleteLiveKitRoom = onCall({
   secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
 }, async (request) => {
