@@ -182,7 +182,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
-                    _StoryBubble(isOwn: true, label: 'Hikâyen', imageUrl: byUser[uid]?.first.data()['avatarUrl'] as String?, hasStory: (byUser[uid]?.isNotEmpty ?? false), onTap: (byUser[uid]?.isNotEmpty ?? false) ? () => _openStoryViewer(byUser[uid]!) : _pickAndPublishStory),
+                    _StoryBubble(isOwn: true, label: 'Hikâyen', imageUrl: byUser[uid]?.first.data()['avatarUrl'] as String?, onTap: (byUser[uid]?.isNotEmpty ?? false) ? () => _openStoryViewer(byUser[uid]!) : _pickAndPublishStory),
                     for (final entry in ordered.where((e) => e.key != uid))
                       _StoryBubble(
                         label: (entry.value.first.data()['username'] as String?)?.isNotEmpty == true
@@ -275,11 +275,10 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 }
 
 class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({required this.label, required this.onTap, this.imageUrl, this.isOwn = false, this.hasStory = false});
+  const _StoryBubble({required this.label, required this.onTap, this.imageUrl, this.isOwn = false});
   final String label;
   final String? imageUrl;
   final bool isOwn;
-  final bool hasStory;
   final VoidCallback onTap;
 
   @override
@@ -296,7 +295,6 @@ class _StoryBubble extends StatelessWidget {
               : const Icon(Icons.person, color: Colors.white)),
         ),
       ),
-      if (isOwn && !hasStory) const Positioned(),
       const SizedBox(height: 5),
       Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10)),
     ])),
