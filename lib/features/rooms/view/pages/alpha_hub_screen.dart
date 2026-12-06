@@ -274,7 +274,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
               child: SegmentedButton<int>(
-                segments: const [ButtonSegment(value: 0, label: Text('CANLI')), ButtonSegment(value: 1, label: Text('YAKLAŞAN'))],
+                segments: const [ButtonSegment(value: 0, label: Text('ALPHA Odalar')), ButtonSegment(value: 1, label: Text('Özel Odalar'))],
                 selected: {_groupTab},
                 onSelectionChanged: (v) => setState(() => _groupTab = v.first),
               ),
