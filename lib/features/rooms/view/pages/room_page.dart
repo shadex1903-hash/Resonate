@@ -91,6 +91,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
   }
 
   Future<void> _changeRoomCapacity(int capacity) async {
+    if (capacity < 1 || capacity > 12) return;
     try {
       await ref.read(roomsRepositoryProvider).updateRoomCapacity(
         roomId: room.id,
@@ -103,6 +104,39 @@ class _RoomPageState extends ConsumerState<RoomPage> {
       if (!mounted) return;
       customSnackbar('Kapasite değiştirilemedi', error.toString(), LogType.error);
     }
+  }
+
+  Future<void> _showRoomSettings(int capacity, int occupied) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Oda ayarları',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('Dolu koltuk: $occupied · Toplam koltuk: $capacity/12'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: capacity >= 12
+                    ? null
+                    : () {
+                        Navigator.pop(sheetContext);
+                        _changeRoomCapacity(capacity + 1);
+                      },
+                icon: const Icon(Icons.add),
+                label: const Text('Koltuk ekle'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmAndLeave() async {
@@ -169,26 +203,13 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                         children: [
                           Text('$occupied/$capacity',
                               style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: '4 kişilik kapasiteye ayarla',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: waiting || capacity == 4 || occupied > 4
-                                    ? null
-                                    : () => _changeRoomCapacity(4),
-                                icon: const Icon(Icons.people_outline),
-                              ),
-                              IconButton(
-                                tooltip: '6 kişilik kapasiteye ayarla',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: waiting || capacity == 6
-                                    ? null
-                                    : () => _changeRoomCapacity(6),
-                                icon: const Icon(Icons.group_add_outlined),
-                              ),
-                            ],
+                          IconButton(
+                            tooltip: 'Oda ayarları ve koltuk ekle',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: waiting
+                                ? null
+                                : () => _showRoomSettings(capacity, occupied),
+                            icon: const Icon(Icons.settings_outlined),
                           ),
                         ],
                       ),
@@ -232,6 +253,8 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                     onLeave: _confirmAndLeave,
                     privateRoomDesign: privateRoomDesign,
                     capacity: (data['capacity'] as num?)?.toInt() ?? 4,
+                    occupied: (data['participantCount'] as num?)?.toInt() ?? state.participants.length,
+                    onRemoveSeat: (nextCapacity) => _changeRoomCapacity(nextCapacity),
                   );
                 },
               ),
@@ -250,6 +273,8 @@ class _RoomBody extends StatelessWidget {
     required this.onLeave,
     this.privateRoomDesign = false,
     this.capacity = 4,
+    this.occupied = 0,
+    required this.onRemoveSeat,
   });
 
   final AppwriteRoom room;
@@ -257,6 +282,8 @@ class _RoomBody extends StatelessWidget {
   final VoidCallback onLeave;
   final bool privateRoomDesign;
   final int capacity;
+  final int occupied;
+  final ValueChanged<int> onRemoveSeat;
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +312,10 @@ class _RoomBody extends StatelessWidget {
           : others.length,
       tileBuilder: (_, index) {
         if (privateRoomDesign && index >= participants.length) {
-          return const _PrivateRoomEmptySeat();
+          return _PrivateRoomEmptySeat(
+            canRemove: capacity > occupied && capacity > 1,
+            onRemove: () => onRemoveSeat(capacity - 1),
+          );
         }
         final participant = privateRoomDesign ? participants[index] : others[index];
         return ParticipantBlock(
@@ -305,20 +335,47 @@ class _RoomBody extends StatelessWidget {
 
 
 class _PrivateRoomEmptySeat extends StatelessWidget {
-  const _PrivateRoomEmptySeat();
+  const _PrivateRoomEmptySeat({
+    required this.canRemove,
+    required this.onRemove,
+  });
+
+  final bool canRemove;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: const Color(0x66304F79),
       borderRadius: BorderRadius.circular(22),
-      child: const Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Stack(
         children: [
-          Icon(Icons.add, size: 58, color: Colors.white),
-          SizedBox(height: 8),
-          Text('Sohbete Katıl', textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+          const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add, size: 58, color: Colors.white),
+                SizedBox(height: 8),
+                Text('Boş koltuk', textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          if (canRemove)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Boş koltuğu kaldır',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.remove, color: Colors.white, size: 20),
+                ),
+              ),
+            ),
         ],
       ),
     );
