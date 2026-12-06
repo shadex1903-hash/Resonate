@@ -20,6 +20,7 @@ class LiveKitController extends _$LiveKitController {
   final _speakerLevelsController =
       StreamController<Map<String, double>>.broadcast();
   final _speakerBandsController = StreamController<SpeakerBands>.broadcast();
+  final _videoChangesController = StreamController<void>.broadcast();
 
   final _bandUids = <String>{};
 
@@ -33,6 +34,23 @@ class LiveKitController extends _$LiveKitController {
       _speakerLevelsController.stream;
 
   Stream<SpeakerBands> get speakerBands => _speakerBandsController.stream;
+  Stream<void> get videoChanges => _videoChangesController.stream;
+
+  Future<void> setCameraEnabled(bool enabled) =>
+      _session?.setCameraEnabled(enabled) ?? Future.value();
+
+  VideoTrack? videoTrackFor(String identity) {
+    final room = _session?.room;
+    if (room == null) return null;
+    final participant = room.remoteParticipants[identity] ??
+        (room.localParticipant?.identity == identity ? room.localParticipant : null);
+    if (participant == null) return null;
+    for (final publication in participant.videoTrackPublications.values) {
+      final track = publication.track;
+      if (track is VideoTrack) return track;
+    }
+    return null;
+  }
 
   Future<bool> connect({
     required String liveKitUri,
@@ -58,6 +76,13 @@ class LiveKitController extends _$LiveKitController {
         state = state.copyWith(isRecording: event.activeRecording);
       } else if (event is ActiveSpeakersChangedEvent) {
         _emitSpeakerLevels(event.speakers);
+      } else if (event is TrackPublishedEvent ||
+          event is TrackUnpublishedEvent ||
+          event is TrackSubscribedEvent ||
+          event is TrackUnsubscribedEvent ||
+          event is ParticipantConnectedEvent ||
+          event is ParticipantDisconnectedEvent) {
+        if (!_videoChangesController.isClosed) _videoChangesController.add(null);
       }
     });
 
@@ -123,5 +148,6 @@ class LiveKitController extends _$LiveKitController {
     await _cleanup();
     await _speakerLevelsController.close();
     await _speakerBandsController.close();
+    await _videoChangesController.close();
   }
 }
