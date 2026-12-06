@@ -26,8 +26,8 @@ class _MiniGameStrip extends StatelessWidget {
     Row(children: [
     Expanded(child: _MiniGameButton(
       icon: Icons.casino,
-      title: 'Şans Çarkı',
-      subtitle: '1 Altın · 0–3 Altın ödül',
+      title: 'Altın Çarkı',
+      subtitle: '1 Gold · 0–3 Gold ödül',
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -40,7 +40,7 @@ class _MiniGameStrip extends StatelessWidget {
     Expanded(child: _MiniGameButton(
       icon: Icons.grid_view_rounded,
       title: 'Mayın Tarlası',
-      subtitle: '1 Altın · güvenli kutuları aç',
+      subtitle: '1 Gold · güvenli kutuları aç',
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -49,6 +49,21 @@ class _MiniGameStrip extends StatelessWidget {
         builder: (_) => const _MinesGameSheet(),
       ),
     )),
+    ]),
+    const SizedBox(height: 10),
+    Row(children: [
+      Expanded(child: _MiniGameButton(
+        icon: Icons.auto_awesome,
+        title: 'Şans Çarkı',
+        subtitle: 'Sürpriz Gold ödülleri',
+        onTap: () => showModalBottomSheet<void>(
+          context: context, isScrollControlled: true, backgroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          builder: (_) => const _LuckyWheelGameSheet(),
+        ),
+      )),
+      const SizedBox(width: 10),
+      const Expanded(child: SizedBox()),
     ]),
     Align(alignment: Alignment.centerRight, child: TextButton.icon(
       onPressed: () => _showMiniGameHistory(context),
@@ -87,7 +102,7 @@ Future<void> _showMiniGameHistory(BuildContext context) async {
               final date = timestamp > 0 ? DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal() : null;
               return ListTile(
                 leading: CircleAvatar(backgroundColor: const Color(0xFFEAF5FA), child: Icon(wheel ? Icons.casino : Icons.grid_view_rounded, color: const Color(0xFF087DB5))),
-                title: Text(wheel ? 'Şans Çarkı' : 'Mayın Tarlası', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
+                title: Text(item['game'] == 'lucky_wheel' ? 'Şans Çarkı' : wheel ? 'Altın Çarkı' : 'Mayın Tarlası', style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
                 subtitle: Text('${date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'} · ${status}', style: const TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
                 trailing: Text('${net >= 0 ? '+' : ''}$net Gold', style: TextStyle(color: net >= 0 ? const Color(0xFF16865B) : const Color(0xFFC62828), fontWeight: FontWeight.w900)),
               );
@@ -197,6 +212,79 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
         )),
         const SizedBox(height: 8),
         const Text('Ödül oranları ve bakiye değişimi sunucu tarafından belirlenir.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF607A8B), fontSize: 12)),
+      ]),
+    ),
+  );
+}
+
+
+class _LuckyWheelGameSheet extends StatefulWidget {
+  const _LuckyWheelGameSheet();
+
+  @override
+  State<_LuckyWheelGameSheet> createState() => _LuckyWheelGameSheetState();
+}
+
+class _LuckyWheelGameSheetState extends State<_LuckyWheelGameSheet> {
+  bool _busy = false;
+  int _spins = 0;
+  int? _reward;
+  String? _error;
+
+  Future<void> _spin() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; _reward = null; });
+    try {
+      final result = await FirebaseFunctions.instance.httpsCallable('playLuckyWheel').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _spins++; });
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyGameError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const _GameSheetHeader(title: 'Şans Çarkı', subtitle: 'Sürpriz Gold ödülünü dene. Sonuç ve bakiye sunucuda hesaplanır.'),
+        const SizedBox(height: 18),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_spins),
+          tween: Tween(begin: 0, end: _spins == 0 ? 0 : (2 * 3.141592653589793 * 6) + ((_reward ?? 0) * .42)),
+          duration: const Duration(milliseconds: 1900),
+          curve: Curves.easeOutCubic,
+          builder: (context, angle, child) => Transform.rotate(angle: angle, child: child),
+          child: Container(
+            width: 190, height: 190,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const SweepGradient(colors: [Color(0xFF7C4DFF), Color(0xFF26A69A), Color(0xFFFFCA28), Color(0xFFEF5350), Color(0xFF7C4DFF)]),
+              border: Border.all(color: const Color(0xFF4527A0), width: 5),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 7))],
+            ),
+            child: const Center(child: Icon(Icons.auto_awesome, color: Colors.white, size: 78)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text('0 · 1 · 2 · 3 · 5 GOLD', style: TextStyle(color: Color(0xFF5E35B1), fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        if (_reward != null) Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Text(_reward == 0 ? 'Bu turda ödül yok' : '$_reward Gold kazandın!',
+            style: const TextStyle(color: Color(0xFF5E35B1), fontSize: 20, fontWeight: FontWeight.w900)),
+        ),
+        if (_error != null) _GameError(message: _error!),
+        const SizedBox(height: 18),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _busy ? null : _spin,
+          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_awesome),
+          label: Text(_busy ? 'Çark dönüyor...' : '1 Gold ile çevir'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF673AB7), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15)),
+        )),
       ]),
     ),
   );
