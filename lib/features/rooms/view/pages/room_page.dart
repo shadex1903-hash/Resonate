@@ -218,10 +218,21 @@ class _RoomPageState extends ConsumerState<RoomPage> {
               ),
               error: (e, _) =>
                   _RoomBody(room: room, state: null, onLeave: _confirmAndLeave),
-              data: (state) => _RoomBody(
-                room: room,
-                state: state,
-                onLeave: _confirmAndLeave,
+              data: (state) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _roomDocumentStream(room.id),
+                builder: (context, roomSnapshot) {
+                  final data = roomSnapshot.data?.data() ?? const <String, dynamic>{};
+                  final privateRoomDesign = data.isNotEmpty &&
+                      data['roomType'] != 'alpha' &&
+                      data['isSystemRoom'] != true;
+                  return _RoomBody(
+                    room: room,
+                    state: state,
+                    onLeave: _confirmAndLeave,
+                    privateRoomDesign: privateRoomDesign,
+                    capacity: (data['capacity'] as num?)?.toInt() ?? 4,
+                  );
+                },
               ),
             ),
           ),
@@ -236,11 +247,15 @@ class _RoomBody extends StatelessWidget {
     required this.room,
     required this.state,
     required this.onLeave,
+    this.privateRoomDesign = false,
+    this.capacity = 4,
   });
 
   final AppwriteRoom room;
   final SingleRoomState? state;
   final VoidCallback onLeave;
+  final bool privateRoomDesign;
+  final int capacity;
 
   @override
   Widget build(BuildContext context) {
@@ -251,26 +266,60 @@ class _RoomBody extends StatelessWidget {
     ];
 
     return SessionStage(
+      columns: privateRoomDesign ? 2 : 3,
+      childAspectRatio: privateRoomDesign ? 0.62 : null,
       featured: [
-        for (final participant in participants)
-          if (participant.isAdmin)
-            ParticipantBlock(
-              key: ValueKey(participant.uid),
-              room: room,
-              participant: participant,
-              featured: true,
-            ),
+        if (!privateRoomDesign)
+          for (final participant in participants)
+            if (participant.isAdmin)
+              ParticipantBlock(
+                key: ValueKey(participant.uid),
+                room: room,
+                participant: participant,
+                featured: true,
+              ),
       ],
-      tileCount: others.length,
-      tileBuilder: (_, index) => ParticipantBlock(
-        key: ValueKey(others[index].uid),
-        room: room,
-        participant: others[index],
-      ),
+      tileCount: privateRoomDesign
+          ? (capacity > participants.length ? capacity : participants.length)
+          : others.length,
+      tileBuilder: (_, index) {
+        if (privateRoomDesign && index >= participants.length) {
+          return const _PrivateRoomEmptySeat();
+        }
+        final participant = privateRoomDesign ? participants[index] : others[index];
+        return ParticipantBlock(
+          key: ValueKey(participant.uid),
+          room: room,
+          participant: participant,
+          privateRoomDesign: privateRoomDesign,
+        );
+      },
       emptyState: SessionStageEmpty(
         message: AppLocalizations.of(context)!.noParticipantsYet,
       ),
       controls: _Footer(room: room, onLeave: onLeave),
+    );
+  }
+}
+
+
+class _PrivateRoomEmptySeat extends StatelessWidget {
+  const _PrivateRoomEmptySeat();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0x66304F79),
+      borderRadius: BorderRadius.circular(22),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add, size: 58, color: Colors.white),
+          SizedBox(height: 8),
+          Text('Sohbete Katıl', textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+        ],
+      ),
     );
   }
 }
