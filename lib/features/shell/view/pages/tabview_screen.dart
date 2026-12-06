@@ -10,7 +10,6 @@ import 'package:resonate/features/friends/view/pages/friends_page.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
-import 'package:resonate/features/rooms/view/pages/alpha_hub_screen.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
 import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/settings/model/app_feature.dart';
