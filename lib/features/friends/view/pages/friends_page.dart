@@ -63,11 +63,11 @@ class FriendsPage extends ConsumerWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    colors: [Color(0xFF171F43), Color(0xFF101633)],
+                    colors: [Color(0xFFEAF7FC), Color(0xFFFFFFFF)],
                   ),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFF293565),
+                    color: const Color(0xFFD7EAF2),
                     width: 0.8,
                   ),
                 ),
