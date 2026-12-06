@@ -19,6 +19,7 @@ import 'package:resonate/features/miniplayer/data/session_presented.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
+import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
@@ -402,14 +403,32 @@ Future<void> _sendRoomGift(
   }
 }
 
-class _Footer extends ConsumerWidget {
+class _Footer extends ConsumerStatefulWidget {
   const _Footer({required this.room, required this.onLeave});
 
   final AppwriteRoom room;
   final VoidCallback onLeave;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Footer> createState() => _FooterState();
+}
+
+class _FooterState extends ConsumerState<_Footer> {
+  bool _cameraEnabled = false;
+
+  Future<void> _toggleCamera() async {
+    try {
+      await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(!_cameraEnabled);
+      if (mounted) setState(() => _cameraEnabled = !_cameraEnabled);
+    } catch (error) {
+      if (mounted) customSnackbar('Kamera açılamadı', error.toString(), LogType.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final room = widget.room;
+    final onLeave = widget.onLeave;
     final state = ref.watch(roomSessionProvider(room)).value;
     if (state == null) return const SizedBox.shrink();
     final notifier = ref.read(roomSessionProvider(room).notifier);
@@ -475,6 +494,15 @@ class _Footer extends ConsumerWidget {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text('Oda kontrolü sende · Katılımcıları susturabilirsin'),
+                ),
+              if (roomData?['videoChat'] == true)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: _toggleCamera,
+                    icon: Icon(_cameraEnabled ? Icons.videocam : Icons.videocam_off),
+                    label: Text(_cameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç'),
+                  ),
                 ),
               SessionControlBar(
                 controls: [
