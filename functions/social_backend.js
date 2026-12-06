@@ -599,6 +599,27 @@ exports.listAvatarCatalogue = onCall(async (request) => {
   return { avatars: AVATAR_CATALOGUE };
 });
 
+exports.equipAvatar = onCall(async (request) => {
+  const uid = uidOf(request);
+  const avatarId = required(request.data?.avatarId, 'avatarId', 80);
+  const item = AVATAR_CATALOGUE.find((avatar) => avatar.id === avatarId);
+  if (!item) throw new HttpsError('not-found', 'Avatar bulunamadı.');
+  const profileRef = user(uid);
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(profileRef);
+    if (!snapshot.exists) throw new HttpsError('failed-precondition', 'Profil bulunamadı.');
+    const profile = snapshot.data() || {};
+    const owned = Array.isArray(profile.ownedAvatarIds) ? profile.ownedAvatarIds : [];
+    const plusExpiry = profile.plusExpiresAt?.toMillis?.() ?? Date.parse(profile.plusExpiresAt || '');
+    const plusActive = profile.plusActive === true && (!profile.plusExpiresAt || plusExpiry > Date.now());
+    if (!owned.includes(avatarId) && !(item.currency === 'plus' && plusActive)) {
+      throw new HttpsError('permission-denied', 'Bu avatar hesabında bulunmuyor.');
+    }
+    tx.update(profileRef, { equippedAvatarId: avatarId, updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { equipped: true, avatarId };
+});
+
 exports.purchaseAvatar = onCall(async (request) => {
   const uid = uidOf(request);
   const avatarId = required(request.data?.avatarId, 'avatarId', 80);
