@@ -116,7 +116,20 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
                               children: [
                                 DecoratedBox(
                                   decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [first, second])),
-                                  child: Stack(alignment: Alignment.center, children: [Positioned(top: 13, child: Icon(Icons.auto_awesome, color: Colors.white.withOpacity(.42), size: 20)), Center(child: Text((avatar['emoji'] ?? '🙂').toString(), style: const TextStyle(fontSize: 58, shadows: [Shadow(color: Colors.black54, blurRadius: 16)]))) ]),
+                                  child: Builder(builder: (context) {
+                                    final imageUrl = avatar['imageUrl']?.toString() ?? '';
+                                    if (imageUrl.isNotEmpty) {
+                                      return Image.network(
+                                        imageUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => Center(child: Text((avatar['emoji'] ?? '🙂').toString(), style: const TextStyle(fontSize: 58))),
+                                      );
+                                    }
+                                    return Stack(alignment: Alignment.center, children: [
+                                      Positioned(top: 13, child: Icon(Icons.auto_awesome, color: Colors.white.withOpacity(.42), size: 20)),
+                                      Center(child: Text((avatar['emoji'] ?? '🙂').toString(), style: const TextStyle(fontSize: 58, shadows: [Shadow(color: Colors.black54, blurRadius: 16)]))),
+                                    ]);
+                                  }),
                                 ),
                                 Positioned(left: 0, right: 0, bottom: 0, child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
