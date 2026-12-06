@@ -176,7 +176,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
     child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const _GameSheetHeader(title: 'Şans Çarkı', subtitle: 'Şansını dene, Gold kazan. Her tur sunucuda güvenli şekilde hesaplanır.'),
+        const _GameSheetHeader(title: 'Altın Çarkı', subtitle: 'Gold kazanma şansını dene. Her tur sunucuda güvenli şekilde hesaplanır.'),
         const SizedBox(height: 18),
         TweenAnimationBuilder<double>(
           key: ValueKey(_spins),
