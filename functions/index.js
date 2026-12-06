@@ -189,8 +189,17 @@ exports.createLiveKitRoom = onCall({
   });
 
   const roomRef = db.collection('rooms').doc(roomName);
+  const ownerProfileRef = db.collection('users').doc(uid);
   try {
     await db.runTransaction(async (tx) => {
+      const ownerProfile = await tx.get(ownerProfileRef);
+      if (!ownerProfile.exists) {
+        throw new HttpsError('failed-precondition', 'Complete your profile before creating a room.');
+      }
+      const goldBalance = Number(ownerProfile.data().goldBalance || 0);
+      if (roomType === 'private' && (!Number.isSafeInteger(goldBalance) || goldBalance < 15)) {
+        throw new HttpsError('failed-precondition', 'Creating a private room costs 15 Gold.');
+      }
       tx.create(roomRef, {
         name: name.trim(),
         description: description.trim(),
@@ -223,6 +232,12 @@ exports.createLiveKitRoom = onCall({
         speakerExpiresAt: hostExpiresAt,
         joinedAt: FieldValue.serverTimestamp(),
       });
+      if (roomType === 'private') {
+        tx.update(ownerProfileRef, {
+          goldBalance: goldBalance - 15,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
     });
     const token = await createParticipantToken({ roomName, uid });
     return { livekit_room: { name: roomName }, ...token, myDocId: uid };
