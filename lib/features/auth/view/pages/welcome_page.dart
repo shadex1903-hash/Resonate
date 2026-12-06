@@ -28,7 +28,7 @@ class WelcomePage extends ConsumerWidget {
       });
     });
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(backgroundColor: const Color(0xFF090D29), foregroundColor: Colors.white, elevation: 0),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -72,7 +72,7 @@ class WelcomePage extends ConsumerWidget {
               ],
             ),
             Text(
-              'Enter a world of limitless\\nconversations.',
+              'Sınırsız sohbet dünyasına\\nkatıl.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
