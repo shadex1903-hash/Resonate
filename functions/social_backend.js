@@ -1077,6 +1077,29 @@ exports.playGoldWheel = onCall(async (request) => {
   return result;
 });
 
+exports.playLuckyWheel = onCall(async (request) => {
+  const uid = uidOf(request);
+  const accountRef = user(uid);
+  const roll = crypto.randomInt(1000);
+  const reward = roll < 400 ? 0 : roll < 760 ? 1 : roll < 920 ? 2 : roll < 985 ? 3 : 5;
+  const ledgerRef = db.collection('miniGameTransactions').doc();
+  return db.runTransaction(async (tx) => {
+    const account = await tx.get(accountRef);
+    if (!account.exists) throw new HttpsError('not-found', 'Profil bulunamadı.');
+    const balance = Number(account.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', 'Şans Çarkı için 1 Gold gerekli.');
+    }
+    const balanceAfter = balance - 1 + reward;
+    tx.update(accountRef, { goldBalance: balanceAfter, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(ledgerRef, {
+      uid, game: 'lucky_wheel', entryGold: 1, rewardGold: reward,
+      status: 'completed', createdAt: FieldValue.serverTimestamp(),
+    });
+    return { rewardGold: reward, balanceAfter };
+  });
+});
+
 exports.startGoldMinesGame = onCall(async (request) => {
   const uid = uidOf(request);
   const accountRef = user(uid);
