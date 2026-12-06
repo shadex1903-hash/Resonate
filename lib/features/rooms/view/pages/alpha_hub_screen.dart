@@ -73,7 +73,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     int capacity = 4;
     String category = 'Ortaya Karışık';
     bool videoChat = false;
-    String color = '6B35F5';
+    String color = '1688E8';
     final settings = await showModalBottomSheet<({String name, String description, int capacity, String category, bool videoChat, String color})>(
       context: context,
       isScrollControlled: true,
@@ -84,9 +84,9 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
           padding: EdgeInsets.fromLTRB(22, 18, 22, MediaQuery.of(context).viewInsets.bottom + 24),
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(9)))),
+              Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD7EAF2), borderRadius: BorderRadius.circular(9)))),
               const SizedBox(height: 20),
-              const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))),
+              const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold))),
               const SizedBox(height: 8),
               const Center(child: Text(
                 'Ücretsiz üyelik: 25 Altın  ·  ALPHA Plus: 15 Altın',
@@ -134,7 +134,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const Text('Oda rengi', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
               Wrap(spacing: 12, children: [
-                for (final entry in const {'Mor':'6B35F5','Pembe':'E91E63','Turuncu':'F59E0B','Mavi':'1688E8','Turkuaz':'16B8B0'}.entries)
+                for (final entry in const {'Mavi':'1688E8','Turkuaz':'13A9E8','Açık mavi':'52BDE3','Deniz':'1688B8','Gece':'164D69'}.entries)
                   GestureDetector(onTap: () => setSheetState(() => color = entry.value), child: CircleAvatar(radius: 18, backgroundColor: Color(int.parse('FF${entry.value}', radix: 16)), child: color == entry.value ? const Icon(Icons.check, color: Colors.white) : null)),
               ]),
               const SizedBox(height: 24),
@@ -240,7 +240,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _roomStream,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Center(child: Text('Odalar yüklenemedi: ${snapshot.error}', style: const TextStyle(color: Colors.white70)));
+                if (snapshot.hasError) return Center(child: Text('Odalar yüklenemedi: ${snapshot.error}', style: const TextStyle(color: Color(0xFF607A8B))));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final rooms = snapshot.data!.docs.where((doc) {
                   final data = doc.data();
@@ -248,8 +248,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   if (_mainTab == 0 && _groupTab == 1) return data['roomType'] == 'private' && data['isSystemRoom'] != true;
                   return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
-                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Colors.white70)));
-                if (rooms.isEmpty) return const Center(child: Text('Henüz aktif oda yok.', style: TextStyle(color: Colors.white70)));
+                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Color(0xFF607A8B))));
+                if (rooms.isEmpty) return const Center(child: Text('Henüz aktif oda yok.', style: TextStyle(color: Color(0xFF607A8B))));
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
@@ -284,7 +284,7 @@ class _RoomPreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
     final count = (data['participantCount'] as num?)?.toInt() ?? 0;
-    final color = Color(int.tryParse('FF${data['roomColor'] ?? '5B2DA8'}', radix: 16) ?? 0xFF5B2DA8);
+    final color = Color(int.tryParse('FF${data['roomColor'] ?? '1688E8'}', radix: 16) ?? 0xFF1688E8);
     final isAlpha = data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -300,7 +300,7 @@ class _RoomPreviewCard extends StatelessWidget {
             const Icon(Icons.people, color: Colors.white70, size: 18),
           ]),
           const SizedBox(height: 12),
-          Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
+          Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF607A8B))),
           const SizedBox(height: 12),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
@@ -393,14 +393,14 @@ class _MiniGameButton extends StatelessWidget {
     borderRadius: BorderRadius.circular(16),
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: const Color(0xFFEAF5F9), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFD7EAF2))),
       child: Row(children: [
         Icon(icon, color: Colors.amber, size: 28),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          Text(title, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.bold)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          Text(subtitle, style: const TextStyle(color: Color(0xFF607A8B), fontSize: 11)),
         ])),
       ]),
     ),
@@ -438,7 +438,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Şans Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+      const Text('Şans Çarkı', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       const Icon(Icons.casino, color: Colors.amber, size: 88),
       const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
@@ -530,7 +530,7 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Mayın Tarlası', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+        const Text('Mayın Tarlası', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text('Oyun 1 Altın. 9 kutuda 2 mayın var. Güvenli kutuları aç ve istediğin anda ödülünü al.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 14),
