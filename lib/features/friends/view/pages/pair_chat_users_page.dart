@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:resonate/features/friends/data/pair_chat_session.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/routes/route_paths.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 
 class PairChatUsersPage extends ConsumerStatefulWidget {
@@ -36,7 +37,7 @@ class _PairChatUsersPageState extends ConsumerState<PairChatUsersPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.onlineUsers),
-        actions: [
+        actions: [const WalletBalanceBadge(),
           IconButton(
             onPressed: () async {
               final router = GoRouter.of(context);
