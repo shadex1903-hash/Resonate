@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:resonate/features/theme/model/theme_model.dart';
 
 class ThemeList {
-  // ALPHA'nın marka teması tüm uygulamada sabittir.
+  // BlindID referansli ALPHA renkleri: mavi/turkuaz, beyaz ve lacivert.
   static const ThemeModel alphaTheme = ThemeModel(
     name: "ALPHA",
-    primaryColor: Color(0xFF8B2BFF),
+    primaryColor: Color(0xFF13A9E8),
     onPrimaryColor: Colors.white,
-    secondaryColor: Color(0xFF1B1230),
-    onSecondaryColor: Color(0xFFA99BBE),
-    surfaceColor: Color(0xFF080511),
-    onSurfaceColor: Colors.white,
-    themeMode: ThemeMode.dark,
+    secondaryColor: Color(0xFFEAF7FC),
+    onSecondaryColor: Color(0xFF52677A),
+    surfaceColor: Colors.white,
+    onSurfaceColor: Color(0xFF17243A),
+    themeMode: ThemeMode.light,
   );
 
   static const List<ThemeModel> themesList = [alphaTheme];
