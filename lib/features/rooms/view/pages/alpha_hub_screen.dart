@@ -24,6 +24,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   late int _mainTab;
   int _groupTab = 0;
   bool _seeding = false;
+  bool _creatingQuickRoom = false;
   String? _seedError;
 
   @override
@@ -69,7 +70,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   Future<void> _createQuickRoom() async {
-    if (_seeding) return;
+    if (_creatingQuickRoom) return;
+    setState(() => _creatingQuickRoom = true);
     try {
       final capacity = DateTime.now().millisecondsSinceEpoch.isEven ? 3 : 4;
       final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
@@ -85,6 +87,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
       if (mounted) await openRoomSheet(context, room);
     } catch (error) {
       if (mounted) customSnackbar('Hızlı oda oluşturulamadı', error.toString(), LogType.error);
+    } finally {
+      if (mounted) setState(() => _creatingQuickRoom = false);
     }
   }
 
@@ -326,10 +330,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             )
           : _mainTab == 1
               ? FloatingActionButton.extended(
-                  onPressed: _createQuickRoom,
+                  onPressed: _creatingQuickRoom ? null : _createQuickRoom,
                   backgroundColor: const Color(0xFF13A9E8),
-                  icon: const Icon(Icons.flash_on, color: Colors.white),
-                  label: const Text('Hızlı Oda Kur', style: TextStyle(color: Colors.white)),
+                  icon: _creatingQuickRoom
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.flash_on, color: Colors.white),
+                  label: Text(_creatingQuickRoom ? 'Oda hazırlanıyor' : 'Hızlı Oda Kur', style: const TextStyle(color: Colors.white)),
                 )
               : null,
     );
