@@ -12,7 +12,7 @@ import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
 import 'package:resonate/features/shell/view/pages/alpha_dashboard_page.dart';
 import 'package:resonate/features/shell/viewmodel/tabview_notifier.dart';
-import 'package:resonate/features/stories/view/pages/explore_page.dart';
+import 'package:resonate/features/stories/view/pages/short_video_feed_page.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
@@ -114,7 +114,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
             ? CreateRoomPage()
             : switch (_selectedBottomTab) {
                 0 => AlphaDashboardPage(onOpenRooms: _openRooms),
-                1 => const ExplorePage(),
+                1 => const ShortVideoFeedPage(),
                 2 => const PairChatHubPage(),
                 3 => HomeScreen(initialTab: 0, initialGroupTab: _roomsInitialTab),
                 4 => const FriendsPage(),
@@ -151,7 +151,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Gruplar'),
-                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Keşfet'),
+                NavigationDestination(icon: Icon(Icons.play_circle_outline_rounded), selectedIcon: Icon(Icons.play_circle_fill_rounded), label: 'Videolar'),
                 NavigationDestination(icon: Icon(Icons.phone_iphone_outlined), selectedIcon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
                 NavigationDestination(icon: Icon(Icons.graphic_eq_outlined), selectedIcon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
                 NavigationDestination(icon: Icon(Icons.mail_outline_rounded), selectedIcon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
