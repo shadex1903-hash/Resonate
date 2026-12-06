@@ -79,7 +79,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
           backgroundColor: const Color(0xFF0755B7),
           foregroundColor: Colors.white,
           title: const Text('Cüzdan ve Mağaza', style: TextStyle(fontWeight: FontWeight.w900)),
-          actions: [WalletBalanceBadge(onTap: () {})],
+          actions: const [WalletBalanceBadge()],
           bottom: const TabBar(
             indicatorColor: Color(0xFFFFB52E),
             indicatorWeight: 4,
