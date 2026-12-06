@@ -14,9 +14,9 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   late Future<List<Map<String, dynamic>>> gifts;
   late Future<ProductDetailsResponse> products;
   static const packs = <(String, String, IconData)>[
-    ('alpha_gold_100', '100 Gold', Icons.monetization_on),
-    ('alpha_gold_500', '500 Gold', Icons.monetization_on),
-    ('alpha_gold_1200', '1.200 Gold', Icons.monetization_on),
+    ('alpha_gold_100', '100 Altın', Icons.monetization_on),
+    ('alpha_gold_500', '500 Altın', Icons.monetization_on),
+    ('alpha_gold_1200', '1.200 Altın', Icons.monetization_on),
     ('alpha_crystal_50', '50 Kristal', Icons.diamond),
     ('alpha_crystal_250', '250 Kristal', Icons.diamond),
     ('alpha_plus_monthly', 'Plus Aylık', Icons.workspace_premium),
@@ -46,7 +46,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
     final uidController = TextEditingController();
     final uid = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
       title: Text((gift['emoji'] ?? '🎁').toString() + ' ' + (gift['name'] ?? 'Hediye').toString()),
-      content: TextField(controller: uidController, decoration: const InputDecoration(labelText: 'Alıcının Firebase UID bilgisi')),
+      content: TextField(controller: uidController, decoration: const InputDecoration(labelText: 'Alıcının kullanıcı kimliği')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Vazgeç')),
         ElevatedButton(onPressed: () => Navigator.pop(dialogContext, uidController.text.trim()), child: const Text('Gönder')),
@@ -137,7 +137,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Text((gift['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 30)),
                           Text((gift['name'] ?? 'Hediye').toString(), style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
-                          Text((gift['priceGold'] ?? 0).toString() + ' Gold', style: const TextStyle(color: Color(0xFFFFC64A), fontSize: 12)),
+                          Text((gift['priceGold'] ?? 0).toString() + ' Altın', style: const TextStyle(color: Color(0xFFFFC64A), fontSize: 12)),
                         ]),
                       ),
                     );
@@ -162,7 +162,7 @@ class _Balance extends StatelessWidget {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(icon, style: const TextStyle(fontSize: 22)),
       Text(amount, style: const TextStyle(color: Color(0xFF172F42), fontSize: 22, fontWeight: FontWeight.w800)),
-      Text(label, style: const TextStyle(color: Color(0xFFB9C4EA))),
+      Text(label, style: const TextStyle(color: Color(0xFF607A8B))),
     ]),
   );
 }
@@ -192,7 +192,7 @@ class _ProductCard extends StatelessWidget {
         const SizedBox(height: 8),
         Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
-        Text(price, style: TextStyle(color: enabled ? const Color(0xFFBDA1FF) : Colors.white54, fontSize: 12)),
+        Text(price, style: TextStyle(color: enabled ? const Color(0xFF1688B8) : const Color(0xFF8296A4), fontSize: 12)),
       ]),
     ),
   );
