@@ -253,7 +253,6 @@ exports.ensureAlphaRooms = onCall({
   for (const definition of definitions) {
     const roomRef = db.collection('rooms').doc(definition.id);
     const existing = await roomRef.get();
-    if (existing.exists && existing.data().status === 'live') continue;
     const listed = await roomService.listRooms([definition.id]);
     if (!listed.length) {
       await roomService.createRoom({
@@ -261,6 +260,11 @@ exports.ensureAlphaRooms = onCall({
         emptyTimeout: 60 * 60 * 24 * 365,
         maxParticipants: definition.capacity,
       });
+      // A missing LiveKit room means any old Firestore seats are stale.
+      const staleMembers = await roomRef.collection('participants').get();
+      const cleanup = db.batch();
+      staleMembers.docs.forEach((member) => cleanup.delete(member.ref));
+      if (!staleMembers.empty) await cleanup.commit();
     }
     await roomRef.set({
       name: definition.name,
@@ -271,7 +275,7 @@ exports.ensureAlphaRooms = onCall({
       category: 'Sohbet',
       roomColor: definition.color,
       capacity: definition.capacity,
-      participantCount: Number(existing.data()?.participantCount || 0),
+      participantCount: listed.length ? Number(existing.data()?.participantCount || 0) : 0,
       isPrivate: false,
       isLocked: false,
       expiryMode: 'kick',
