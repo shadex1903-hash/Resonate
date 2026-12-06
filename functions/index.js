@@ -158,7 +158,7 @@ exports.createLiveKitRoom = onCall({
   const {
     name, description = '', tags = [], capacity = 4,
     roomType = 'standard', category = 'Sohbet',
-    videoChat = false, roomColor = '6B35F5',
+    videoChat = false, roomColor = '1688E8',
   } = request.data || {};
   const allowedCapacity = roomType === 'private' ? [4, 6, 8, 10, 12] : [3, 4, 100];
   if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
@@ -271,7 +271,7 @@ exports.ensureAlphaRooms = onCall({
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
   const { roomService } = livekitClients();
   const definitions = [
-    { id: 'alpha_public_1', name: 'Ortaya Karışık', capacity: 4, color: '5B2DA8' },
+    { id: 'alpha_public_1', name: 'Ortaya Karışık', capacity: 4, color: '1688B8' },
     { id: 'alpha_public_2', name: 'Yeni İnsanlar', capacity: 4, color: 'E91E63' },
     { id: 'alpha_public_3', name: 'Serbest Sohbet', capacity: 6, color: 'F59E0B' },
   ];
