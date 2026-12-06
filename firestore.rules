@@ -88,7 +88,7 @@ service cloud.firestore {
           resource.data.ownerUid == request.auth.uid &&
           request.resource.data.ownerUid == resource.data.ownerUid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'name', 'description', 'capacity', 'participantCount',
+            'name', 'description', 'participantCount',
             'isPrivate', 'updatedAt', 'status', 'tags', 'reportedUsers'
           ])
         ) ||
