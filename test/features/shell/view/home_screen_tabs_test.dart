@@ -3,7 +3,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate.features/shell/view/pages/home_screen.dart';
+import 'package:resonate/features/shell/view/pages/home_screen.dart';
 
 import '../../rooms/rooms_test_helpers.dart';
 
