@@ -262,6 +262,13 @@ class RoomSession extends _$RoomSession {
     final repo = ref.read(roomsRepositoryProvider);
     final current = state.value;
     if (enabled && current?.me.isMicOn != true) {
+      final muted = await repo.isParticipantRoomMuted(
+        roomId: appwriteRoom.id,
+        uid: current?.me.uid ?? ref.read(requireUserProvider).uid,
+      );
+      if (muted) {
+        throw StateError('Oda sahibi mikrofonunu kapattı.');
+      }
       await ref.read(firebaseSocialRepositoryProvider).consumeDailyAction('micEntries', roomId: appwriteRoom.id);
     }
     if (current != null) {
