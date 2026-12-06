@@ -190,6 +190,7 @@ exports.createLiveKitRoom = onCall({
         participantCount: 1,
         isPrivate: false,
         isLocked: false,
+        expiryMode: 'kick',
         hostExpiresAt,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
