@@ -6,12 +6,13 @@ import 'package:resonate/features/rooms/view/pages/alpha_hub_screen.dart';
 bool isLiveSelected = true;
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key, this.initialTab = 0});
+  const HomeScreen({super.key, this.initialTab = 0, this.initialGroupTab = 0});
 
   final int initialTab;
+  final int initialGroupTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return AlphaHubScreen(initialTab: initialTab);
+    return AlphaHubScreen(initialTab: initialTab, initialGroupTab: initialGroupTab);
   }
 }
