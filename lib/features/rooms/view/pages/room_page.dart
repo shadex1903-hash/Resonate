@@ -173,20 +173,20 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                tooltip: 'Koltuk azalt',
+                                tooltip: '4 kişilik kapasiteye ayarla',
                                 visualDensity: VisualDensity.compact,
-                                onPressed: waiting || capacity <= occupied
+                                onPressed: waiting || capacity == 4 || occupied > 4
                                     ? null
-                                    : () => _changeRoomCapacity(capacity - 1),
-                                icon: const Icon(Icons.remove_circle_outline),
+                                    : () => _changeRoomCapacity(4),
+                                icon: const Icon(Icons.people_outline),
                               ),
                               IconButton(
-                                tooltip: 'Koltuk artır',
+                                tooltip: '6 kişilik kapasiteye ayarla',
                                 visualDensity: VisualDensity.compact,
-                                onPressed: waiting || capacity >= 12
+                                onPressed: waiting || capacity == 6
                                     ? null
-                                    : () => _changeRoomCapacity(capacity + 1),
-                                icon: const Icon(Icons.add_circle_outline),
+                                    : () => _changeRoomCapacity(6),
+                                icon: const Icon(Icons.group_add_outlined),
                               ),
                             ],
                           ),
