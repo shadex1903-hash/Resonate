@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
@@ -8,6 +9,8 @@ class WalletBalanceBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Widget tests and pre-Firebase startup screens can render before Firebase is initialized.
+    if (Firebase.apps.isEmpty) return const SizedBox.shrink();
     final repository = ref.watch(firebaseSocialRepositoryProvider);
     return StreamBuilder<Map<String, dynamic>?>(
       stream: repository.watchMyEntitlements(),
