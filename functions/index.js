@@ -260,7 +260,11 @@ exports.createLiveKitRoom = onCall({
       await cleanup.commit();
     } catch (_) {}
     try { await roomService.deleteRoom(roomName); } catch (_) {}
-    throw new HttpsError('internal', 'Could not create the room.', { cause: String(error) });
+    // Preserve actionable callable errors (for example, insufficient Gold).
+    // Wrapping failed-precondition as internal made the app show a misleading
+    // generic "room could not be created" message.
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError('internal', 'Oda oluşturulamadı. Lütfen tekrar dene.', { cause: String(error) });
   }
 });
 
