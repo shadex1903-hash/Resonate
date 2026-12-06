@@ -11,14 +11,16 @@ import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 
 class AlphaHubScreen extends ConsumerStatefulWidget {
-  const AlphaHubScreen({super.key});
+  const AlphaHubScreen({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   ConsumerState<AlphaHubScreen> createState() => _AlphaHubScreenState();
 }
 
 class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
-  int _mainTab = 0;
+  late int _mainTab;
   int _groupTab = 0;
   bool _seeding = false;
   String? _seedError;
@@ -26,7 +28,16 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   @override
   void initState() {
     super.initState();
+    _mainTab = widget.initialTab;
     WidgetsBinding.instance.addPostFrameCallback((_) => _ensureRooms());
+  }
+
+  @override
+  void didUpdateWidget(covariant AlphaHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      setState(() => _mainTab = widget.initialTab);
+    }
   }
 
   Future<void> _ensureRooms() async {
