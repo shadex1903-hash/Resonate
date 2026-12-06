@@ -274,7 +274,7 @@ class _RoomBody extends StatelessWidget {
     this.privateRoomDesign = false,
     this.capacity = 4,
     this.occupied = 0,
-    required this.onRemoveSeat,
+    this.onRemoveSeat,
   });
 
   final AppwriteRoom room;
@@ -283,7 +283,7 @@ class _RoomBody extends StatelessWidget {
   final bool privateRoomDesign;
   final int capacity;
   final int occupied;
-  final ValueChanged<int> onRemoveSeat;
+  final ValueChanged<int>? onRemoveSeat;
 
   @override
   Widget build(BuildContext context) {
@@ -313,8 +313,8 @@ class _RoomBody extends StatelessWidget {
       tileBuilder: (_, index) {
         if (privateRoomDesign && index >= participants.length) {
           return _PrivateRoomEmptySeat(
-            canRemove: capacity > occupied && capacity > 1,
-            onRemove: () => onRemoveSeat(capacity - 1),
+            canRemove: room.isUserAdmin && capacity > occupied && capacity > 1,
+            onRemove: () => onRemoveSeat?.call(capacity - 1),
           );
         }
         final participant = privateRoomDesign ? participants[index] : others[index];
