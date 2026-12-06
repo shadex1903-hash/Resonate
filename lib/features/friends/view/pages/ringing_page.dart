@@ -25,7 +25,7 @@ class RingingPage extends ConsumerWidget {
           child: Column(
             children: [
               Text(
-                "Calling ${call.recieverName}...",
+                '${call.recieverName} aranıyor...',
                 style: TextStyle(
                   color: primaryColor,
                   fontSize: MediaQuery.of(context).devicePixelRatio * 6.5,
@@ -33,7 +33,7 @@ class RingingPage extends ConsumerWidget {
               ),
               SizedBox(height: UiSizes.height_5),
               Text(
-                "Ringing...",
+                'Telefon çalıyor...',
                 style: TextStyle(
                   fontSize: UiSizes.size_14,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -97,14 +97,14 @@ class RingingPage extends ConsumerWidget {
       child: Column(
         children: [
           Text(
-            AppLocalizations.of(context)!.quickFact,
+            'Bağlantı kuruluyor',
             style: TextStyle(
               color: primaryColor,
               fontSize: MediaQuery.of(context).devicePixelRatio * 6.5,
             ),
           ),
           Text(
-            AppLocalizations.of(context)!.resonateOpenSourceProject,
+            'Arkadaşın yanıtladığında sesli görüşmeniz başlayacak.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: UiSizes.size_14,
@@ -116,7 +116,7 @@ class RingingPage extends ConsumerWidget {
             onPressed: () => ref.read(friendCallCoordinatorProvider.notifier).endCall(),
             style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
             child: Text(
-              AppLocalizations.of(context)!.cancel,
+              'Aramayı iptal et',
               style: TextStyle(
                 color: onPrimaryColor,
                 fontSize: MediaQuery.of(context).devicePixelRatio * 8,
