@@ -89,6 +89,21 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     }
   }
 
+  Future<void> _changeRoomCapacity(int capacity) async {
+    try {
+      await ref.read(roomsRepositoryProvider).updateRoomCapacity(
+        roomId: room.id,
+        capacity: capacity,
+      );
+      if (!mounted) return;
+      customSnackbar('Koltuk sayısı güncellendi',
+          'Oda kapasitesi $capacity kişiye ayarlandı.', LogType.success);
+    } catch (error) {
+      if (!mounted) return;
+      customSnackbar('Kapasite değiştirilemedi', error.toString(), LogType.error);
+    }
+  }
+
   Future<void> _confirmAndLeave() async {
     final actionLabel = room.isUserAdmin
         ? AppLocalizations.of(context)!.delete
@@ -129,7 +144,14 @@ class _RoomPageState extends ConsumerState<RoomPage> {
             child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: _roomDocumentStream(room.id),
               builder: (context, snapshot) {
-                final locked = snapshot.data?.data()?['isLocked'] == true;
+                final data = snapshot.data?.data() ?? const <String, dynamic>{};
+                final locked = data['isLocked'] == true;
+                final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
+                final occupied = (data['participantCount'] as num?)?.toInt() ?? 1;
+                final fixedAlphaRoom =
+                    data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
+                final canEditCapacity = room.isUserAdmin && !fixedAlphaRoom;
+                final waiting = snapshot.connectionState == ConnectionState.waiting;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -140,15 +162,40 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                         tags: room.tags,
                       ),
                     ),
+                    if (canEditCapacity)
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('$occupied/$capacity',
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Koltuk azalt',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: waiting || capacity <= occupied
+                                    ? null
+                                    : () => _changeRoomCapacity(capacity - 1),
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                              IconButton(
+                                tooltip: 'Koltuk artır',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: waiting || capacity >= 12
+                                    ? null
+                                    : () => _changeRoomCapacity(capacity + 1),
+                                icon: const Icon(Icons.add_circle_outline),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     if (room.isUserAdmin)
                       IconButton(
                         tooltip: locked ? 'Oda kilidini aç' : 'Odayı kilitle',
-                        onPressed: snapshot.connectionState == ConnectionState.waiting
-                            ? null
-                            : () => _setRoomLock(!locked),
-                        icon: Icon(
-                          locked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                        ),
+                        onPressed: waiting ? null : () => _setRoomLock(!locked),
+                        icon: Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
                       ),
                     if (locked && !room.isUserAdmin)
                       const Padding(
