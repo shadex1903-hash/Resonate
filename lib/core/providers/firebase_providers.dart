@@ -140,12 +140,65 @@ class FirebaseProfileRepository {
     await _auth.currentUser?.updateDisplayName(name);
   }
 
-  Future<void> createUserProfile({required String uid, required String name, required String username, required String profileImageUrl, required String dob, required String email, String? profileImageID, List<String> interests = const []}) async {
-    await updateProfile(uid, {
-      'displayName': name, 'username': username.toLowerCase(),
-      'photoUrl': profileImageUrl, 'profileImageUrl': profileImageUrl,
-      'profileImageID': profileImageID, 'dob': dob, 'interests': interests,
-      'isProfileComplete': true,
+  /// Atomically claims the username and completes the profile. This prevents
+  /// a failed profile write from leaving an orphaned username reservation.
+  Future<void> createUserProfile({
+    required String uid,
+    required String name,
+    required String username,
+    required String profileImageUrl,
+    required String dob,
+    required String email,
+    String? profileImageID,
+    List<String> interests = const [],
+  }) async {
+    final signedInUid = currentUid;
+    if (signedInUid == null || signedInUid != uid) {
+      throw StateError('Profil oturumu ile kullanıcı kimliği eşleşmiyor.');
+    }
+    final normalizedUsername = username.trim().toLowerCase();
+    if (normalizedUsername.isEmpty) {
+      throw ArgumentError('Kullanıcı adı boş olamaz.');
+    }
+
+    final userRef = _users.doc(uid);
+    final usernameRef = _firestore
+        .collection('usernames')
+        .doc(normalizedUsername);
+
+    await _firestore.runTransaction((transaction) async {
+      final usernameSnapshot = await transaction.get(usernameRef);
+      final userSnapshot = await transaction.get(userRef);
+
+      if (usernameSnapshot.exists &&
+          usernameSnapshot.data()?['uid'] != uid) {
+        throw StateError('Bu kullanıcı adı zaten kullanılıyor.');
+      }
+      if (!userSnapshot.exists) {
+        throw StateError(
+          'Kullanıcı profili bulunamadı. Oturumu yenileyip tekrar dene.',
+        );
+      }
+
+      final now = FieldValue.serverTimestamp();
+      transaction.set(usernameRef, {
+        'uid': uid,
+        'email': email,
+        'createdAt': now,
+      }, SetOptions(merge: true));
+      transaction.set(userRef, {
+        'uid': uid,
+        'email': email,
+        'displayName': name,
+        'username': normalizedUsername,
+        'photoUrl': profileImageUrl,
+        'profileImageUrl': profileImageUrl,
+        'profileImageID': profileImageID,
+        'dob': dob,
+        'interests': interests,
+        'isProfileComplete': true,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
     });
   }
 
