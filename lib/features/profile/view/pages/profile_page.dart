@@ -31,6 +31,8 @@ import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/features/profile/view/pages/followers_screen.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/features/social/view/pages/wallet_store_page.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
+import 'package:resonate/features/profile/view/pages/avatar_market_page.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   final ResonateUser? creator;
@@ -65,6 +67,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         title: Text(l10n.profile),
         actions: !_isCreator
             ? [
+                WalletBalanceBadge(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletStorePage()))),
                 IconButton(
                   tooltip: 'Cüzdan ve Mağaza',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletStorePage())),
@@ -95,9 +98,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       ),
       body: Builder(
         builder: (context) {
-          final loading =
-              (profileAsync?.isLoading ?? false) ||
-              ref.watch(friendsProvider).isLoading;
+          final loading = (profileAsync?.isLoading ?? false) && profileData == null;
           if (loading || authUser == null) {
             return const AppLoader();
           }
@@ -184,14 +185,34 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return Row(
       children: [
         SizedBox(width: UiSizes.width_20),
-        ActivityAvatar(
-          imageUrl: imageUrl,
-          status: status,
-          radius: UiSizes.width_66,
-          dotSize: UiSizes.size_24,
-          backgroundColor: Theme.of(context).colorScheme.secondary,
-          badgeGlyph: worn?.icon,
-          badgeLabel: worn?.label(l10n),
+        GestureDetector(
+          onTap: _isCreator ? null : () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AvatarMarketPage()),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ActivityAvatar(
+                imageUrl: imageUrl,
+                status: status,
+                radius: UiSizes.width_66,
+                dotSize: UiSizes.size_24,
+                backgroundColor: Theme.of(context).colorScheme.secondary,
+                badgeGlyph: worn?.icon,
+                badgeLabel: worn?.label(l10n),
+              ),
+              if (!_isCreator)
+                const Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: Color(0xFFFFB52E),
+                    child: Icon(Icons.storefront_rounded, size: 17, color: Colors.white),
+                  ),
+                ),
+            ],
+          ),
         ),
         SizedBox(width: UiSizes.width_20),
         Expanded(
