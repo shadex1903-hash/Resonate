@@ -10,7 +10,6 @@ import 'package:resonate/features/friends/data/pair_chat_session.dart';
 import 'package:resonate/routes/route_paths.dart';
 
 const _navy = Color(0xFF06142C);
-const _blue = Color(0xFF0756B8);
 const _cyan = Color(0xFF20C8F2);
 const _muted = Color(0xFF9CB5D4);
 
