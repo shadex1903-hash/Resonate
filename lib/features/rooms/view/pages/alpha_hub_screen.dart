@@ -67,6 +67,26 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     }
   }
 
+  Future<void> _createQuickRoom() async {
+    if (_seeding) return;
+    try {
+      final capacity = DateTime.now().millisecondsSinceEpoch.isEven ? 3 : 4;
+      final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
+        name: 'Hızlı Sohbet Odası',
+        description: 'Rastgele katılımcılarla ücretsiz sesli sohbet.',
+        tags: const ['Rastgele Sohbet'],
+        requestedCapacity: capacity,
+        roomType: 'standard',
+        category: 'Sohbet',
+        videoChat: false,
+        roomColor: '1688E8',
+      );
+      if (mounted) await openRoomSheet(context, room);
+    } catch (error) {
+      if (mounted) customSnackbar('Hızlı oda oluşturulamadı', error.toString(), LogType.error);
+    }
+  }
+
   Future<void> _createPrivateRoom() async {
     final name = TextEditingController();
     final description = TextEditingController();
@@ -230,7 +250,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
               child: SegmentedButton<int>(
-                segments: const [ButtonSegment(value: 0, label: Text('ALPHA Odalar')), ButtonSegment(value: 1, label: Text('Özel Odalar'))],
+                segments: const [ButtonSegment(value: 0, label: Text('CANLI')), ButtonSegment(value: 1, label: Text('YAKLAŞAN'))],
                 selected: {_groupTab},
                 onSelectionChanged: (v) => setState(() => _groupTab = v.first),
               ),
@@ -268,8 +288,20 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         ]),
       ),
       floatingActionButton: _mainTab == 0 && _groupTab == 1
-          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF13A9E8), child: const Icon(Icons.add, color: Colors.white, size: 34))
-          : null,
+          ? FloatingActionButton.extended(
+              onPressed: _createPrivateRoom,
+              backgroundColor: const Color(0xFF13A9E8),
+              icon: const Icon(Icons.add, color: Colors.white),
+              label: const Text('Özel Oda Oluştur', style: TextStyle(color: Colors.white)),
+            )
+          : _mainTab == 1
+              ? FloatingActionButton.extended(
+                  onPressed: _createQuickRoom,
+                  backgroundColor: const Color(0xFF13A9E8),
+                  icon: const Icon(Icons.flash_on, color: Colors.white),
+                  label: const Text('Hızlı Oda Kur', style: TextStyle(color: Colors.white)),
+                )
+              : null,
     );
   }
 }
