@@ -3,7 +3,6 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:go_router/go_router.dart';
@@ -239,7 +238,7 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(AlphaDashboardPage), findsOneWidget);
     });
   });
 }
