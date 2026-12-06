@@ -151,7 +151,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                 final occupied = (data['participantCount'] as num?)?.toInt() ?? 1;
                 final fixedAlphaRoom =
                     data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
-                final canEditCapacity = room.isUserAdmin && !fixedAlphaRoom;
+                final canEditCapacity = room.isUserAdmin && data['roomType'] == 'private' && !fixedAlphaRoom;
                 final waiting = snapshot.connectionState == ConnectionState.waiting;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
