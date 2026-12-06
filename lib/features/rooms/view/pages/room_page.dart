@@ -1,3 +1,4 @@
+import 'package:resonate/features/rooms/view/widgets/alpha_mini_games.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -561,6 +562,17 @@ class _FooterState extends ConsumerState<_Footer> {
                     label: Text(_cameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç'),
                   ),
                 ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () => showAlphaMiniGames(context),
+                    icon: const Icon(Icons.sports_esports_outlined),
+                    label: const Text('Mini oyunlar'),
+                  ),
+                ),
+              ),
               SessionControlBar(
                 controls: [
           SessionControl(SessionControlKind.leave, onTap: onLeave),
