@@ -77,7 +77,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final settings = await showModalBottomSheet<({String name, String description, int capacity, String category, bool videoChat, String color})>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF120D20),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
@@ -96,26 +96,26 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const Center(child: Text(
                 'Rastgele 3–4 kişilik odalar ücretsizdir.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                style: TextStyle(color: Color(0xFF607A8B), fontSize: 12),
               )),
               const SizedBox(height: 20),
               _field(name, 'Oda adı'),
               const SizedBox(height: 12),
               _field(description, 'Açıklama (isteğe bağlı)', maxLines: 2),
               const SizedBox(height: 18),
-              const Text('Kategori', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              const Text('Kategori', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: category,
-                dropdownColor: const Color(0xFF1D1430),
-                style: const TextStyle(color: Colors.white),
+                dropdownColor: Colors.white,
+                style: const TextStyle(color: Color(0xFF172F42)),
                 decoration: _decoration(),
                 items: const ['Ortaya Karışık', 'İlişkiler', 'Müzik', 'Oyun', 'Dertleşme', 'Tanışalım']
                     .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                 onChanged: (v) => setSheetState(() => category = v ?? category),
               ),
               const SizedBox(height: 18),
-              const Text('Koltuk sayısı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              const Text('Koltuk sayısı', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               SegmentedButton<int>(
                 segments: const [ButtonSegment(value: 4, label: Text('4 Kişi')), ButtonSegment(value: 6, label: Text('6 Kişi'))],
@@ -126,12 +126,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 18),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Görüntülü sohbet', style: TextStyle(color: Colors.white)),
+                title: const Text('Görüntülü sohbet', style: TextStyle(color: Color(0xFF172F42))),
                 value: videoChat,
                 onChanged: (v) => setSheetState(() => videoChat = v),
               ),
               const SizedBox(height: 10),
-              const Text('Oda rengi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              const Text('Oda rengi', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
               Wrap(spacing: 12, children: [
                 for (final entry in const {'Mor':'6B35F5','Pembe':'E91E63','Turuncu':'F59E0B','Mavi':'1688E8','Turkuaz':'16B8B0'}.entries)
@@ -168,25 +168,25 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   InputDecoration _decoration() => InputDecoration(
-    filled: true, fillColor: const Color(0xFF1D1430),
+    filled: true, fillColor: const Color(0xFFF0F7FA),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
   );
 
   Widget _field(TextEditingController controller, String hint, {int maxLines = 1}) => TextField(
     controller: controller, maxLines: maxLines,
-    style: const TextStyle(color: Colors.white),
-    decoration: _decoration().copyWith(hintText: hint, hintStyle: const TextStyle(color: Colors.white54)),
+    style: const TextStyle(color: Color(0xFF172F42)),
+    decoration: _decoration().copyWith(hintText: hint, hintStyle: const TextStyle(color: Color(0xFF8296A4))),
   );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080511),
+      backgroundColor: const Color(0xFFF5F9FB),
       body: SafeArea(
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF241044), Color(0xFF54209A), Color(0xFF8B2BFF)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF11A8E8), Color(0xFF24BDEB), Color(0xFF52D1E8)])),
             child: Column(children: [
               Row(children: [
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 30),
@@ -268,7 +268,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         ]),
       ),
       floatingActionButton: _mainTab == 0 && _groupTab == 1
-          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF8B2BFF), child: const Icon(Icons.add, color: Colors.white, size: 34))
+          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF13A9E8), child: const Icon(Icons.add, color: Colors.white, size: 34))
           : null,
     );
   }
@@ -359,7 +359,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF120D20),
+        backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _WheelGameSheet(),
       ),
@@ -372,7 +372,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF120D20),
+        backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _MinesGameSheet(),
       ),
@@ -393,7 +393,7 @@ class _MiniGameButton extends StatelessWidget {
     borderRadius: BorderRadius.circular(16),
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: const Color(0xFF1D1430), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+      decoration: BoxDecoration(color: const Color(0xFFEAF5F9), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
       child: Row(children: [
         Icon(icon, color: Colors.amber, size: 28),
         const SizedBox(width: 9),
