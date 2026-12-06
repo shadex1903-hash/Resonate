@@ -374,6 +374,28 @@ service cloud.firestore {
       }
     }
 
+    match /videoPosts/{postId} {
+      allow read: if signedIn() && resource.data.status == 'published';
+      allow create, update, delete: if false;
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+      match /views/{uid} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+    }
+
+    match /socialStories/{storyId} {
+      allow read: if signedIn() && resource.data.expiresAt > request.time;
+      allow create, update, delete: if false;
+      match /views/{uid} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+    }
+
     match /liveChapters/{roomId} {
       allow read: if signedIn();
       allow write: if false;
