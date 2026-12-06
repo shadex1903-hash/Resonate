@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 
 class AvatarMarketPage extends ConsumerStatefulWidget {
   const AvatarMarketPage({super.key});
@@ -67,9 +68,12 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
   Widget build(BuildContext context) {
     final repository = ref.watch(firebaseSocialRepositoryProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFF292929),
+      backgroundColor: const Color(0xFF071326),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0755B7),
+        backgroundColor: const Color(0xFF0B1E38),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        actions: const [WalletBalanceBadge()],
         foregroundColor: Colors.white,
         title: const Text('Avatar Market', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
@@ -81,18 +85,6 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
           final equipped = data['equippedAvatarId']?.toString();
           return Column(
             children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                  decoration: BoxDecoration(color: const Color(0xFFEAF1FF), borderRadius: BorderRadius.circular(18)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('🪙 ${data['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
-                    Text('💎 ${data['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              ),
               Expanded(
                 child: FutureBuilder<List<Map<String, dynamic>>>(
                   future: _avatars,
@@ -124,11 +116,11 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
                               children: [
                                 DecoratedBox(
                                   decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [first, second])),
-                                  child: Center(child: Text((avatar['emoji'] ?? '🙂').toString(), style: const TextStyle(fontSize: 58))),
+                                  child: Stack(alignment: Alignment.center, children: [Positioned(top: 13, child: Icon(Icons.auto_awesome, color: Colors.white.withOpacity(.42), size: 20)), Center(child: Text((avatar['emoji'] ?? '🙂').toString(), style: const TextStyle(fontSize: 58, shadows: [Shadow(color: Colors.black54, blurRadius: 16)]))) ]),
                                 ),
                                 Positioned(left: 0, right: 0, bottom: 0, child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
-                                  color: Colors.black.withOpacity(.55),
+                                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withOpacity(.86)])),
                                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                                     Text((avatar['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 2),
