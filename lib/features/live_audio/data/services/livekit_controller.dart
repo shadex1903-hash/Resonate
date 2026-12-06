@@ -42,10 +42,18 @@ class LiveKitController extends _$LiveKitController {
   VideoTrack? videoTrackFor(String identity) {
     final room = _session?.room;
     if (room == null) return null;
-    final participant = room.remoteParticipants[identity] ??
-        (room.localParticipant?.identity == identity ? room.localParticipant : null);
-    if (participant == null) return null;
-    for (final publication in participant.videoTrackPublications.values) {
+    final localParticipant = room.localParticipant;
+    if (localParticipant != null && localParticipant.identity == identity) {
+      for (final publication in localParticipant.videoTrackPublications) {
+        final track = publication.track;
+        if (track is VideoTrack) return track;
+      }
+      return null;
+    }
+
+    final remoteParticipant = room.remoteParticipants[identity];
+    if (remoteParticipant == null) return null;
+    for (final publication in remoteParticipant.videoTrackPublications) {
       final track = publication.track;
       if (track is VideoTrack) return track;
     }
