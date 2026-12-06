@@ -269,7 +269,22 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   if (_mainTab == 0 && _groupTab == 1) return data['roomType'] == 'private' && data['isSystemRoom'] != true;
                   return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
-                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Color(0xFF607A8B))));
+                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) {
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                    children: [
+                      const _MiniGameStrip(),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 28),
+                        child: Text(
+                          'ALPHA odaları hazırlanamadı. $_seedError',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFFB7C4D1)),
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 if (rooms.isEmpty) {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
