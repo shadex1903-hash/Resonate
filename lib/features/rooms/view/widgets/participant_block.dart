@@ -229,8 +229,6 @@ class ParticipantBlock extends ConsumerWidget {
           return StreamBuilder<void>(
             stream: ref.read(liveKitControllerProvider.notifier).videoChanges,
             builder: (context, _) {
-              final videoTrack = ref.read(liveKitControllerProvider.notifier)
-                  .videoTrackFor(participant.uid);
               return _card(
                 context,
                 giftEmoji: gift?['emoji'] as String?,
