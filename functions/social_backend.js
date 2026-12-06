@@ -765,6 +765,76 @@ exports.sendFriendCallNotification = onCall(async (request) => {
 });
 
 
+
+// Match waiting random pair requests on the trusted server. The transaction
+// claims both requests exactly once before creating the shared pair record.
+async function matchRandomPairRequest(requestId) {
+  const requestRef = db.collection('pairRequests').doc(requestId);
+  const requestSnap = await requestRef.get();
+  if (!requestSnap.exists) return;
+  const request = requestSnap.data();
+  if (request.isRandom !== true || request.status === 'matched' || !request.uid) return;
+
+  const candidates = await db.collection('pairRequests')
+    .where('isRandom', '==', true)
+    .where('status', '==', 'waiting')
+    .limit(30)
+    .get();
+
+  for (const candidate of candidates.docs) {
+    if (candidate.id === requestId) continue;
+    const other = candidate.data();
+    if (!other.uid || other.uid === request.uid) continue;
+    if (other.languageIso && request.languageIso && other.languageIso !== request.languageIso) continue;
+
+    const otherRef = candidate.ref;
+    const pairRef = db.collection('activePairs').doc();
+    const claimed = await db.runTransaction(async (tx) => {
+      const [freshRequest, freshOther] = await Promise.all([
+        tx.get(requestRef), tx.get(otherRef),
+      ]);
+      if (!freshRequest.exists || !freshOther.exists) return false;
+      const a = freshRequest.data();
+      const b = freshOther.data();
+      if (a.status === 'matched' || b.status === 'matched' ||
+          a.isRandom !== true || b.isRandom !== true ||
+          a.uid === b.uid || a.status === 'cancelled' || b.status === 'cancelled') return false;
+      if (a.languageIso && b.languageIso && a.languageIso !== b.languageIso) return false;
+
+      tx.create(pairRef, {
+        uid1: a.uid, uid2: b.uid,
+        userName1: a.isAnonymous ? null : (a.userName || null),
+        userName2: b.isAnonymous ? null : (b.userName || null),
+        isAnonymous1: a.isAnonymous === true,
+        isAnonymous2: b.isAnonymous === true,
+        requestDocId1: requestRef.id,
+        requestDocId2: otherRef.id,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.update(requestRef, { status: 'matched', activePairId: pairRef.id, matchedAt: FieldValue.serverTimestamp() });
+      tx.update(otherRef, { status: 'matched', activePairId: pairRef.id, matchedAt: FieldValue.serverTimestamp() });
+      return true;
+    });
+    if (claimed) return;
+  }
+}
+
+exports.matchRandomPairOnCreate = onDocumentCreated({
+  document: 'pairRequests/{requestId}',
+  region: 'europe-west1',
+}, async (event) => matchRandomPairRequest(event.params.requestId));
+
+exports.matchRandomPairOnUpdate = onDocumentUpdated({
+  document: 'pairRequests/{requestId}',
+  region: 'europe-west1',
+}, async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  if (before.isRandom !== true && after.isRandom === true) {
+    await matchRandomPairRequest(event.params.requestId);
+  }
+});
+
 exports.joinPairLiveKitRoom = onCall({
   secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
 }, async (request) => {
