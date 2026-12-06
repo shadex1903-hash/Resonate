@@ -41,7 +41,7 @@ class ThemeModes {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFE9EDF5)),
+          side: const BorderSide(color: Color(0xFFDDEBF1)),
         ),
       ),
       iconTheme: const IconThemeData(color: Color(0xFF587488)),
