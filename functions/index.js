@@ -160,7 +160,7 @@ exports.createLiveKitRoom = onCall({
     roomType = 'standard', category = 'Sohbet',
     videoChat = false, roomColor = '1688E8',
   } = request.data || {};
-  const allowedCapacity = roomType === 'private' ? [4, 6, 8, 10, 12] : [3, 4, 100];
+  const allowedCapacity = roomType === 'private' ? [4, 6] : [3, 4, 100];
   if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
       typeof description !== 'string' || description.length > 500 ||
       !Array.isArray(tags) || tags.length > 10 ||
@@ -404,7 +404,7 @@ exports.updateRoomCapacity = onCall(async (request) => {
   const uid = request.auth.uid;
   const { roomId, capacity } = request.data || {};
   if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
-      !Number.isInteger(capacity) || capacity < 2 || capacity > 12) {
+      ![4, 6].includes(capacity)) {
     throw new HttpsError('invalid-argument', 'Invalid room capacity.');
   }
 
