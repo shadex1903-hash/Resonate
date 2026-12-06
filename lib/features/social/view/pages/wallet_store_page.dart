@@ -114,7 +114,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
         title: 'Altın Hediyeli Plus Paket',
         subtitle: 'ALPHA Plus ile sohbetin tadını çıkar, ayrıcalıkların keyfini sür.',
         icon: Icons.workspace_premium_rounded,
-        onTap: () => DefaultTabController.of(context).animateTo(1),
+        onTap: null,
       ),
       const SizedBox(height: 22),
       const _SectionTitle('Altın Paketleri'),
