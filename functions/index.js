@@ -174,7 +174,9 @@ exports.createLiveKitRoom = onCall({
   await roomService.createRoom({
     name: roomName,
     emptyTimeout: 5 * 60,
-    maxParticipants: capacity,
+    // LiveKit's hard ceiling is deliberately above the app-level seat count.
+    // Firestore callable transactions enforce the owner's adjustable capacity.
+    maxParticipants: 12,
   });
 
   const roomRef = db.collection('rooms').doc(roomName);
@@ -323,24 +325,9 @@ exports.updateRoomCapacity = onCall({
     });
   });
 
-  try {
-    const { roomService } = livekitClients();
-    await roomService.updateRoom(roomId, { maxParticipants: capacity });
-  } catch (error) {
-    // Roll back Firestore if LiveKit rejects the capacity update.
-    await db.runTransaction(async (tx) => {
-      const room = await tx.get(roomRef);
-      if (!room.exists || room.data().ownerUid !== uid ||
-          Number(room.data().capacity) !== capacity) return;
-      tx.update(roomRef, {
-        capacity: previousCapacity,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    });
-    throw new HttpsError('internal', 'Could not update LiveKit room capacity.', {
-      cause: String(error),
-    });
-  }
+  // LiveKit rooms are created with a hard ceiling of 12. The transactional
+  // Firestore capacity above is the authoritative limit checked by joinLiveKitRoom.
+
 
   return { roomId, capacity };
 });
