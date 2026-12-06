@@ -139,11 +139,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openSpeedDial(WidgetTester tester) async {
-    await tester.tap(find.byType(SpeedDial));
-    await tester.pumpAndSettle();
-  }
-
   group('which tab is showing', () {
     testWidgets('the home tab shows the room lists', (tester) async {
       await mockNetworkImagesFor(() => pumpTabView(tester, index: 0));
