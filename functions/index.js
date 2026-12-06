@@ -1,4 +1,5 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 
@@ -269,35 +270,38 @@ exports.createLiveKitRoom = onCall({
 });
 
 
-exports.ensureAlphaRooms = onCall({
-  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
-}, async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+const ALPHA_SYSTEM_ROOMS = [
+  { id: 'alpha_public_1', name: 'Ortaya Karışık', capacity: 4, color: '1688B8' },
+  { id: 'alpha_public_2', name: 'Yeni İnsanlar', capacity: 4, color: 'E91E63' },
+  { id: 'alpha_public_3', name: 'Serbest Sohbet', capacity: 6, color: 'F59E0B' },
+];
+
+// Idempotent server-side provisioner. The scheduler keeps these rooms present
+// independently of whether any user has opened the Android application.
+async function provisionAlphaSystemRooms() {
   const { roomService } = livekitClients();
-  const definitions = [
-    { id: 'alpha_public_1', name: 'Ortaya Karışık', capacity: 4, color: '1688B8' },
-    { id: 'alpha_public_2', name: 'Yeni İnsanlar', capacity: 4, color: 'E91E63' },
-    { id: 'alpha_public_3', name: 'Serbest Sohbet', capacity: 6, color: 'F59E0B' },
-  ];
-  for (const definition of definitions) {
+  for (const definition of ALPHA_SYSTEM_ROOMS) {
     const roomRef = db.collection('rooms').doc(definition.id);
     const existing = await roomRef.get();
     const listed = await roomService.listRooms([definition.id]);
     if (!listed.length) {
       await roomService.createRoom({
         name: definition.id,
+        // Keep an empty room alive for a year; the scheduled provisioner
+        // recreates it if the LiveKit service ever removes it.
         emptyTimeout: 60 * 60 * 24 * 365,
         maxParticipants: definition.capacity,
       });
-      // A missing LiveKit room means any old Firestore seats are stale.
       const staleMembers = await roomRef.collection('participants').get();
-      const cleanup = db.batch();
-      staleMembers.docs.forEach((member) => cleanup.delete(member.ref));
-      if (!staleMembers.empty) await cleanup.commit();
+      if (!staleMembers.empty) {
+        const cleanup = db.batch();
+        staleMembers.docs.forEach((member) => cleanup.delete(member.ref));
+        await cleanup.commit();
+      }
     }
     await roomRef.set({
       name: definition.name,
-      description: 'Herkese açık, sürekli aktif ALPHA odası',
+      description: '7/24 açık, herkese açık ALPHA ses odası',
       ownerUid: '__alpha_system__',
       roomType: 'alpha',
       isSystemRoom: true,
@@ -309,13 +313,32 @@ exports.ensureAlphaRooms = onCall({
       isLocked: false,
       expiryMode: 'kick',
       status: 'live',
-      tags: ['ALPHA', 'Herkese Açık'],
+      tags: ['ALPHA', 'Herkese Açık', '7/24 Aktif'],
       reportedUsers: [],
       createdAt: existing.data()?.createdAt || FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
   }
-  return { rooms: definitions.map(({ id, name, capacity }) => ({ id, name, capacity })) };
+  return ALPHA_SYSTEM_ROOMS.map(({ id, name, capacity }) => ({ id, name, capacity }));
+}
+
+// Scheduled independently of app launches: repair missing Firestore/LiveKit
+// room records every five minutes so the three permanent rooms stay discoverable.
+exports.keepAlphaRoomsAlive = onSchedule({
+  schedule: 'every 5 minutes',
+  timeZone: 'Europe/Istanbul',
+  region: 'europe-west1',
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async () => {
+  await provisionAlphaSystemRooms();
+});
+
+exports.ensureAlphaRooms = onCall({
+  secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const rooms = await provisionAlphaSystemRooms();
+  return { rooms };
 });
 
 exports.joinLiveKitRoom = onCall({
