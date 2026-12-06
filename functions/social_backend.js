@@ -1011,6 +1011,7 @@ exports.startGoldMinesGame = onCall(async (request) => {
   const uid = uidOf(request);
   const accountRef = user(uid);
   const gameRef = db.collection('miniGameSessions').doc();
+  const ledgerRef = db.collection('miniGameTransactions').doc();
   const mines = new Set();
   while (mines.size < 2) mines.add(crypto.randomInt(9));
   await db.runTransaction(async (tx) => {
@@ -1024,6 +1025,11 @@ exports.startGoldMinesGame = onCall(async (request) => {
     tx.create(gameRef, {
       uid, game: 'mines', mines: [...mines], revealed: [],
       status: 'active', entryGold: 1, createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(ledgerRef, {
+      uid, game: 'mines', sessionId: gameRef.id,
+      entryGold: 1, rewardGold: 0, status: 'started',
+      createdAt: FieldValue.serverTimestamp(),
     });
   });
   return { sessionId: gameRef.id, cellCount: 9, mineCount: 2 };
@@ -1078,8 +1084,8 @@ exports.cashOutGoldMinesGame = onCall(async (request) => {
       status: 'cashed_out', rewardGold: reward, endedAt: FieldValue.serverTimestamp(),
     });
     tx.create(ledgerRef, {
-      uid, game: 'mines', entryGold: 1, rewardGold: reward,
-      safeCount, createdAt: FieldValue.serverTimestamp(),
+      uid, game: 'mines', sessionId, entryGold: 0, rewardGold: reward,
+      safeCount, status: 'cashed_out', createdAt: FieldValue.serverTimestamp(),
     });
     return { rewardGold: reward, balanceAfter, safeCount };
   });
