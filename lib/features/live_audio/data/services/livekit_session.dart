@@ -201,6 +201,10 @@ class LiveKitSession {
     await _room?.localParticipant?.setMicrophoneEnabled(enabled);
   }
 
+  Future<void> setCameraEnabled(bool enabled) async {
+    await _room?.localParticipant?.setCameraEnabled(enabled);
+  }
+
   Future<void> setRecording(bool recording) async {
     _isRecording = recording;
     _recordingController.add(recording);
