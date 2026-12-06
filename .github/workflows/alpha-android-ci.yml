@@ -1,9 +1,7 @@
 name: ALPHA Android validation
 
 on:
-  push:
-    branches:
-      - alpha/firebase-foundation
+  # Build and test only after the feature set is explicitly declared complete.
   workflow_dispatch:
 
 concurrency:
