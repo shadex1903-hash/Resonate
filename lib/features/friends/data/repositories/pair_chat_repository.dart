@@ -53,6 +53,7 @@ class PairChatRepository {
       ...data,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      'status': 'waiting',
     });
     return request.id;
   }
@@ -60,6 +61,7 @@ class PairChatRepository {
   Future<void> convertRequestToRandom(String requestDocId) =>
       _requests.doc(requestDocId).update({
         'isRandom': true,
+        'status': 'waiting',
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
