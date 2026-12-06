@@ -157,9 +157,18 @@ class LiveKitSession {
         _syncLiveMics();
         _eventsController.add(event);
       })
-      ..on<LocalTrackPublishedEvent>((_) => _syncLiveMics())
-      ..on<TrackMutedEvent>((_) => _syncLiveMics())
-      ..on<TrackUnmutedEvent>((_) => _syncLiveMics())
+      ..on<LocalTrackPublishedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<TrackMutedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
+      ..on<TrackUnmutedEvent>((event) {
+        _syncLiveMics();
+        _eventsController.add(event);
+      })
       ..on<ParticipantConnectedEvent>((event) {
         _syncLiveMics();
         _eventsController.add(event);
