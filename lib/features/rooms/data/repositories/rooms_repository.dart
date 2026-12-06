@@ -422,6 +422,21 @@ class RoomsRepository {
     });
   }
 
+  Future<Map<String, dynamic>> toggleRoomParticipantLike({
+    required String roomId,
+    required String targetUid,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required for room likes.');
+    }
+    final result = await functions.httpsCallable('toggleRoomParticipantLike').call({
+      'roomId': roomId,
+      'targetUid': targetUid,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<void> claimRoomControl({required String roomId}) async {
     final functions = _firebaseFunctions;
     if (functions == null) {
