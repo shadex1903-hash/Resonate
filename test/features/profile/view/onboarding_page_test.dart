@@ -263,12 +263,12 @@ void main() {
         await submit(tester);
       });
 
-      expect(repo.createUsernameRowArgs?.username, 'ada_lovelace');
+      expect(repo.createUsernameRowArgs, isNull);
       expect(repo.updateAccountNameArg, 'ada_lovelace');
       expect(repo.createUserRowData?['name'], 'ada_lovelace');
       expect(repo.createUserRowData?['username'], 'ada_lovelace');
       expect(repo.createUserRowData?['dob'], isNotEmpty);
-      expect(repo.markProfileCompleteCount, 1);
+      expect(repo.markProfileCompleteCount, 0);
       expect(location(), RoutePaths.tabview);
     });
 
@@ -308,7 +308,7 @@ void main() {
     testWidgets('a backend failure leaves the user on the form', (
       tester,
     ) async {
-      repo.createUsernameRowError = Exception('network down');
+      repo.createUserRowError = Exception('network down');
       await mockNetworkImagesFor(() async {
         await pumpOnboarding(tester);
         await fillValidForm(tester);
