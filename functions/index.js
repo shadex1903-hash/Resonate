@@ -355,10 +355,13 @@ exports.joinLiveKitRoom = onCall({
       const memberRef = roomRef.collection('participants').doc(uid);
       const member = await tx.get(memberRef);
       if (!room.exists || !member.exists) return;
-      const count = Number(room.data().participantCount || 1);
+      const count = Number(room.data().participantCount || 0);
+      const permanentAlpha = room.data().roomType === 'alpha' || room.data().isSystemRoom === true;
       tx.delete(memberRef);
       tx.update(roomRef, {
-        participantCount: Math.max(1, count - 1),
+        participantCount: permanentAlpha
+          ? Math.max(0, count - 1)
+          : Math.max(1, count - 1),
         updatedAt: FieldValue.serverTimestamp(),
       });
     });
