@@ -437,11 +437,34 @@ class FirebaseSocialRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchAvatarCatalogue() async {
-    final result = await _call('listAvatarCatalogue').call();
-    final data = Map<String, dynamic>.from(result.data as Map);
-    return (data['avatars'] as List<dynamic>? ?? const [])
-        .map((avatar) => Map<String, dynamic>.from(avatar as Map))
-        .toList();
+    try {
+      final result = await _call('listAvatarCatalogue').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final avatars = (data['avatars'] as List<dynamic>? ?? const [])
+          .map((avatar) => Map<String, dynamic>.from(avatar as Map))
+          .toList();
+      if (avatars.isNotEmpty) return avatars;
+    } on FirebaseFunctionsException catch (error) {
+      if (error.code != 'not-found' && error.code != 'unavailable') rethrow;
+    }
+    return const [
+      {'id':'avatar_neon','name':'Neon Gece','emoji':'🦹','colors':['#101A4A','#E91E63'],'currency':'goldBalance','price':100},
+      {'id':'avatar_royal','name':'Kraliyet','emoji':'👸','colors':['#7B4D18','#F7D58B'],'currency':'goldBalance','price':500},
+      {'id':'avatar_flame','name':'Alev','emoji':'🔥','colors':['#651000','#FF8A00'],'currency':'crystalBalance','price':10000},
+      {'id':'avatar_shadow','name':'Gölge','emoji':'🥷','colors':['#06182B','#0877B8'],'currency':'goldBalance','price':20000},
+      {'id':'avatar_ice','name':'Buz','emoji':'❄️','colors':['#062A54','#55C7FF'],'currency':'crystalBalance','price':20000},
+      {'id':'avatar_mystic','name':'Mistik','emoji':'🧙','colors':['#35004F','#A855F7'],'currency':'goldBalance','price':1000},
+      {'id':'avatar_rose','name':'Pembe Rüya','emoji':'💗','colors':['#8D145E','#F9A8D4'],'currency':'goldBalance','price':500},
+      {'id':'avatar_skull','name':'Ateş Kafatası','emoji':'💀','colors':['#3B0808','#F97316'],'currency':'crystalBalance','price':20000},
+      {'id':'avatar_pop','name':'Pop Yıldızı','emoji':'💃','colors':['#581C87','#F472B6'],'currency':'goldBalance','price':100},
+      {'id':'avatar_street','name':'Sokak Stili','emoji':'🧢','colors':['#111827','#6B7280'],'currency':'goldBalance','price':50},
+      {'id':'avatar_cyber','name':'Cyber','emoji':'🤖','colors':['#052E2B','#10B981'],'currency':'goldBalance','price':1000},
+      {'id':'avatar_heart','name':'Sevimli','emoji':'🐻','colors':['#7C2D12','#FDBA74'],'currency':'goldBalance','price':500},
+      {'id':'avatar_dark','name':'Karanlık','emoji':'🖤','colors':['#111111','#525252'],'currency':'goldBalance','price':200},
+      {'id':'avatar_gold','name':'Altın Maske','emoji':'🎭','colors':['#713F12','#FACC15'],'currency':'goldBalance','price':200},
+      {'id':'avatar_plus','name':'Plus Özel','emoji':'👑','colors':['#312E81','#FBBF24'],'currency':'plus','price':0},
+      {'id':'avatar_legend','name':'Efsane','emoji':'🐉','colors':['#064E3B','#34D399'],'currency':'crystalBalance','price':1000},
+    ];
   }
 
   Future<Map<String, dynamic>> purchaseAvatar(String avatarId) async {
