@@ -116,7 +116,7 @@ class ParticipantBlock extends ConsumerWidget {
     required bool canControlRoom,
   }) {
     if (canControlRoom && !participant.isAdmin) {
-      final muted = !participant.isMicOn;
+      final muted = participant.isMicOn;
       return _makeItems(context, [
         _FocusedMenuItemData(
           muted ? 'Mikrofonu aç' : 'Mikrofonu kapat',
@@ -245,7 +245,7 @@ class ParticipantBlock extends ConsumerWidget {
       stream: _roomControlDocumentStream(room.id),
       builder: (context, roomSnapshot) {
         final roomData = roomSnapshot.data?.data();
-        final canControlRoom = roomData?['roomControllerUid'] == me.uid;
+        final canControlRoom = roomData?['roomControllerUid'] == me.uid && participant.uid != me.uid;
         final canModerate =
             (me.isAdmin || (me.isModerator && !participant.isModerator)) &&
             !participant.isAdmin;
