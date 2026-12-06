@@ -534,6 +534,8 @@ class FirebaseSocialRepository {
         'plusExpiresAt': expiry,
         'goldBalance': data['goldBalance'] ?? 0,
         'crystalBalance': data['crystalBalance'] ?? 0,
+        'ownedAvatarIds': data['ownedAvatarIds'] ?? const <String>[],
+        'equippedAvatarId': data['equippedAvatarId'],
         'dailyUsage': data['dailyUsage'] ?? const <String, dynamic>{},
       };
     });
