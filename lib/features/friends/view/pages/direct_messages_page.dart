@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/view/pages/direct_friend_chat_page.dart';
+import 'package:resonate/features/friends/view/pages/friends_page.dart';
 
 class DirectMessagesPage extends ConsumerWidget {
   const DirectMessagesPage({super.key});
@@ -14,7 +15,18 @@ class DirectMessagesPage extends ConsumerWidget {
     final firestore = ref.watch(firestoreProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mesajlar')),
+      appBar: AppBar(
+        title: const Text('Mesajlar'),
+        actions: [
+          IconButton(
+            tooltip: 'Arkadaşlar',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
+            ),
+            icon: const Icon(Icons.people_alt_rounded),
+          ),
+        ],
+      ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore.collection('friendRequests').where('users', arrayContains: uid).where('status', isEqualTo: 'accepted').snapshots(),
         builder: (context, snapshot) {
