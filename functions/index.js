@@ -434,6 +434,85 @@ exports.updateRoomCapacity = onCall(async (request) => {
   return { roomId, capacity };
 });
 
+exports.updatePrivateRoomSettings = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const { roomId, name, description = '', roomColor, videoChat } = request.data || {};
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
+      typeof name !== 'string' || !name.trim() || name.trim().length > 50 ||
+      typeof description !== 'string' || description.length > 240 ||
+      typeof roomColor !== 'string' || !/^[0-9A-Fa-f]{6}$/.test(roomColor) ||
+      typeof videoChat !== 'boolean') {
+    throw new HttpsError('invalid-argument', 'Geçersiz özel oda ayarları.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const room = await tx.get(roomRef);
+    if (!room.exists || room.data().status !== 'live' ||
+        room.data().roomType !== 'private' || room.data().isSystemRoom === true) {
+      throw new HttpsError('not-found', 'Aktif özel oda bulunamadı.');
+    }
+    if (room.data().ownerUid !== uid) {
+      throw new HttpsError('permission-denied', 'Oda ayarlarını yalnızca oda sahibi değiştirebilir.');
+    }
+    tx.update(roomRef, {
+      name: name.trim(),
+      description: description.trim(),
+      roomColor: roomColor.toUpperCase(),
+      videoChat,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { updated: true };
+});
+
+exports.boostPrivateRoom = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const roomId = request.data?.roomId;
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150) {
+    throw new HttpsError('invalid-argument', 'Geçersiz oda kimliği.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  const profileRef = db.collection('users').doc(uid);
+  const ledgerRef = db.collection('crystalTransactions').doc();
+  const cost = 10;
+  let boostUntil;
+  await db.runTransaction(async (tx) => {
+    const [room, profile] = await Promise.all([tx.get(roomRef), tx.get(profileRef)]);
+    if (!room.exists || room.data().status !== 'live' ||
+        room.data().roomType !== 'private' || room.data().isSystemRoom === true) {
+      throw new HttpsError('not-found', 'Aktif özel oda bulunamadı.');
+    }
+    if (room.data().ownerUid !== uid) {
+      throw new HttpsError('permission-denied', 'Odayı yalnızca sahibi öne çıkarabilir.');
+    }
+    if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+    const balance = Number(profile.data().crystalBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < cost) {
+      throw new HttpsError('failed-precondition', 'Odayı öne çıkarmak için 10 Kristal gerekiyor.');
+    }
+    const now = Date.now();
+    const oldExpiry = room.data().boostExpiresAt?.toMillis?.() || 0;
+    boostUntil = Timestamp.fromMillis(Math.max(now, oldExpiry) + 24 * 60 * 60 * 1000);
+    tx.update(profileRef, {
+      crystalBalance: balance - cost,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(roomRef, {
+      boostCount: Number(room.data().boostCount || 0) + 1,
+      boostExpiresAt: boostUntil,
+      boostedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(ledgerRef, {
+      uid, roomId, type: 'private_room_boost', amount: -cost,
+      balanceAfter: balance - cost, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { boosted: true, crystalsSpent: cost, boostExpiresAt: boostUntil.toMillis() };
+});
+
 exports.deleteLiveKitRoom = onCall({
   secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
 }, async (request) => {
