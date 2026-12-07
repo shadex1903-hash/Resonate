@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -359,9 +359,9 @@ class FakeGetStorage implements GetStorage {
 }
 
 class _UnusedFirebaseFunctions extends Fake implements FirebaseFunctions {}
-class _UnusedFirebaseAuth extends Fake implements FirebaseAuth {
+class _UnusedFirebaseAuth extends Fake implements firebase_auth.FirebaseAuth {
   @override
-  User? get currentUser => null;
+  firebase_auth.User? get currentUser => null;
 }
 class _UnusedFirebaseStorage extends Fake implements FirebaseStorage {}
 
