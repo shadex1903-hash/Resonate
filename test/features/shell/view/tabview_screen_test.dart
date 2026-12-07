@@ -88,6 +88,7 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
+        ...firebaseOverrides(),
         authRepositoryProvider.overrideWithValue(
           FakeAuthRepository(
             AuthState.authenticated(
