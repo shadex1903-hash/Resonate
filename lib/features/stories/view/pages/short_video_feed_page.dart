@@ -1,0 +1,423 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
+
+import 'package:resonate/core/providers/firebase_providers.dart';
+import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const _navy = Color(0xFF071326);
+const _gold = Color(0xFFFFC24A);
+const _cyan = Color(0xFF65D8F5);
+
+class ShortVideoFeedPage extends ConsumerStatefulWidget {
+  const ShortVideoFeedPage({super.key});
+
+  @override
+  ConsumerState<ShortVideoFeedPage> createState() => _ShortVideoFeedPageState();
+}
+
+class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
+  final PageController _pageController = PageController();
+  VideoPlayerController? _videoController;
+  int _activeIndex = 0;
+  String? _activePostId;
+  bool _loadingVideo = false;
+  bool _uploading = false;
+  bool _muted = false;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _videoController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadVideo(String postId, String url) async {
+    if (_activePostId == postId || _loadingVideo) return;
+    _loadingVideo = true;
+    final old = _videoController;
+    _videoController = null;
+    _activePostId = postId;
+    await old?.dispose();
+    if (!mounted) return;
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(_muted ? 0 : 1);
+      await controller.play();
+      if (!mounted || _activePostId != postId) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _videoController = controller);
+      await FirebaseFunctions.instance.httpsCallable('recordShortVideoView').call({'postId': postId});
+    } catch (_) {
+      await controller.dispose();
+    } finally {
+      _loadingVideo = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _pickAndPublishVideo() async {
+    final picked = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 180));
+    if (picked == null || !mounted) return;
+    final caption = TextEditingController();
+    final shouldPublish = await showModalBottomSheet<bool>(
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF10233D),
+      builder: (context) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Yeni video paylaş', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          TextField(controller: caption, maxLength: 500, maxLines: 3, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(hintText: 'Açıklama ekle...', hintStyle: TextStyle(color: Colors.white54), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)))),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Videoyu paylaş'))),
+        ]),
+      ),
+    );
+    if (shouldPublish != true) { caption.dispose(); return; }
+    setState(() => _uploading = true);
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final id = DateTime.now().microsecondsSinceEpoch.toString();
+      final file = File(picked.path);
+      final ext = picked.path.split('.').last.toLowerCase();
+      final refStorage = FirebaseStorage.instance.ref('shortVideos/$uid/$id.$ext');
+      await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
+      final url = await refStorage.getDownloadURL();
+      await FirebaseFunctions.instance.httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Videon paylaşıldı.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video paylaşılamadı: $e')));
+    } finally {
+      caption.dispose();
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _toggleLike(String postId) async {
+    try {
+      await FirebaseFunctions.instance.httpsCallable('toggleShortVideoLike').call({'postId': postId});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Beğeni gönderilemedi: $e')));
+    }
+  }
+
+  Future<void> _pickAndPublishStory() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context, backgroundColor: const Color(0xFF10233D),
+      builder: (context) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo, color: Colors.white), title: const Text('Fotoğraf hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'image')),
+        ListTile(leading: const Icon(Icons.videocam, color: Colors.white), title: const Text('Video hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'video')),
+      ])),
+    );
+    if (choice == null) return;
+    final picker = ImagePicker();
+    final XFile? picked = choice == 'video'
+        ? await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60))
+        : await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1440);
+    if (picked == null) return;
+    setState(() => _uploading = true);
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final id = DateTime.now().microsecondsSinceEpoch.toString();
+      final ext = picked.path.split('.').last.toLowerCase();
+      final storageRef = FirebaseStorage.instance.ref('socialStories/$uid/$id.$ext');
+      await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
+      final url = await storageRef.getDownloadURL();
+      await FirebaseFunctions.instance.httpsCallable('publishSocialStory').call({'storyId': id, 'mediaUrl': url, 'mediaType': choice});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hikâye paylaşılamadı: $e')));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = ref.watch(firestoreProvider);
+    final uid = ref.watch(firebaseAuthProvider).currentUser?.uid;
+    final videos = db.collection('videoPosts').where('status', isEqualTo: 'published').orderBy('createdAt', descending: true).limit(40).snapshots();
+    final stories = db.collection('socialStories').where('expiresAt', isGreaterThan: Timestamp.now()).orderBy('expiresAt').snapshots();
+    return Scaffold(
+      backgroundColor: _navy,
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(children: [
+              const Text('ALPHA', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              const SizedBox(width: 7),
+              const Text('VİDEO', style: TextStyle(color: _cyan, fontSize: 14, fontWeight: FontWeight.w800)),
+              const Spacer(),
+              const WalletBalanceBadge(),
+              const SizedBox(width: 8),
+              IconButton(onPressed: _uploading ? null : _pickAndPublishVideo, icon: const Icon(Icons.add_box_outlined, color: Colors.white, size: 27), tooltip: 'Video paylaş'),
+            ]),
+          ),
+          SizedBox(
+            height: 104,
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: stories,
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                final byUser = <String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>{};
+                for (final doc in docs) {
+                  final owner = doc.data()['uid'] as String? ?? '';
+                  byUser.putIfAbsent(owner, () => []).add(doc);
+                }
+                final ordered = byUser.entries.toList();
+                ordered.sort((a, b) => a.key == uid ? -1 : b.key == uid ? 1 : 0);
+                return ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    _StoryBubble(isOwn: true, label: 'Hikâyen', onTap: _pickAndPublishStory),
+                    for (final entry in ordered.where((e) => e.key != uid))
+                      _StoryBubble(
+                        label: (entry.value.first.data()['username'] as String?)?.isNotEmpty == true
+                            ? '@${entry.value.first.data()['username']}' : (entry.value.first.data()['authorName'] as String? ?? 'Kullanıcı'),
+                        imageUrl: entry.value.first.data()['avatarUrl'] as String?,
+                        onTap: () => _openStoryViewer(entry.value),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: videos,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Center(child: Text('Videolar yüklenemedi', style: TextStyle(color: Colors.white70)));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
+                final docs = snapshot.data!.docs;
+                if (docs.isEmpty) return _emptyFeed();
+                final safeIndex = _activeIndex.clamp(0, docs.length - 1);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted || safeIndex >= docs.length) return;
+                  final data = docs[safeIndex].data();
+                  final url = data['mediaUrl'] as String? ?? '';
+                  if (url.isNotEmpty) _loadVideo(docs[safeIndex].id, url);
+                });
+                return PageView.builder(
+                  controller: _pageController,
+                  scrollDirection: Axis.vertical,
+                  itemCount: docs.length,
+                  onPageChanged: (index) {
+                    setState(() { _activeIndex = index; _activePostId = null; });
+                    _videoController?.pause();
+                    _videoController?.dispose();
+                    _videoController = null;
+                  },
+                  itemBuilder: (context, index) {
+                    final doc = docs[index];
+                    final data = doc.data();
+                    final isActive = index == safeIndex && _activePostId == doc.id && _videoController?.value.isInitialized == true;
+                    return _VideoPostCard(
+                      data: data,
+                      controller: isActive ? _videoController : null,
+                      muted: _muted,
+                      onTogglePlayback: () {
+                        final controller = _videoController;
+                        if (controller == null) return;
+                        setState(() => controller.value.isPlaying ? controller.pause() : controller.play());
+                      },
+                      onToggleMute: () {
+                        setState(() => _muted = !_muted);
+                        _videoController?.setVolume(_muted ? 0 : 1);
+                      },
+                      onLike: () => _toggleLike(doc.id),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          if (_uploading) const LinearProgressIndicator(color: _gold, backgroundColor: _navy, minHeight: 2),
+        ]),
+      ),
+    );
+  }
+
+  Widget _emptyFeed() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.play_circle_outline_rounded, color: _cyan, size: 58),
+        const SizedBox(height: 14),
+        const Text('Video akışı seni bekliyor', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('İlk kısa videonu paylaş; topluluk akışında yerini alsın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        FilledButton.icon(onPressed: _pickAndPublishVideo, icon: const Icon(Icons.add), label: const Text('İlk videonu paylaş')),
+      ]),
+    ),
+  );
+
+  void _openStoryViewer(List<QueryDocumentSnapshot<Map<String, dynamic>>> items) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black,
+      builder: (context) => _StoryViewer(items: items),
+    );
+  }
+}
+
+class _StoryBubble extends StatelessWidget {
+  const _StoryBubble({required this.label, required this.onTap, this.imageUrl, this.isOwn = false});
+  final String label;
+  final String? imageUrl;
+  final bool isOwn;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: SizedBox(width: 76, child: Column(children: [
+      Container(
+        width: 64, height: 64, padding: const EdgeInsets.all(2.5),
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF8B5CF6), const Color(0xFFFF4D8D), _gold])),
+        child: Container(
+          padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: _navy, shape: BoxShape.circle),
+          child: ClipOval(child: imageUrl != null && imageUrl!.isNotEmpty
+              ? Image.network(imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white))
+              : const Icon(Icons.person, color: Colors.white)),
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+    ])),
+  );
+}
+
+class _VideoPostCard extends StatelessWidget {
+  const _VideoPostCard({required this.data, required this.controller, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike});
+  final Map<String, dynamic> data;
+  final VideoPlayerController? controller;
+  final bool muted;
+  final VoidCallback onTogglePlayback, onToggleMute, onLike;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = data['authorName'] as String? ?? 'ALPHA kullanıcısı';
+    final caption = data['caption'] as String? ?? '';
+    return GestureDetector(
+      onTap: onTogglePlayback,
+      child: Stack(fit: StackFit.expand, children: [
+        Container(color: Colors.black, child: controller != null && controller!.value.isInitialized
+            ? FittedBox(fit: BoxFit.cover, child: SizedBox(width: controller!.value.size.width, height: controller!.value.size.height, child: VideoPlayer(controller!)))
+            : const Center(child: CircularProgressIndicator(color: _cyan))),
+        Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.76)]))))),
+        Positioned(right: 12, bottom: 28, child: Column(children: [
+          _Action(icon: Icons.favorite_rounded, label: 'Beğen', onTap: onLike, color: const Color(0xFFFF477E)),
+          const SizedBox(height: 20),
+          _Action(icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, label: 'Ses', onTap: onToggleMute),
+          const SizedBox(height: 20),
+          _Action(icon: Icons.share_rounded, label: 'Paylaş', onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paylaşım bağlantısı yakında.')))),
+        ])),
+        Positioned(left: 16, right: 84, bottom: 28, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          if (caption.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14))),
+          const SizedBox(height: 8),
+          const Row(children: [Icon(Icons.graphic_eq, color: _cyan, size: 15), SizedBox(width: 5), Text('Resonate kısa video', style: TextStyle(color: Colors.white70, fontSize: 11))]),
+        ])),
+        if (controller != null && !controller!.value.isPlaying)
+          const Center(child: Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 64)),
+      ]),
+    );
+  }
+}
+
+class _Action extends StatelessWidget {
+  const _Action({required this.icon, required this.label, required this.onTap, this.color = Colors.white});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => InkWell(onTap: onTap, child: Column(children: [
+    Icon(icon, color: color, size: 31),
+    const SizedBox(height: 4),
+    Text(label, style: const TextStyle(color: Colors.white, fontSize: 10)),
+  ]));
+}
+
+class _StoryViewer extends StatefulWidget {
+  const _StoryViewer({required this.items});
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> items;
+  @override
+  State<_StoryViewer> createState() => _StoryViewerState();
+}
+
+class _StoryViewerState extends State<_StoryViewer> {
+  int _index = 0;
+  VideoPlayerController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrent();
+  }
+
+  Future<void> _loadCurrent() async {
+    await _controller?.dispose();
+    _controller = null;
+    if (!mounted || _index >= widget.items.length) return;
+    final data = widget.items[_index].data();
+    FirebaseFunctions.instance.httpsCallable('recordSocialStoryView').call({'storyId': widget.items[_index].id});
+    if (data['mediaType'] == 'video') {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(data['mediaUrl'] as String));
+      try {
+        await controller.initialize();
+        await controller.setLooping(true);
+        await controller.play();
+        if (!mounted) { await controller.dispose(); return; }
+        setState(() => _controller = controller);
+      } catch (_) { await controller.dispose(); }
+    }
+  }
+
+  void _next() {
+    if (_index + 1 >= widget.items.length) { Navigator.pop(context); return; }
+    setState(() => _index++);
+    _loadCurrent();
+  }
+
+  @override
+  void dispose() { _controller?.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.items[_index].data();
+    final url = data['mediaUrl'] as String? ?? '';
+    return Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: GestureDetector(
+        onTap: _next,
+        child: Stack(fit: StackFit.expand, children: [
+          if (data['mediaType'] == 'video')
+            if (_controller?.value.isInitialized == true)
+              Center(child: AspectRatio(aspectRatio: _controller!.value.aspectRatio, child: VideoPlayer(_controller!)))
+            else const Center(child: CircularProgressIndicator(color: Colors.white))
+          else Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white))),
+          Positioned(top: MediaQuery.of(context).padding.top + 12, left: 16, right: 16, child: Row(children: [
+            Expanded(child: Text(data['authorName'] as String? ?? 'Hikâye', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+          ])),
+          Positioned(bottom: 24, left: 18, child: Text(data['caption'] as String? ?? '', style: const TextStyle(color: Colors.white))),
+          const Positioned(bottom: 8, left: 0, right: 0, child: Text('Sonraki hikâye için dokun', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
+        ]),
+      ),
+    );
+  }
+}
