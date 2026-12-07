@@ -490,7 +490,7 @@ class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
                         ),
                       ),
                       Text(
-                        '${gift['senderName'] ?? 'Bir kullanıcı'} sana ${gift['name'] ?? 'hediye'} gönderdi!',
+                        '${gift['senderName'] ?? 'Bir kullanıcı'} odada ${gift['name'] ?? 'hediye'} hediyesi gönderdi!',
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
