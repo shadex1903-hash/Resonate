@@ -1320,3 +1320,154 @@ exports.deleteFriendRequest = onCall(async (request) => {
   });
   return { deleted: true };
 });
+
+
+// Short-video feed and 24-hour social stories.
+function ownedStorageUrl(url, folder, uid, id) {
+  if (typeof url !== 'string' || !url.startsWith('https://')) return false;
+  let decoded = url;
+  try { decoded = decodeURIComponent(url); } catch (_) {}
+  return decoded.includes('/' + folder + '/' + uid + '/' + id + '.') ||
+    decoded.includes(folder + '/' + uid + '/' + id + '.');
+}
+
+exports.publishShortVideo = onCall(async (request) => {
+  const uid = uidOf(request);
+  const data = request.data || {};
+  const postId = required(data.postId, 'postId', 150);
+  const mediaUrl = required(data.mediaUrl, 'mediaUrl', 2048);
+  const caption = typeof data.caption === 'string' ? data.caption.trim().slice(0, 500) : '';
+  if (!ownedStorageUrl(mediaUrl, 'shortVideos', uid, postId)) {
+    throw new HttpsError('permission-denied', 'Video must be uploaded to your own account storage.');
+  }
+  const profile = await user(uid).get();
+  if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
+  const p = profile.data() || {};
+  const ref = db.collection('videoPosts').doc(postId);
+  await ref.create({
+    uid,
+    authorName: p.displayName || p.name || 'ALPHA kullanıcısı',
+    username: p.username || '',
+    avatarUrl: p.profileImageUrl || p.photoUrl || '',
+    mediaUrl,
+    caption,
+    status: 'published',
+    likeCount: 0,
+    viewCount: 0,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  await notifyFollowers(uid, {
+    type: 'shortVideo',
+    title: 'Yeni video',
+    body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir video paylaştı.',
+    data: { postId, type: 'shortVideo' },
+  });
+  return { postId, published: true };
+});
+
+exports.toggleShortVideoLike = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const postRef = db.collection('videoPosts').doc(postId);
+  const likeRef = postRef.collection('likes').doc(uid);
+  let liked = false;
+  let likeCount = 0;
+  await db.runTransaction(async (tx) => {
+    const [post, like] = await Promise.all([tx.get(postRef), tx.get(likeRef)]);
+    if (!post.exists || post.data().status !== 'published') {
+      throw new HttpsError('not-found', 'Video bulunamadı.');
+    }
+    likeCount = Math.max(0, Number(post.data().likeCount || 0));
+    if (like.exists) {
+      tx.delete(likeRef);
+      likeCount = Math.max(0, likeCount - 1);
+    } else {
+      tx.create(likeRef, { uid, createdAt: FieldValue.serverTimestamp() });
+      likeCount += 1;
+      liked = true;
+    }
+    tx.update(postRef, { likeCount, updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { liked, likeCount };
+});
+
+exports.recordShortVideoView = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const postRef = db.collection('videoPosts').doc(postId);
+  const viewRef = postRef.collection('views').doc(uid);
+  let counted = false;
+  await db.runTransaction(async (tx) => {
+    const [post, view] = await Promise.all([tx.get(postRef), tx.get(viewRef)]);
+    if (!post.exists || post.data().status !== 'published') {
+      throw new HttpsError('not-found', 'Video bulunamadı.');
+    }
+    if (view.exists) return;
+    tx.create(viewRef, { uid, createdAt: FieldValue.serverTimestamp() });
+    tx.update(postRef, {
+      viewCount: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    counted = true;
+  });
+  return { counted };
+});
+
+exports.publishSocialStory = onCall(async (request) => {
+  const uid = uidOf(request);
+  const data = request.data || {};
+  const storyId = required(data.storyId, 'storyId', 150);
+  const mediaUrl = required(data.mediaUrl, 'mediaUrl', 2048);
+  const mediaType = data.mediaType;
+  if (!['image', 'video'].includes(mediaType) ||
+      !ownedStorageUrl(mediaUrl, 'socialStories', uid, storyId)) {
+    throw new HttpsError('permission-denied', 'Hikâye medyası kendi hesabına yüklenmelidir.');
+  }
+  const profile = await user(uid).get();
+  if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
+  const p = profile.data() || {};
+  const ref = db.collection('socialStories').doc(storyId);
+  const now = Date.now();
+  await ref.create({
+    uid,
+    authorName: p.displayName || p.name || 'ALPHA kullanıcısı',
+    username: p.username || '',
+    avatarUrl: p.profileImageUrl || p.photoUrl || '',
+    mediaUrl,
+    mediaType,
+    caption: '',
+    viewCount: 0,
+    createdAt: FieldValue.serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(now + 24 * 60 * 60 * 1000),
+  });
+  await notifyFollowers(uid, {
+    type: 'socialStory',
+    title: 'Yeni hikâye',
+    body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir hikâye paylaştı.',
+    data: { storyId, type: 'socialStory' },
+  });
+  return { storyId, expiresInHours: 24 };
+});
+
+exports.recordSocialStoryView = onCall(async (request) => {
+  const uid = uidOf(request);
+  const storyId = required(request.data?.storyId, 'storyId', 150);
+  const storyRef = db.collection('socialStories').doc(storyId);
+  const viewRef = storyRef.collection('views').doc(uid);
+  let counted = false;
+  await db.runTransaction(async (tx) => {
+    const [story, view] = await Promise.all([tx.get(storyRef), tx.get(viewRef)]);
+    if (!story.exists || !story.data().expiresAt ||
+        story.data().expiresAt.toMillis() <= Date.now()) {
+      throw new HttpsError('not-found', 'Hikâye artık mevcut değil.');
+    }
+    if (view.exists) return;
+    tx.create(viewRef, { uid, createdAt: FieldValue.serverTimestamp() });
+    tx.update(storyRef, {
+      viewCount: FieldValue.increment(1),
+    });
+    counted = true;
+  });
+  return { counted };
+});
