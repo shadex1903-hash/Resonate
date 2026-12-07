@@ -90,7 +90,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final refStorage = ref.read(firebaseStorageProvider).ref('shortVideos/$uid/$id.$ext');
       await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
       final url = await refStorage.getDownloadURL();
-      await FirebaseFunctions.instance.httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
+      await ref.read(firebaseFunctionsProvider).httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Videon paylaşıldı.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video paylaşılamadı: $e')));
@@ -102,7 +102,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 
   Future<void> _toggleLike(String postId) async {
     try {
-      await FirebaseFunctions.instance.httpsCallable('toggleShortVideoLike').call({'postId': postId});
+      await ref.read(firebaseFunctionsProvider).httpsCallable('toggleShortVideoLike').call({'postId': postId});
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Beğeni gönderilemedi: $e')));
     }
@@ -124,13 +124,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     if (picked == null) return;
     setState(() => _uploading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final uid = ref.read(firebaseAuthProvider).currentUser!.uid;
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final ext = picked.path.split('.').last.toLowerCase();
-      final storageRef = FirebaseStorage.instance.ref('socialStories/$uid/$id.$ext');
+      final storageRef = ref.read(firebaseStorageProvider).ref('socialStories/$uid/$id.$ext');
       await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
       final url = await storageRef.getDownloadURL();
-      await FirebaseFunctions.instance.httpsCallable('publishSocialStory').call({'storyId': id, 'mediaUrl': url, 'mediaType': choice});
+      await ref.read(firebaseFunctionsProvider).httpsCallable('publishSocialStory').call({'storyId': id, 'mediaUrl': url, 'mediaType': choice});
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hikâye paylaşılamadı: $e')));
     } finally {
@@ -368,7 +368,7 @@ class _StoryViewerState extends ConsumerState<_StoryViewer> {
     _controller = null;
     if (!mounted || _index >= widget.items.length) return;
     final data = widget.items[_index].data();
-    FirebaseFunctions.instance.httpsCallable('recordSocialStoryView').call({'storyId': widget.items[_index].id});
+    ref.read(firebaseFunctionsProvider).httpsCallable('recordSocialStoryView').call({'storyId': widget.items[_index].id});
     if (data['mediaType'] == 'video') {
       final controller = VideoPlayerController.networkUrl(Uri.parse(data['mediaUrl'] as String));
       try {
