@@ -43,7 +43,13 @@ class AlphaAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = alphaAvatars.where((item) => item.id == avatarId).firstOrNull;
+    AlphaAvatarDefinition? avatar;
+    for (final item in alphaAvatars) {
+      if (item.id == avatarId) {
+        avatar = item;
+        break;
+      }
+    }
     if (avatar == null) {
       return CircleAvatar(
         radius: size / 2,
@@ -87,7 +93,8 @@ Future<void> showAlphaAvatarPicker(BuildContext context, String uid) async {
             const SizedBox(height: 6),
             const Text('ALPHA avatarlarından birini profilinde kullan.', style: TextStyle(color: Color(0xFFC8B9D8), fontSize: 12)),
             const SizedBox(height: 18),
-            Flexible(
+            SizedBox(
+              height: 320,
               child: GridView.builder(
                 shrinkWrap: true,
                 itemCount: alphaAvatars.length,
