@@ -1,15 +1,11 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
-import 'package:resonate/features/social/view/widgets/wallet_balance_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _navy = Color(0xFF071326);
@@ -159,8 +155,6 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
               const SizedBox(width: 7),
               const Text('VİDEO', style: TextStyle(color: _cyan, fontSize: 14, fontWeight: FontWeight.w800)),
               const Spacer(),
-              const WalletBalanceBadge(),
-              const SizedBox(width: 8),
               IconButton(onPressed: _uploading ? null : _pickAndPublishVideo, icon: const Icon(Icons.add_box_outlined, color: Colors.white, size: 27), tooltip: 'Video paylaş'),
             ]),
           ),
