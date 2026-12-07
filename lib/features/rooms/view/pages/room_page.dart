@@ -208,6 +208,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     final asyncState = ref.watch(roomSessionProvider(room));
 
     return Scaffold(
+      backgroundColor: const Color(0xFF10091D),
       body: Stack(
         children: [
           Column(
