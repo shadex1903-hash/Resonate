@@ -688,7 +688,7 @@ exports.revealGoldMinesCell = onCall(async (request) => {
     const nextOpened = [...opened, index];
     tx.update(sessionRef, {
       opened: nextOpened,
-      status: lost ? 'lost' : (nextOpened.length === 7 ? 'won' : 'active'),
+      status: lost ? 'lost' : 'active',
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { lost, openedCount: nextOpened.length, finished: lost || nextOpened.length === 7 };
