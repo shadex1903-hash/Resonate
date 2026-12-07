@@ -599,3 +599,124 @@ exports.deleteLiveKitRoom = onCall({
 
 // Firebase-first social, content, economy and membership endpoints.
 Object.assign(exports, require('./social_backend'));
+
+
+// Gold mini-games: all wagers, outcomes and payouts are server-authoritative.
+exports.playGoldWheel = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş yapmalısın.');
+  const uid = request.auth.uid;
+  const profileRef = db.collection('users').doc(uid);
+  const transactionRef = db.collection('goldTransactions').doc();
+  const multipliers = [0, 3, 5, 6, 7, 8, 9, 10, 15];
+  const multiplier = multipliers[crypto.randomInt(0, multipliers.length)];
+  const rewardGold = multiplier;
+  const result = await db.runTransaction(async (tx) => {
+    const profile = await tx.get(profileRef);
+    if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+    const balance = Number(profile.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', 'Çarkı çevirmek için en az 1 Altın gerekiyor.');
+    }
+    const nextBalance = balance - 1 + rewardGold;
+    tx.update(profileRef, { goldBalance: nextBalance, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(transactionRef, {
+      uid, type: 'gold_wheel', amount: rewardGold - 1,
+      wager: 1, multiplier, balanceAfter: nextBalance,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { rewardGold, multiplier, balanceAfter: nextBalance };
+  });
+  return result;
+});
+
+exports.startGoldMinesGame = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş yapmalısın.');
+  const uid = request.auth.uid;
+  const profileRef = db.collection('users').doc(uid);
+  const sessionRef = db.collection('goldMinesGames').doc();
+  const mines = [];
+  while (mines.length < 2) {
+    const cell = crypto.randomInt(0, 9);
+    if (!mines.includes(cell)) mines.push(cell);
+  }
+  await db.runTransaction(async (tx) => {
+    const profile = await tx.get(profileRef);
+    if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+    const balance = Number(profile.data().goldBalance || 0);
+    if (!Number.isSafeInteger(balance) || balance < 1) {
+      throw new HttpsError('failed-precondition', 'Oyuna başlamak için en az 1 Altın gerekiyor.');
+    }
+    tx.update(profileRef, { goldBalance: balance - 1, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(sessionRef, {
+      uid, mines, opened: [], status: 'active', wager: 1,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(Date.now() + 15 * 60 * 1000),
+    });
+    tx.create(db.collection('goldTransactions').doc(), {
+      uid, type: 'gold_mines_entry', amount: -1, balanceAfter: balance - 1,
+      gameId: sessionRef.id, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { sessionId: sessionRef.id };
+});
+
+exports.revealGoldMinesCell = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş yapmalısın.');
+  const uid = request.auth.uid;
+  const { sessionId, index } = request.data || {};
+  if (typeof sessionId !== 'string' || !sessionId || !Number.isInteger(index) || index < 0 || index > 8) {
+    throw new HttpsError('invalid-argument', 'Geçersiz oyun hamlesi.');
+  }
+  const sessionRef = db.collection('goldMinesGames').doc(sessionId);
+  return db.runTransaction(async (tx) => {
+    const session = await tx.get(sessionRef);
+    if (!session.exists || session.data().uid !== uid) throw new HttpsError('not-found', 'Oyun bulunamadı.');
+    const data = session.data();
+    if (data.status !== 'active' || data.expiresAt?.toMillis?.() < Date.now()) {
+      throw new HttpsError('failed-precondition', 'Bu oyun artık aktif değil.');
+    }
+    const opened = Array.isArray(data.opened) ? data.opened : [];
+    if (opened.includes(index)) throw new HttpsError('already-exists', 'Bu kutu zaten açıldı.');
+    const lost = data.mines.includes(index);
+    const nextOpened = [...opened, index];
+    tx.update(sessionRef, {
+      opened: nextOpened,
+      status: lost ? 'lost' : (nextOpened.length === 7 ? 'won' : 'active'),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { lost, openedCount: nextOpened.length, finished: lost || nextOpened.length === 7 };
+  });
+});
+
+exports.cashOutGoldMinesGame = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş yapmalısın.');
+  const uid = request.auth.uid;
+  const { sessionId } = request.data || {};
+  if (typeof sessionId !== 'string' || !sessionId) throw new HttpsError('invalid-argument', 'Geçersiz oyun oturumu.');
+  const sessionRef = db.collection('goldMinesGames').doc(sessionId);
+  const profileRef = db.collection('users').doc(uid);
+  const transactionRef = db.collection('goldTransactions').doc();
+  const payouts = [0, 1, 1, 2, 3, 5, 8, 12];
+  return db.runTransaction(async (tx) => {
+    const [session, profile] = await Promise.all([tx.get(sessionRef), tx.get(profileRef)]);
+    if (!session.exists || session.data().uid !== uid) throw new HttpsError('not-found', 'Oyun bulunamadı.');
+    if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+    const data = session.data();
+    if (data.status !== 'active' || data.expiresAt?.toMillis?.() < Date.now()) {
+      throw new HttpsError('failed-precondition', 'Ödül tahsil edilemiyor.');
+    }
+    const openedCount = Array.isArray(data.opened) ? data.opened.length : 0;
+    if (openedCount < 1 || openedCount > 7) throw new HttpsError('failed-precondition', 'Önce güvenli bir kutu açmalısın.');
+    const rewardGold = payouts[openedCount] || 0;
+    const balance = Number(profile.data().goldBalance || 0);
+    const nextBalance = balance + rewardGold;
+    tx.update(profileRef, { goldBalance: nextBalance, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(sessionRef, { status: 'cashed_out', rewardGold, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(transactionRef, {
+      uid, type: 'gold_mines_payout', amount: rewardGold,
+      balanceAfter: nextBalance, gameId: sessionId,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { rewardGold, balanceAfter: nextBalance };
+  });
+});
