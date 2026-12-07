@@ -10,6 +10,7 @@ import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/shared/widgets/session_participant_card.dart';
+import 'package:resonate/shared/widgets/livekit_video_renderer.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/features/rooms/model/user_report_model.dart';
@@ -241,7 +242,7 @@ class ParticipantBlock extends ConsumerWidget {
                 onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
                 videoView: videoTrack == null
                     ? null
-                    : VideoTrackRenderer(videoTrack, fit: VideoViewFit.cover),
+                    : LiveKitVideoRenderer(track: videoTrack),
               );
             },
           );
