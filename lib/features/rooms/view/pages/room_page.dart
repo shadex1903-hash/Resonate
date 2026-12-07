@@ -153,7 +153,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
 
   Future<void> _boostPrivateRoom() async {
     try {
-      final result = await ref.read(roomsRepositoryProvider).boostPrivateRoom(roomId: room.id);
+      await ref.read(roomsRepositoryProvider).boostPrivateRoom(roomId: room.id);
       if (!mounted) return;
       customSnackbar('Odan öne çıkarıldı', '10 Kristal karşılığında 24 saat boyunca daha üst sıralarda gösterilecek.', LogType.success);
     } catch (error) {
