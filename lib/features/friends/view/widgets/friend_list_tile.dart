@@ -21,6 +21,7 @@ class FriendListTile extends ConsumerWidget {
     this.onAccept,
     this.onDecline,
     this.onCall,
+    this.onMessage,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class FriendListTile extends ConsumerWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
   final VoidCallback? onCall;
+  final VoidCallback? onMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -90,14 +92,23 @@ class FriendListTile extends ConsumerWidget {
                     ),
                   ],
                 )
-              : IconButton(
-                  onPressed: onCall,
-                  color: blocksCalls
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : null,
-                  icon: Icon(
-                    blocksCalls ? Icons.phone_disabled : Icons.call,
-                  ),
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Mesaj gönder',
+                      onPressed: onMessage,
+                      icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Ara',
+                      onPressed: onCall,
+                      color: blocksCalls
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : null,
+                      icon: Icon(blocksCalls ? Icons.phone_disabled : Icons.call),
+                    ),
+                  ],
                 ),
           title: Text(
             userIsSender ? friendModel.recieverName : friendModel.senderName,

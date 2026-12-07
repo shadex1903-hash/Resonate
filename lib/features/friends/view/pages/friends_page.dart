@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/activity_status/view/widgets/activity_dot.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
 import 'package:resonate/features/friends/model/start_call_outcome.dart';
+import 'package:resonate/features/auth/data/current_user.dart';
+import 'package:resonate/features/friends/view/pages/direct_friend_chat_page.dart';
 import 'package:resonate/features/friends/view/widgets/friend_list_tile.dart';
 import 'package:resonate/features/friends/view/widgets/friends_empty_view.dart';
 import 'package:resonate/features/friends/viewmodel/friends_list_notifier.dart';
@@ -33,6 +35,20 @@ class FriendsPage extends ConsumerWidget {
       case StartCallFailed(:final message):
         customSnackbar(l10n.error, message, LogType.error);
     }
+  }
+
+  void _openChat(BuildContext context, WidgetRef ref, FriendsModel friend) {
+    final uid = ref.read(requireUserProvider).uid;
+    final isSender = friend.senderId == uid;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DirectFriendChatPage(
+        friendUid: isSender ? friend.recieverId : friend.senderId,
+        friendName: isSender ? friend.recieverName : friend.senderName,
+        friendPhotoUrl: isSender
+            ? friend.recieverProfileImgUrl
+            : friend.senderProfileImgUrl,
+      ),
+    ));
   }
 
   @override
@@ -76,6 +92,7 @@ class FriendsPage extends ConsumerWidget {
                   isRequest: false,
                   isProcessing: state.isBusy(friend.docId),
                   onCall: () => _call(ref, friend, l10n),
+                  onMessage: () => _openChat(context, ref, friend),
                 ),
               );
             },
