@@ -413,6 +413,12 @@ class _StoryViewerState extends ConsumerState<_StoryViewer> {
     _loadCurrent();
   }
 
+  void _previous() {
+    if (_index == 0) return;
+    setState(() => _index--);
+    _loadCurrent();
+  }
+
   @override
   void dispose() { _controller?.dispose(); super.dispose(); }
 
@@ -422,22 +428,45 @@ class _StoryViewerState extends ConsumerState<_StoryViewer> {
     final url = data['mediaUrl'] as String? ?? '';
     return Dialog.fullscreen(
       backgroundColor: Colors.black,
-      child: GestureDetector(
-        onTap: _next,
-        child: Stack(fit: StackFit.expand, children: [
-          if (data['mediaType'] == 'video')
-            if (_controller?.value.isInitialized == true)
-              Center(child: AspectRatio(aspectRatio: _controller!.value.aspectRatio, child: VideoPlayer(_controller!)))
-            else const Center(child: CircularProgressIndicator(color: Colors.white))
-          else Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white))),
-          Positioned(top: MediaQuery.of(context).padding.top + 12, left: 16, right: 16, child: Row(children: [
-            Expanded(child: Text(data['authorName'] as String? ?? 'Hikâye', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
-          ])),
-          Positioned(bottom: 24, left: 18, child: Text(data['caption'] as String? ?? '', style: const TextStyle(color: Colors.white))),
-          const Positioned(bottom: 8, left: 0, right: 0, child: Text('Sonraki hikâye için dokun', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
-        ]),
-      ),
+      child: Stack(fit: StackFit.expand, children: [
+        if (data['mediaType'] == 'video')
+          if (_controller?.value.isInitialized == true)
+            Center(child: AspectRatio(aspectRatio: _controller!.value.aspectRatio, child: VideoPlayer(_controller!)))
+          else const Center(child: CircularProgressIndicator(color: Colors.white))
+        else Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white))),
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 72, bottom: 64),
+            child: Row(children: [
+              Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _previous)),
+              Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _next)),
+            ]),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 8,
+          left: 12,
+          right: 12,
+          child: Column(children: [
+            Row(children: [
+              for (var i = 0; i < widget.items.length; i++) ...[
+                Expanded(child: Container(height: 3, decoration: BoxDecoration(
+                  color: i <= _index ? Colors.white : Colors.white38,
+                  borderRadius: BorderRadius.circular(4),
+                ))),
+                if (i != widget.items.length - 1) const SizedBox(width: 4),
+              ],
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: Text(data['authorName'] as String? ?? 'Hikâye', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+            ]),
+          ]),
+        ),
+        Positioned(bottom: 24, left: 18, child: Text(data['caption'] as String? ?? '', style: const TextStyle(color: Colors.white))),
+        const Positioned(bottom: 8, left: 0, right: 0, child: Text('Önceki için sola, sonraki için sağa dokun', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
+      ]),
     );
   }
 }
