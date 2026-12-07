@@ -651,16 +651,33 @@ class _WheelGameSheet extends StatefulWidget {
 class _WheelGameSheetState extends State<_WheelGameSheet> {
   bool _busy = false;
   int? _reward;
+  int? _multiplier;
+  bool? _won;
+  int _selectedColor = 0;
+  int _betAmount = 1;
   String? _error;
+
+  static const _wheelColors = [
+    Color(0xFFFF0B62), Color(0xFF8B16E8), Color(0xFFFF7900),
+    Color(0xFF176BEA), Color(0xFF9B5A16), Color(0xFFE5169A),
+    Color(0xFF20D94B), Color(0xFF858585), Color(0xFF13A9D8),
+  ];
 
   Future<void> _spin() async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; _reward = null; });
+    setState(() { _busy = true; _error = null; _reward = null; _won = null; });
     try {
-      final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call();
+      final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call({
+        'betColor': _selectedColor,
+        'betAmount': _betAmount,
+      });
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
-      setState(() => _reward = (data['rewardGold'] as num?)?.toInt() ?? 0);
+      setState(() {
+        _reward = (data['rewardGold'] as num?)?.toInt() ?? 0;
+        _multiplier = (data['multiplier'] as num?)?.toInt() ?? 0;
+        _won = data['won'] == true;
+      });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -675,16 +692,45 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
       const Text('Altın Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       const SizedBox(height: 230, width: 230, child: CustomPaint(painter: _AlphaWheelPainter())),
-      const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+      const Text('Çarktaki bir rengi seç, Altın miktarını belirle. Sonuç ve çarpan sunucuda rastgele belirlenir.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 12),
+      Wrap(spacing: 9, runSpacing: 9, alignment: WrapAlignment.center, children: [
+        for (var i = 0; i < _wheelColors.length; i++)
+          GestureDetector(
+            onTap: _busy ? null : () => setState(() { _selectedColor = i; _reward = null; }),
+            child: Container(
+              width: 31, height: 31,
+              decoration: BoxDecoration(
+                color: _wheelColors[i], shape: BoxShape.circle,
+                border: Border.all(color: _selectedColor == i ? Colors.white : Colors.white38, width: _selectedColor == i ? 3 : 1),
+                boxShadow: _selectedColor == i ? const [BoxShadow(color: Colors.white54, blurRadius: 8)] : null,
+              ),
+              child: _selectedColor == i ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
+            ),
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, children: [
+        for (final amount in const [1, 5, 10, 25, 50])
+          ChoiceChip(
+            label: Text('$amount Altın'),
+            selected: _betAmount == amount,
+            onSelected: _busy ? null : (_) => setState(() { _betAmount = amount; _reward = null; }),
+          ),
+      ]),
       if (_reward != null) Padding(
         padding: const EdgeInsets.only(top: 16),
-        child: Text(_reward == 0 ? 'Bu kez ödül çıkmadı.' : 'Tebrikler! $_reward Altın kazandın.', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
+        child: Text(
+          _won == true ? 'Kazandın! $_reward Altın · x$_multiplier' : 'Bu tur seçtiğin renk gelmedi. Çarpan x$_multiplier',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _won == true ? Colors.amber : Colors.white70, fontSize: 17, fontWeight: FontWeight.bold),
+        ),
       ),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       const SizedBox(height: 18),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: _busy ? null : _spin,
-        child: _busy ? const CircularProgressIndicator() : const Text('1 Altın karşılığında çevir'),
+        child: _busy ? const CircularProgressIndicator() : Text('$_betAmount Altın ile oyna'),
       )),
     ]),
   );
