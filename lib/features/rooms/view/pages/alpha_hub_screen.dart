@@ -66,102 +66,31 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   Future<void> _createPrivateRoom() async {
-    final name = TextEditingController();
-    final description = TextEditingController();
-    int capacity = 4;
-    String category = 'Ortaya Karışık';
-    bool videoChat = false;
-    String color = '6B35F5';
-    final settings = await showModalBottomSheet<({String name, String description, int capacity, String category, bool videoChat, String color})>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(22, 18, 22, MediaQuery.of(context).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD6E2E8), borderRadius: BorderRadius.circular(9)))),
-              const SizedBox(height: 20),
-              const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold))),
-              const SizedBox(height: 8),
-              const Center(child: Text(
-                'Ücretsiz üyelik: 25 Altın  ·  ALPHA Plus: 15 Altın',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF9A6500), fontWeight: FontWeight.w700),
-              )),
-              const Center(child: Text(
-                'Rastgele 3–4 kişilik odalar ücretsizdir.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF607A8B), fontSize: 12),
-              )),
-              const SizedBox(height: 20),
-              _field(name, 'Oda adı'),
-              const SizedBox(height: 12),
-              _field(description, 'Açıklama (isteğe bağlı)', maxLines: 2),
-              const SizedBox(height: 18),
-              const Text('Kategori', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: category,
-                dropdownColor: Colors.white,
-                style: const TextStyle(color: Color(0xFF172F42)),
-                decoration: _decoration(),
-                items: const ['Ortaya Karışık', 'İlişkiler', 'Müzik', 'Oyun', 'Dertleşme', 'Tanışalım']
-                    .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-                onChanged: (v) => setSheetState(() => category = v ?? category),
-              ),
-              const SizedBox(height: 18),
-              const Text('Koltuk sayısı', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              SegmentedButton<int>(
-                segments: const [ButtonSegment(value: 4, label: Text('4 Kişi')), ButtonSegment(value: 6, label: Text('6 Kişi'))],
-                selected: {capacity},
-                onSelectionChanged: (v) => setSheetState(() => capacity = v.first),
-                style: ButtonStyle(foregroundColor: WidgetStateProperty.all(Colors.white)),
-              ),
-              const SizedBox(height: 18),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Görüntülü sohbet', style: TextStyle(color: Color(0xFF172F42))),
-                value: videoChat,
-                onChanged: (v) => setSheetState(() => videoChat = v),
-              ),
-              const SizedBox(height: 10),
-              const Text('Oda rengi', style: TextStyle(color: Color(0xFF172F42), fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 12, children: [
-                for (final entry in const {'Mor':'6B35F5','Pembe':'E91E63','Turuncu':'F59E0B','Mavi':'1688E8','Turkuaz':'16B8B0'}.entries)
-                  GestureDetector(onTap: () => setSheetState(() => color = entry.value), child: CircleAvatar(radius: 18, backgroundColor: Color(int.parse('FF${entry.value}', radix: 16)), child: color == entry.value ? const Icon(Icons.check, color: Colors.white) : null)),
-              ]),
-              const SizedBox(height: 24),
-              SizedBox(width: double.infinity, child: FilledButton(
-                onPressed: () => Navigator.pop(sheetContext, (name: name.text.trim(), description: description.text.trim(), capacity: capacity, category: category, videoChat: videoChat, color: color)),
-                child: const Text('Odayı Oluştur'),
-              )),
-            ]),
-          ),
-        ),
-      ),
-    );
-    final roomName = settings?.name;
-    name.dispose(); description.dispose();
-    if (settings == null || roomName == null || roomName.isEmpty) return;
+    // Tek dokunuşla varsayılan özel oda oluştur; kullanıcıyı ayar formuna sokma.
+    final now = DateTime.now();
+    final roomName = 'Oda ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     try {
       final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
         name: roomName,
-        description: settings.description,
-        tags: [settings.category],
-        requestedCapacity: settings.capacity,
+        description: 'Yeni sohbetlere açık özel oda',
+        tags: const ['Ortaya Karışık'],
+        requestedCapacity: 4,
         roomType: 'private',
-        category: settings.category,
-        videoChat: settings.videoChat,
-        roomColor: settings.color,
+        category: 'Ortaya Karışık',
+        videoChat: false,
+        roomColor: '16A8D8',
       );
       if (mounted) await openRoomSheet(context, room);
     } catch (error) {
-      if (mounted) customSnackbar('Oda oluşturulamadı', error.toString(), LogType.error);
+      if (!mounted) return;
+      final message = error.toString();
+      customSnackbar(
+        'Oda oluşturulamadı',
+        message.contains('NOT_FOUND') || message.contains('not-found')
+            ? 'Oda servisi henüz sunucuda etkin değil. Firebase Functions dağıtımı gerekiyor.'
+            : message,
+        LogType.error,
+      );
     }
   }
 
@@ -274,12 +203,28 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   return ((b.data()['boostCount'] as num?)?.toInt() ?? 0)
                       .compareTo((a.data()['boostCount'] as num?)?.toInt() ?? 0);
                 });
-                if (rooms.isEmpty) return const Center(child: Text('Henüz aktif oda yok.', style: TextStyle(color: Colors.white70)));
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
-                    if (_mainTab == 0 && _groupTab == 0)
+                    if (_mainTab == 0 && _groupTab == 0) ...[
                       const _MiniGameStrip(),
+                      const SizedBox(height: 14),
+                    ],
+                    if (rooms.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 44),
+                        child: Center(
+                          child: Text(
+                            _mainTab == 0 && _groupTab == 0
+                                ? (_seedError == null
+                                    ? 'ALPHA Odaları hazırlanıyor…'
+                                    : 'ALPHA Odaları şu an yüklenemiyor. Sunucu bağlantısı kontrol edilmeli.')
+                                : 'Henüz aktif oda yok.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFF647B8D), fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
                     for (final doc in rooms) _RoomPreviewCard(
                       id: doc.id,
                       data: doc.data(),
@@ -392,7 +337,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF101D30),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _WheelGameSheet(),
       ),
@@ -426,14 +371,14 @@ class _MiniGameButton extends StatelessWidget {
     borderRadius: BorderRadius.circular(16),
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: const Color(0xFFEAF5F9), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24)),
+      decoration: BoxDecoration(color: const Color(0xFF13283D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2C526B)), boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, 5))]),
       child: Row(children: [
         Icon(icon, color: Colors.amber, size: 28),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          Text(subtitle, style: const TextStyle(color: Color(0xFFB7C9D8), fontSize: 11)),
         ])),
       ]),
     ),
