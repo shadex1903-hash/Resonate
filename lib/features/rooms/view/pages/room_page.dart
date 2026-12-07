@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
@@ -207,7 +211,9 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     final asyncState = ref.watch(roomSessionProvider(room));
 
     return Scaffold(
-      body: Column(
+      body: Stack(
+        children: [
+          Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SessionAppBar(icon: Icons.arrow_back),
@@ -321,6 +327,183 @@ class _RoomPageState extends ConsumerState<RoomPage> {
             ),
           ),
         ],
+      ),
+          Positioned(
+            top: 76,
+            left: 16,
+            right: 16,
+            child: _RoomGiftCelebration(roomId: room.id),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoomGiftCelebration extends StatefulWidget {
+  const _RoomGiftCelebration({required this.roomId});
+
+  final String roomId;
+
+  @override
+  State<_RoomGiftCelebration> createState() => _RoomGiftCelebrationState();
+}
+
+class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
+  final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subscription;
+  Timer? _hideTimer;
+  Map<String, dynamic>? _gift;
+  final Set<String> _seenGiftEvents = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(widget.roomId)
+        .collection('participants')
+        .snapshots()
+        .listen(_onParticipantSnapshot, onError: (_) {});
+  }
+
+  void _onParticipantSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final now = DateTime.now();
+    for (final change in snapshot.docChanges) {
+      final activeGift = change.doc.data()['activeGift'];
+      if (activeGift is! Map) continue;
+      final createdAt = activeGift['createdAt'];
+      if (createdAt is! Timestamp) continue;
+      final created = createdAt.toDate();
+      final age = now.difference(created);
+      if (age.isNegative || age > const Duration(seconds: 20)) continue;
+      final eventKey = '${change.doc.id}_${createdAt.microsecondsSinceEpoch}';
+      if (!_seenGiftEvents.add(eventKey)) continue;
+      if (_seenGiftEvents.length > 100) _seenGiftEvents.clear();
+      _showGift(Map<String, dynamic>.from(activeGift));
+    }
+  }
+
+  void _showGift(Map<String, dynamic> gift) {
+    _hideTimer?.cancel();
+    if (mounted) setState(() => _gift = gift);
+    unawaited(_playGiftChime());
+    _hideTimer = Timer(const Duration(milliseconds: 3200), () {
+      if (mounted) setState(() => _gift = null);
+    });
+  }
+
+  Future<void> _playGiftChime() async {
+    try {
+      final muted = await const FlutterSecureStorage().read(
+        key: 'voiceGiftSoundsMuted',
+      );
+      if (muted == 'true' || !mounted) return;
+      await _player.stop();
+      await _player.play(BytesSource(_buildGiftChime()));
+    } catch (_) {
+      // A sound failure must never interrupt the live room.
+    }
+  }
+
+  Uint8List _buildGiftChime() {
+    const sampleRate = 22050;
+    const durationSeconds = 1.05;
+    final sampleCount = (sampleRate * durationSeconds).round();
+    final data = ByteData(44 + sampleCount * 2);
+    void writeText(int offset, String value) {
+      for (var i = 0; i < value.length; i++) {
+        data.setUint8(offset + i, value.codeUnitAt(i));
+      }
+    }
+
+    writeText(0, 'RIFF');
+    data.setUint32(4, 36 + sampleCount * 2, Endian.little);
+    writeText(8, 'WAVE');
+    writeText(12, 'fmt ');
+    data.setUint32(16, 16, Endian.little);
+    data.setUint16(20, 1, Endian.little);
+    data.setUint16(22, 1, Endian.little);
+    data.setUint32(24, sampleRate, Endian.little);
+    data.setUint32(28, sampleRate * 2, Endian.little);
+    data.setUint16(32, 2, Endian.little);
+    data.setUint16(34, 16, Endian.little);
+    writeText(36, 'data');
+    data.setUint32(40, sampleCount * 2, Endian.little);
+
+    const notes = [784.0, 988.0, 1175.0, 1568.0];
+    for (var i = 0; i < sampleCount; i++) {
+      final t = i / sampleRate;
+      final noteIndex = math.min((t / 0.26).floor(), notes.length - 1);
+      final noteTime = t - noteIndex * 0.26;
+      final fadeIn = (noteTime / 0.025).clamp(0.0, 1.0);
+      final fadeOut = ((0.26 - noteTime) / 0.08).clamp(0.0, 1.0);
+      final envelope = math.min(fadeIn, fadeOut) * (1 - t / durationSeconds * 0.18);
+      final wave = math.sin(2 * math.pi * notes[noteIndex] * t) * 0.24 * envelope;
+      data.setInt16(44 + i * 2, (wave * 32767).round(), Endian.little);
+    }
+    return data.buffer.asUint8List();
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _subscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gift = _gift;
+    if (gift == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        child: Material(
+          key: ValueKey('${gift['createdAt']}'),
+          elevation: 14,
+          color: const Color(0xF21B2945),
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  (gift['emoji'] ?? '🎁').toString(),
+                  style: const TextStyle(fontSize: 38),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        '🎉 SESLİ HEDİYE',
+                        style: TextStyle(
+                          color: Color(0xFFFFD36A),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      Text(
+                        '${gift['senderName'] ?? 'Bir kullanıcı'} sana ${gift['name'] ?? 'hediye'} gönderdi!',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
