@@ -8,6 +8,7 @@ import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
 import 'package:resonate/features/friends/view/pages/friends_page.dart';
+import 'package:resonate/features/friends/view/pages/direct_messages_page.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
@@ -111,7 +112,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         setState(() => _selectedBottomTab = 0);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF071321),
+        backgroundColor: const Color(0xFF10091D),
         body: internalIndex == 2
             ? CreateRoomPage()
             : switch (_selectedBottomTab) {
@@ -119,7 +120,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                 1 => const ShortVideoFeedPage(),
                 2 => const PairChatHubPage(),
                 3 => const HomeScreen(initialTab: 1),
-                4 => const FriendsPage(),
+                4 => const DirectMessagesPage(),
                 5 => ProfilePage(),
                 _ => const HomeScreen(initialTab: 0),
               },
@@ -147,9 +148,9 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           type: BottomNavigationBarType.fixed,
           currentIndex: selected,
           onTap: _selectTab,
-          backgroundColor: const Color(0xFF091726),
-          selectedItemColor: const Color(0xFF27C5F4),
-          unselectedItemColor: const Color(0xFF8293A6),
+          backgroundColor: const Color(0xFF130B20),
+          selectedItemColor: const Color(0xFFC18AFF),
+          unselectedItemColor: const Color(0xFF9585A8),
           elevation: 0,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
@@ -157,10 +158,10 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           unselectedFontSize: 11,
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.groups_rounded), label: 'Gruplar'),
-            BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline_rounded), label: 'Video'),
-            BottomNavigationBarItem(icon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
-            BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
-            BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Arkadaşlar'),
+            BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline_rounded), label: 'Videolar'),
+            BottomNavigationBarItem(icon: Icon(Icons.favorite_rounded), label: 'Eşleşme'),
+            BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'ALPHA Odalar'),
+            BottomNavigationBarItem(icon: Icon(Icons.forum_rounded), label: 'Mesajlar'),
             BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profil'),
           ],
         ),
