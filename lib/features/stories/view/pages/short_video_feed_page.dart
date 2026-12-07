@@ -8,6 +8,8 @@ import 'package:video_player/video_player.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/stories/data/services/media_picker_service.dart';
+import 'package:resonate/features/profile/view/pages/profile_page.dart';
+import 'package:resonate/shared/model/resonate_user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _navy = Color(0xFF071326);
@@ -29,6 +31,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   bool _loadingVideo = false;
   bool _uploading = false;
   bool _muted = false;
+  final Set<String> _savedPostIds = <String>{};
 
   @override
   void dispose() {
@@ -104,6 +107,73 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       caption.dispose();
       if (mounted) setState(() => _uploading = false);
     }
+  }
+
+  Future<void> _toggleSave(String postId) async {
+    try {
+      final result = await ref.read(firebaseFunctionsProvider).httpsCallable('toggleShortVideoSave').call({'postId': postId});
+      final saved = result.data is Map && result.data['saved'] == true;
+      if (!mounted) return;
+      setState(() { if (saved) { _savedPostIds.add(postId); } else { _savedPostIds.remove(postId); } });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'Video kaydedildi.' : 'Kayıtlı videolardan çıkarıldı.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video kaydedilemedi: $e')));
+    }
+  }
+
+  void _openCreator(Map<String, dynamic> data) {
+    final uid = data['uid'] as String? ?? '';
+    if (uid.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfilePage(
+      isCreatorProfile: true,
+      creator: ResonateUser(uid: uid, name: data['authorName'] as String? ?? 'ALPHA kullanıcısı',
+        userName: data['username'] as String?, profileImageUrl: data['avatarUrl'] as String?),
+    )));
+  }
+
+  Future<void> _openComments(String postId) async {
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF10233D),
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
+        child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .62,
+          child: Column(children: [
+            const Text('Yorumlar', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: ref.read(firestoreProvider).collection('videoPosts').doc(postId)
+                .collection('comments').orderBy('createdAt', descending: true).limit(100).snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Center(child: Text('Yorumlar yüklenemedi.', style: TextStyle(color: Colors.white70)));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
+                if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Henüz yorum yok. İlk yorumu sen yaz!', style: TextStyle(color: Colors.white70)));
+                return ListView(children: [for (final doc in snapshot.data!.docs) ListTile(
+                  contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                  title: Text(doc.data()['authorName'] as String? ?? 'Kullanıcı', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  subtitle: Text(doc.data()['text'] as String? ?? '', style: const TextStyle(color: Colors.white70)),
+                )]);
+              },
+            )),
+            Row(children: [
+              Expanded(child: TextField(controller: controller, maxLength: 300, style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(hintText: 'Yorumunu yaz...', hintStyle: TextStyle(color: Colors.white54)))),
+              IconButton(tooltip: 'Yorumu gönder', onPressed: () async {
+                final value = controller.text.trim();
+                if (value.isEmpty) return;
+                try {
+                  await ref.read(firebaseFunctionsProvider).httpsCallable('addShortVideoComment').call({'postId': postId, 'text': value});
+                  controller.clear();
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Yorum gönderilemedi: $e')));
+                }
+              }, icon: const Icon(Icons.send_rounded, color: _cyan)),
+            ]),
+          ]),
+        ),
+      )),
+    );
+    controller.dispose();
   }
 
   Future<void> _toggleLike(String postId) async {
@@ -243,6 +313,10 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                         _videoController?.setVolume(_muted ? 0 : 1);
                       },
                       onLike: () => _toggleLike(doc.id),
+                      onComments: () => _openComments(doc.id),
+                      onSave: () => _toggleSave(doc.id),
+                      isSaved: _savedPostIds.contains(doc.id),
+                      onOpenCreator: () => _openCreator(data),
                     );
                   },
                 );
@@ -307,11 +381,12 @@ class _StoryBubble extends StatelessWidget {
 }
 
 class _VideoPostCard extends StatelessWidget {
-  const _VideoPostCard({required this.data, required this.controller, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike});
+  const _VideoPostCard({required this.data, required this.controller, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike, required this.onComments, required this.onSave, required this.isSaved, required this.onOpenCreator});
   final Map<String, dynamic> data;
   final VideoPlayerController? controller;
   final bool muted;
-  final VoidCallback onTogglePlayback, onToggleMute, onLike;
+  final VoidCallback onTogglePlayback, onToggleMute, onLike, onComments, onSave, onOpenCreator;
+  final bool isSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -326,6 +401,10 @@ class _VideoPostCard extends StatelessWidget {
         Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.76)]))))),
         Positioned(right: 12, bottom: 28, child: Column(children: [
           _Action(icon: Icons.favorite_rounded, label: 'Beğen', onTap: onLike, color: const Color(0xFFFF477E)),
+          const SizedBox(height: 18),
+          _Action(icon: Icons.mode_comment_outlined, label: 'Yorumlar', onTap: onComments),
+          const SizedBox(height: 18),
+          _Action(icon: isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: isSaved ? 'Kaydedildi' : 'Kaydet', onTap: onSave, color: isSaved ? _gold : Colors.white),
           const SizedBox(height: 20),
           _Action(icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, label: 'Ses', onTap: onToggleMute),
           const SizedBox(height: 20),
@@ -342,7 +421,7 @@ class _VideoPostCard extends StatelessWidget {
           ),
         ])),
         Positioned(left: 16, right: 84, bottom: 28, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          InkWell(onTap: onOpenCreator, child: Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
           if (caption.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14))),
           const SizedBox(height: 8),
           const Row(children: [Icon(Icons.graphic_eq, color: _cyan, size: 15), SizedBox(width: 5), Text('Resonate kısa video', style: TextStyle(color: Colors.white70, fontSize: 11))]),
