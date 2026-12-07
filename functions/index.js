@@ -607,24 +607,31 @@ exports.playGoldWheel = onCall(async (request) => {
   const uid = request.auth.uid;
   const profileRef = db.collection('users').doc(uid);
   const transactionRef = db.collection('goldTransactions').doc();
-  const multipliers = [0, 3, 5, 6, 7, 8, 9, 10, 15];
-  const multiplier = multipliers[crypto.randomInt(0, multipliers.length)];
-  const rewardGold = multiplier;
+  const { betColor, betAmount = 1 } = request.data || {};
+  if (!Number.isInteger(betColor) || betColor < 0 || betColor > 8 ||
+      !Number.isInteger(betAmount) || betAmount < 1 || betAmount > 100) {
+    throw new HttpsError('invalid-argument', 'Renk ve bahis miktarı geçersiz.');
+  }
+  const multipliers = [10, 7, 7, 15, 6, 9, 8, 5, 3];
+  const resultIndex = crypto.randomInt(0, multipliers.length);
+  const multiplier = multipliers[resultIndex];
+  const won = resultIndex === betColor;
+  const rewardGold = won ? betAmount * multiplier : 0;
   const result = await db.runTransaction(async (tx) => {
     const profile = await tx.get(profileRef);
     if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
     const balance = Number(profile.data().goldBalance || 0);
-    if (!Number.isSafeInteger(balance) || balance < 1) {
-      throw new HttpsError('failed-precondition', 'Çarkı çevirmek için en az 1 Altın gerekiyor.');
+    if (!Number.isSafeInteger(balance) || balance < betAmount) {
+      throw new HttpsError('failed-precondition', 'Yetersiz Altın bakiyesi.');
     }
-    const nextBalance = balance - 1 + rewardGold;
+    const nextBalance = balance - betAmount + rewardGold;
     tx.update(profileRef, { goldBalance: nextBalance, updatedAt: FieldValue.serverTimestamp() });
     tx.create(transactionRef, {
-      uid, type: 'gold_wheel', amount: rewardGold - 1,
-      wager: 1, multiplier, balanceAfter: nextBalance,
-      createdAt: FieldValue.serverTimestamp(),
+      uid, type: 'gold_wheel', amount: rewardGold - betAmount,
+      wager: betAmount, betColor, resultIndex, multiplier, won,
+      balanceAfter: nextBalance, createdAt: FieldValue.serverTimestamp(),
     });
-    return { rewardGold, multiplier, balanceAfter: nextBalance };
+    return { rewardGold, multiplier, won, resultIndex, betAmount, balanceAfter: nextBalance };
   });
   return result;
 });
