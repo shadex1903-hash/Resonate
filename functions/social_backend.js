@@ -226,10 +226,13 @@ exports.sendGift = onCall(async (request) => {
   const roomRef = roomId ? db.collection('rooms').doc(roomId) : null;
   const senderMemberRef = roomRef ? roomRef.collection('participants').doc(sender) : null;
   const receiverMemberRef = roomRef ? roomRef.collection('participants').doc(receiver) : null;
+  const friendshipRef = roomRef ? null : db.collection('friendRequests')
+    .doc([sender, receiver].sort().join('_'));
   let giftData;
   await db.runTransaction(async (tx) => {
     const reads = [tx.get(giftRef), tx.get(senderRef), tx.get(receiverRef)];
     if (roomRef) reads.push(tx.get(roomRef), tx.get(senderMemberRef), tx.get(receiverMemberRef));
+    else reads.push(tx.get(friendshipRef));
     const snapshots = await Promise.all(reads);
     const [g, s, r] = snapshots;
     if (!g.exists || g.data().active !== true || !s.exists || !r.exists) {
@@ -240,6 +243,13 @@ exports.sendGift = onCall(async (request) => {
       [room, senderMember, receiverMember] = snapshots.slice(3);
       if (!room.exists || room.data().status !== 'live' || !senderMember.exists || !receiverMember.exists) {
         throw new HttpsError('permission-denied', 'Both users must be active members of a live gift room.');
+      }
+    } else {
+      const friendship = snapshots[3];
+      const users = friendship.exists ? friendship.data().users : [];
+      if (!friendship.exists || friendship.data().status !== 'accepted' ||
+          !Array.isArray(users) || !users.includes(sender) || !users.includes(receiver)) {
+        throw new HttpsError('permission-denied', 'Direct gifts are available only between accepted friends.');
       }
     }
     const price = Number(g.data().priceGold), balance = Number(s.data().goldBalance || 0);
