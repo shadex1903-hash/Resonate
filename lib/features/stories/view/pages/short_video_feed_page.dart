@@ -58,7 +58,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         return;
       }
       setState(() => _videoController = controller);
-      await FirebaseFunctions.instance.httpsCallable('recordShortVideoView').call({'postId': postId});
+      await ref.read(firebaseFunctionsProvider).httpsCallable('recordShortVideoView').call({'postId': postId});
     } catch (_) {
       await controller.dispose();
     } finally {
@@ -87,11 +87,11 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     if (shouldPublish != true) { caption.dispose(); return; }
     setState(() => _uploading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final uid = ref.read(firebaseAuthProvider).currentUser!.uid;
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final file = File(picked.path);
       final ext = picked.path.split('.').last.toLowerCase();
-      final refStorage = FirebaseStorage.instance.ref('shortVideos/$uid/$id.$ext');
+      final refStorage = ref.read(firebaseStorageProvider).ref('shortVideos/$uid/$id.$ext');
       await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
       final url = await refStorage.getDownloadURL();
       await FirebaseFunctions.instance.httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
@@ -352,14 +352,14 @@ class _Action extends StatelessWidget {
   ]));
 }
 
-class _StoryViewer extends StatefulWidget {
+class _StoryViewer extends ConsumerStatefulWidget {
   const _StoryViewer({required this.items});
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> items;
   @override
   State<_StoryViewer> createState() => _StoryViewerState();
 }
 
-class _StoryViewerState extends State<_StoryViewer> {
+class _StoryViewerState extends ConsumerState<_StoryViewer> {
   int _index = 0;
   VideoPlayerController? _controller;
 
