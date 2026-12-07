@@ -357,7 +357,7 @@ class _StoryViewer extends ConsumerStatefulWidget {
   const _StoryViewer({required this.items});
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> items;
   @override
-  State<_StoryViewer> createState() => _StoryViewerState();
+  ConsumerState<_StoryViewer> createState() => _StoryViewerState();
 }
 
 class _StoryViewerState extends ConsumerState<_StoryViewer> {
