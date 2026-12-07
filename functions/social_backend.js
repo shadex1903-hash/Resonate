@@ -216,6 +216,46 @@ exports.endLiveChapterRecord = onCall(async (request) => {
   return { ended: true };
 });
 
+exports.sendGoldDuringCall = onCall(async (request) => {
+  const senderUid = uidOf(request);
+  const callId = required(request.data?.callId, 'callId', 200);
+  const amount = request.data?.amount;
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000) {
+    throw new HttpsError('invalid-argument', 'Gönderilecek Gold miktarı 1 ile 100.000 arasında olmalı.');
+  }
+  const callRef = db.collection('friendCalls').doc(callId);
+  const senderRef = user(senderUid);
+  const ledgerRef = db.collection('goldTransfers').doc();
+  return db.runTransaction(async (tx) => {
+    const [callSnap, senderSnap] = await Promise.all([tx.get(callRef), tx.get(senderRef)]);
+    if (!callSnap.exists || callSnap.data().callStatus !== 'connected') {
+      throw new HttpsError('failed-precondition', 'Gold yalnızca devam eden bir arkadaş aramasında gönderilebilir.');
+    }
+    const call = callSnap.data();
+    const receiverUid = call.callerUid === senderUid
+      ? call.recieverUid
+      : call.recieverUid === senderUid ? call.callerUid : null;
+    if (!receiverUid || receiverUid === senderUid || !senderSnap.exists) {
+      throw new HttpsError('permission-denied', 'Bu aramanın katılımcısı değilsin.');
+    }
+    const receiverRef = user(receiverUid);
+    const receiverSnap = await tx.get(receiverRef);
+    if (!receiverSnap.exists) throw new HttpsError('not-found', 'Alıcı hesabı bulunamadı.');
+    const senderBalance = Number(senderSnap.data().goldBalance || 0);
+    const receiverBalance = Number(receiverSnap.data().goldBalance || 0);
+    if (!Number.isSafeInteger(senderBalance) || senderBalance < amount) {
+      throw new HttpsError('failed-precondition', 'Yeterli Gold bakiyen yok.');
+    }
+    tx.update(senderRef, { goldBalance: senderBalance - amount, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(receiverRef, { goldBalance: receiverBalance + amount, updatedAt: FieldValue.serverTimestamp() });
+    tx.create(ledgerRef, {
+      senderUid, receiverUid, callId, amountGold: amount,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { sent: true, amountGold: amount, balanceAfter: senderBalance - amount };
+  });
+});
+
 exports.sendGift = onCall(async (request) => {
   const sender = uidOf(request), receiver = required(request.data?.receiverUid, 'receiverUid', 150), giftId = required(request.data?.giftId, 'giftId', 80);
   if (sender === receiver) throw new HttpsError('invalid-argument', 'You cannot send a gift to yourself.');
