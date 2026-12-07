@@ -116,6 +116,8 @@ class ParticipantBlock extends ConsumerWidget {
     WidgetRef ref,
     room_model.Participant me, {
     required bool canControlRoom,
+    required bool cameraAllowed,
+    required bool roomCameraEnabled,
   }) {
     if (canControlRoom && !participant.isAdmin) {
       final muted = participant.isMicOn;
@@ -132,6 +134,11 @@ class ParticipantBlock extends ConsumerWidget {
     if (me.isAdmin) {
       if (participant.isModerator) {
         return _makeItems(context, [
+          if (roomCameraEnabled)
+            _FocusedMenuItemData(
+              cameraAllowed ? 'Kamera iznini kaldır' : 'Kamera izni ver',
+              () => _setCameraPermission(context, ref, !cameraAllowed),
+            ),
           _FocusedMenuItemData(
             AppLocalizations.of(context)!.removeModerator,
             () => notifier.setRole(room, participant, ParticipantRole.listener),
@@ -147,6 +154,11 @@ class ParticipantBlock extends ConsumerWidget {
         ]);
       } else {
         return _makeItems(context, [
+          if (roomCameraEnabled)
+            _FocusedMenuItemData(
+              cameraAllowed ? 'Kamera iznini kaldır' : 'Kamera izni ver',
+              () => _setCameraPermission(context, ref, !cameraAllowed),
+            ),
           _FocusedMenuItemData(
             AppLocalizations.of(context)!.addModerator,
             () =>
@@ -179,6 +191,11 @@ class ParticipantBlock extends ConsumerWidget {
     if (me.isModerator) {
       if (participant.isModerator) return [];
       return _makeItems(context, [
+        if (roomCameraEnabled)
+          _FocusedMenuItemData(
+            cameraAllowed ? 'Kamera iznini kaldır' : 'Kamera izni ver',
+            () => _setCameraPermission(context, ref, !cameraAllowed),
+          ),
         if (participant.hasRequestedToBeSpeaker)
           _FocusedMenuItemData(
             AppLocalizations.of(context)!.addSpeaker,
@@ -240,7 +257,9 @@ class ParticipantBlock extends ConsumerWidget {
                     : null,
                 likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
                 onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
-                videoView: videoTrack == null
+                videoView: videoTrack == null ||
+                        data?['cameraAllowed'] != true ||
+                        data?['cameraEnabled'] != true
                     ? null
                     : LiveKitVideoRenderer(track: videoTrack),
               );
@@ -259,29 +278,67 @@ class ParticipantBlock extends ConsumerWidget {
             (me.isAdmin || (me.isModerator && !participant.isModerator)) &&
             !participant.isAdmin;
         if (!canModerate && !canControlRoom) return card;
-        return FocusedMenuHolder(
-          onPressed: () {},
-          menuItemExtent: MediaQuery.textScalerOf(context).scale(UiSizes.height_45),
-          menuWidth: MediaQuery.sizeOf(context).width * 0.62,
-          menuBoxDecoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary,
-            borderRadius: BorderRadius.circular(5.0),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.primary,
-              width: UiSizes.width_1,
-            ),
-          ),
-          duration: const Duration(milliseconds: 100),
-          animateMenuItems: true,
-          blurBackgroundColor: Theme.of(
-            context,
-          ).colorScheme.surface.withValues(alpha: 0.54),
-          menuItems: _menuItems(context, ref, me, canControlRoom: canControlRoom),
-          openWithTap: true,
-          child: card,
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _participantDocumentStream(room.id, participant.uid),
+          builder: (context, participantSnapshot) {
+            final cameraAllowed = participantSnapshot.data?.data()?['cameraAllowed'] == true;
+            return FocusedMenuHolder(
+              onPressed: () {},
+              menuItemExtent: MediaQuery.textScalerOf(context).scale(UiSizes.height_45),
+              menuWidth: MediaQuery.sizeOf(context).width * 0.62,
+              menuBoxDecoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(5.0),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: UiSizes.width_1,
+                ),
+              ),
+              duration: const Duration(milliseconds: 100),
+              animateMenuItems: true,
+              blurBackgroundColor: Theme.of(
+                context,
+              ).colorScheme.surface.withValues(alpha: 0.54),
+              menuItems: _menuItems(
+                context, ref, me,
+                canControlRoom: canControlRoom,
+                cameraAllowed: cameraAllowed,
+                roomCameraEnabled: roomData?['videoChat'] == true,
+              ),
+              openWithTap: true,
+              child: card,
+            );
+          },
         );
       },
     );
+  }
+
+  Future<void> _setCameraPermission(
+    BuildContext context,
+    WidgetRef ref,
+    bool allowed,
+  ) async {
+    try {
+      await ref.read(roomsRepositoryProvider).setRoomParticipantCameraPermission(
+        roomId: room.id,
+        targetUid: participant.uid,
+        allowed: allowed,
+      );
+      if (context.mounted) {
+        customSnackbar(
+          allowed ? 'Kamera izni verildi' : 'Kamera izni kaldırıldı',
+          allowed
+              ? '${participant.name} artık odada görüntü açabilir.'
+              : '${participant.name} için kamera kapatıldı.',
+          LogType.success,
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        customSnackbar('Kamera izni değiştirilemedi', error.toString(), LogType.error);
+      }
+    }
   }
 
   Future<void> _toggleLike(BuildContext context, WidgetRef ref) async {
