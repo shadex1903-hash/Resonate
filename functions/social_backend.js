@@ -246,6 +246,9 @@ exports.sendGoldDuringCall = onCall(async (request) => {
     if (!Number.isSafeInteger(senderBalance) || senderBalance < amount) {
       throw new HttpsError('failed-precondition', 'Yeterli Gold bakiyen yok.');
     }
+    if (!Number.isSafeInteger(receiverBalance) || receiverBalance + amount > Number.MAX_SAFE_INTEGER) {
+      throw new HttpsError('failed-precondition', 'Alıcının Gold bakiyesi güncellenemiyor.');
+    }
     tx.update(senderRef, { goldBalance: senderBalance - amount, updatedAt: FieldValue.serverTimestamp() });
     tx.update(receiverRef, { goldBalance: receiverBalance + amount, updatedAt: FieldValue.serverTimestamp() });
     tx.create(ledgerRef, {
