@@ -229,9 +229,9 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                   children: [
                     Expanded(
                       child: SessionHeader(
-                        title: room.name,
-                        description: room.description,
-                        tags: room.tags,
+                        title: data['name'] as String? ?? room.name,
+                        description: data['description'] as String? ?? room.description,
+                        tags: List<String>.from(data['tags'] as List? ?? room.tags),
                       ),
                     ),
                     if (canEditCapacity)
