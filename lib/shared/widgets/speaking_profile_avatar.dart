@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
+import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 import 'package:resonate/features/theme/viewmodel/theme_notifier.dart';
 import 'package:resonate/shared/widgets/speaking_avatar.dart';
 import 'package:resonate/utils/ui_sizes.dart';
@@ -22,6 +23,7 @@ class SpeakingProfileAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final best = bestAvatarUrl(ref, uid: uid, stored: imageUrl);
+    final avatarId = ref.watch(userAvatarIdProvider(uid)).value;
     final url = best.isEmpty
         ? ref.watch(userProfileImagePlaceholderUrlProvider)
         : best;
@@ -32,11 +34,13 @@ class SpeakingProfileAvatar extends ConsumerWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: scheme.primary,
-        child: CircleAvatar(
-          radius: radius - UiSizes.width_2,
-          backgroundColor: scheme.surfaceContainerHighest,
-          foregroundImage: NetworkImage(url),
-        ),
+        child: avatarId != null
+            ? AlphaAvatar(avatarId: avatarId, size: (radius - UiSizes.width_2) * 2)
+            : CircleAvatar(
+                radius: radius - UiSizes.width_2,
+                backgroundColor: scheme.surfaceContainerHighest,
+                foregroundImage: NetworkImage(url),
+              ),
       ),
     );
   }
