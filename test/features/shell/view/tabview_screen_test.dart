@@ -76,7 +76,7 @@ void main() {
         ...firebaseOverrides(),
         authRepositoryProvider.overrideWithValue(
           FakeAuthRepository(
-            AuthState.authenticated(fakeAuthUser(uid: 'me', isEmailVerified: emailVerified)),
+            AuthState.authenticated(fakeAuthUser(uid: 'me', profileImageUrl: null, profileImageID: null, isEmailVerified: emailVerified)),
           ),
         ),
         getStorageBoxProvider.overrideWithValue(storage),
