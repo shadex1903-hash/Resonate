@@ -461,6 +461,28 @@ class RoomsRepository {
     });
   }
 
+  Future<void> updatePrivateRoomSettings({
+    required String roomId,
+    required String name,
+    required String description,
+    required String roomColor,
+    required bool videoChat,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) throw StateError('Firebase Functions is required to edit a private room.');
+    await functions.httpsCallable('updatePrivateRoomSettings').call({
+      'roomId': roomId, 'name': name, 'description': description,
+      'roomColor': roomColor, 'videoChat': videoChat,
+    });
+  }
+
+  Future<Map<String, dynamic>> boostPrivateRoom({required String roomId}) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) throw StateError('Firebase Functions is required to boost a private room.');
+    final result = await functions.httpsCallable('boostPrivateRoom').call({'roomId': roomId});
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
   Future<void> setRoomLock({required String roomId, required bool locked}) async {
     final functions = _firebaseFunctions;
     if (functions == null) {
