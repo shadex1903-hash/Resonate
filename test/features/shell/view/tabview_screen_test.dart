@@ -112,7 +112,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    const tabs = ['Gruplar', 'Video', 'Arama', 'Odalar', 'Mesajlar', 'Profil'];
+    const tabs = ['Gruplar', 'Videolar', 'Eşleşme', 'ALPHA Odalar', 'Mesajlar', 'Profil'];
     if (bottomTab != 0) {
       await tester.tap(find.text(tabs[bottomTab]).last);
       await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
     await pumpTabView(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Grup Sohbet'), findsOneWidget);
-    expect(find.text('ALPHA Odalar'), findsOneWidget);
+    expect(find.text('ALPHA Odalar'), findsNWidgets(2));
   });
 
   testWidgets('the former Channels tab opens the vertical video feed', (tester) async {
