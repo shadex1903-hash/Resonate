@@ -119,7 +119,8 @@ class ParticipantBlock extends ConsumerWidget {
     required bool cameraAllowed,
     required bool roomCameraEnabled,
   }) {
-    if (canControlRoom && !participant.isAdmin) {
+    if (canControlRoom && !participant.isAdmin &&
+        !me.isAdmin && !me.isModerator) {
       final muted = participant.isMicOn;
       return _makeItems(context, [
         _FocusedMenuItemData(
