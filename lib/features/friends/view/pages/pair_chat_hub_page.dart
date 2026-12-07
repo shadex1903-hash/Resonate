@@ -80,7 +80,7 @@ class PairChatHubPage extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               const Text('Eşleşmek için dokun', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
-              const Spacer(),
+              const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: const Color(0xFF17264D), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF40558B))),
