@@ -160,7 +160,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
             BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline_rounded), label: 'Video'),
             BottomNavigationBarItem(icon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
             BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
-            BottomNavigationBarItem(icon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
+            BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Arkadaşlar'),
             BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profil'),
           ],
         ),

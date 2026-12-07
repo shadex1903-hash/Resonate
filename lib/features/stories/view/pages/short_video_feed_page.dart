@@ -443,7 +443,7 @@ class _VideoPostCard extends StatelessWidget {
           InkWell(onTap: onOpenCreator, child: Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
           if (caption.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14))),
           const SizedBox(height: 8),
-          const Row(children: [Icon(Icons.graphic_eq, color: _cyan, size: 15), SizedBox(width: 5), Text('Resonate kısa video', style: TextStyle(color: Colors.white70, fontSize: 11))]),
+          const Row(children: [Icon(Icons.graphic_eq, color: _cyan, size: 15), SizedBox(width: 5), Text('ALPHA kısa video', style: TextStyle(color: Colors.white70, fontSize: 11))]),
         ])),
         if (controller != null && !controller!.value.isPlaying)
           const Center(child: Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 64)),
