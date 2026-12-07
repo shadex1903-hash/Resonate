@@ -19,7 +19,7 @@ class SessionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    const mutedColor = Color(0xFFCBB9DC);
     final align = centered ? TextAlign.center : TextAlign.start;
     return Column(
       crossAxisAlignment: centered
@@ -33,6 +33,7 @@ class SessionHeader extends StatelessWidget {
             fontSize: UiSizes.size_32,
             fontWeight: FontWeight.bold,
             height: 1.1,
+            color: Colors.white,
           ),
         ),
         if (description.isNotEmpty) ...[
@@ -71,13 +72,13 @@ class _TagChip extends StatelessWidget {
         vertical: UiSizes.height_4,
       ),
       decoration: BoxDecoration(
-        color: scheme.secondary,
+        color: const Color(0xFF38204F),
         borderRadius: BorderRadius.circular(UiSizes.width_6),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: scheme.onSurfaceVariant,
+          color: const Color(0xFFE4D7F0),
           fontSize: UiSizes.size_15,
         ),
       ),
