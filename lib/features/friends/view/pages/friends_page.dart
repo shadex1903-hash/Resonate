@@ -5,6 +5,7 @@ import 'package:resonate/features/friends/model/friends_model.dart';
 import 'package:resonate/features/friends/model/start_call_outcome.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/view/pages/direct_friend_chat_page.dart';
+import 'package:resonate/features/friends/view/pages/direct_messages_page.dart';
 import 'package:resonate/features/friends/view/widgets/friend_list_tile.dart';
 import 'package:resonate/features/friends/view/widgets/friends_empty_view.dart';
 import 'package:resonate/features/friends/viewmodel/friends_list_notifier.dart';
@@ -57,7 +58,20 @@ class FriendsPage extends ConsumerWidget {
     final state = ref.watch(friendsListProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.friends)),
+      appBar: AppBar(
+        title: Text(l10n.friends),
+        actions: [
+          IconButton(
+            tooltip: 'Mesajlar',
+            icon: const Icon(Icons.mark_unread_chat_alt_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DirectMessagesPage(),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: state.rows.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const FriendsEmptyView(isRequestsScreen: false),
