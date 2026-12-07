@@ -634,6 +634,20 @@ class _Footer extends ConsumerStatefulWidget {
 
 class _FooterState extends ConsumerState<_Footer> {
   bool _cameraEnabled = false;
+  bool _cameraStopPending = false;
+
+  Future<void> _stopCameraForRevocation() async {
+    if (!_cameraEnabled || _cameraStopPending) return;
+    _cameraStopPending = true;
+    try {
+      await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(false);
+    } catch (_) {
+      // A room permission change must still hide the camera control locally.
+    } finally {
+      _cameraStopPending = false;
+      if (mounted) setState(() => _cameraEnabled = false);
+    }
+  }
 
   Future<void> _toggleCamera() async {
     final next = !_cameraEnabled;
@@ -694,6 +708,11 @@ class _FooterState extends ConsumerState<_Footer> {
       stream: _roomDocumentStream(room.id),
       builder: (context, roomSnapshot) {
         final roomData = roomSnapshot.data?.data();
+        if (roomData?['videoChat'] != true && _cameraEnabled) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _stopCameraForRevocation();
+          });
+        }
         final controllerUid = roomData?['roomControllerUid'] as String?;
         final isAlphaRoom = roomData?['roomType'] == 'alpha' ||
             roomData?['isSystemRoom'] == true;
@@ -759,6 +778,11 @@ class _FooterState extends ConsumerState<_Footer> {
                       .collection('participants').doc(state.me.uid).snapshots(),
                   builder: (context, participantSnapshot) {
                     final cameraAllowed = participantSnapshot.data?.data()?['cameraAllowed'] == true || state.me.isAdmin;
+                    if (!cameraAllowed && _cameraEnabled) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _stopCameraForRevocation();
+                      });
+                    }
                     if (!cameraAllowed) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
