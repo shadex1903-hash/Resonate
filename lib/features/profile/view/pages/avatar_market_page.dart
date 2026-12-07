@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
-import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 
 class AvatarMarketItem {
   const AvatarMarketItem(this.id, this.title, this.imageUrl, {this.gold = 0, this.crystal = 0, this.plus = false, this.free = false});
