@@ -223,6 +223,31 @@ service cloud.firestore {
         resource.data.uid == request.auth.uid;
     }
 
+
+    // Public-to-authenticated social feed reads; all writes are server callable-only.
+    match /videoPosts/{postId} {
+      allow read: if signedIn();
+      allow create, update, delete: if false;
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+      match /views/{uid} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+    }
+
+    match /socialStories/{storyId} {
+      allow read: if signedIn() &&
+        resource.data.expiresAt > request.time;
+      allow create, update, delete: if false;
+      match /views/{uid} {
+        allow read: if owns(uid);
+        allow write: if false;
+      }
+    }
+
     match /userReports/{reportId} {
       allow create: if signedIn() &&
         request.resource.data.reporterUid == request.auth.uid;
