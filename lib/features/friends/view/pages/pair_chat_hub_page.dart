@@ -42,9 +42,9 @@ class PairChatHubPage extends ConsumerWidget {
     final user = ref.watch(requireUserProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1724),
+      backgroundColor: const Color(0xFF10091D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D4264),
+        backgroundColor: const Color(0xFF1A1030),
         foregroundColor: Colors.white,
         title: const Text('Eşleşmeli Sohbet'),
       ),
@@ -71,7 +71,7 @@ class PairChatHubPage extends ConsumerWidget {
                     width: 180, height: 180,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: const LinearGradient(colors: [Color(0xFF19B6E8), Color(0xFF1675C7)]),
+                      gradient: const LinearGradient(colors: [Color(0xFF8B43E8), Color(0xFF5B22A5)]),
                       boxShadow: [BoxShadow(color: theme.colorScheme.primary.withValues(alpha: .4), blurRadius: 35, spreadRadius: 8)],
                     ),
                     child: const Icon(Icons.phone_iphone_rounded, color: Colors.white, size: 90),
@@ -83,7 +83,7 @@ class PairChatHubPage extends ConsumerWidget {
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: const Color(0xFF17364B), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2D607A))),
+                decoration: BoxDecoration(color: const Color(0xFF211433), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF65428B))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Sohbette nasıl görünmek istersin?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
@@ -103,7 +103,7 @@ class PairChatHubPage extends ConsumerWidget {
                 onPressed: () => _start(context, ref),
                 icon: const Icon(Icons.search),
                 label: const Text('Rastgele kişi bul'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1675C7), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8B43E8), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
               )),
               const SizedBox(height: 10),
               TextButton.icon(
