@@ -344,7 +344,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     child: Stack(
                       children: [
                         if (selectedAvatarId != null)
-                          Center(child: AlphaAvatar(avatarId: selectedAvatarId, size: UiSizes.width_160)),
+                          Center(child: AlphaAvatar(avatarId: selectedAvatarId, size: 160)),
                         Align(
                           alignment: Alignment.bottomRight,
                           child: Semantics(
