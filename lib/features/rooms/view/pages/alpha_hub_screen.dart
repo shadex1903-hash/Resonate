@@ -82,14 +82,14 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
           padding: EdgeInsets.fromLTRB(22, 18, 22, MediaQuery.of(context).viewInsets.bottom + 24),
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(9)))),
+              Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD6E2E8), borderRadius: BorderRadius.circular(9)))),
               const SizedBox(height: 20),
-              const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))),
+              const Center(child: Text('Özel Oda Oluştur', style: TextStyle(color: Color(0xFF172F42), fontSize: 23, fontWeight: FontWeight.bold))),
               const SizedBox(height: 8),
               const Center(child: Text(
                 'Ücretsiz üyelik: 25 Altın  ·  ALPHA Plus: 15 Altın',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.w700),
+                style: TextStyle(color: Color(0xFF9A6500), fontWeight: FontWeight.w700),
               )),
               const Center(child: Text(
                 'Rastgele 3–4 kişilik odalar ücretsizdir.',
@@ -138,7 +138,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               const SizedBox(height: 24),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: () => Navigator.pop(sheetContext, (name: name.text.trim(), description: description.text.trim(), capacity: capacity, category: category, videoChat: videoChat, color: color)),
-                child: const Text('Odayı Oluştur · 25 / 15 Altın'),
+                child: const Text('Odayı Oluştur'),
               )),
             ]),
           ),
