@@ -11,7 +11,7 @@ class ThemeList {
     onSecondaryColor: Color(0xFF52677A),
     surfaceColor: Colors.white,
     onSurfaceColor: Color(0xFF17243A),
-    themeMode: ThemeMode.light,
+    themeMode: ThemeMode.dark,
   );
 
   static const List<ThemeModel> themesList = [alphaTheme];

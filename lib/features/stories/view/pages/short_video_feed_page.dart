@@ -30,6 +30,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   String? _activePostId;
   bool _loadingVideo = false;
   bool _uploading = false;
+  String? _videoError;
   bool _muted = false;
   final Set<String> _savedPostIds = <String>{};
 
@@ -58,14 +59,17 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         await controller.dispose();
         return;
       }
-      setState(() => _videoController = controller);
+      setState(() { _videoController = controller; _videoError = null; });
       try {
         await ref.read(firebaseFunctionsProvider).httpsCallable('recordShortVideoView').call({'postId': postId});
       } catch (_) {
         // Playback must not depend on analytics being deployed or reachable.
       }
-    } catch (_) {
+    } catch (error) {
       await controller.dispose();
+      if (mounted && _activePostId == postId) {
+        setState(() => _videoError = 'Bu video şu anda oynatılamıyor. Daha sonra tekrar dene.');
+      }
     } finally {
       _loadingVideo = false;
       if (mounted) setState(() {});
@@ -97,8 +101,11 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final file = File(picked.path);
       final ext = picked.path.split('.').last.toLowerCase();
       final refStorage = ref.read(firebaseStorageProvider).ref('shortVideos/$uid/$id.$ext');
-      await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
-      final url = await refStorage.getDownloadURL();
+      final uploaded = await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
+      // Read the URL from the completed upload snapshot, not a stale reference.
+      final metadata = await uploaded.ref.getMetadata();
+      if (metadata.size <= 0) throw StateError('Yüklenen video boş görünüyor.');
+      final url = await uploaded.ref.getDownloadURL();
       await ref.read(firebaseFunctionsProvider).httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Videon paylaşıldı.')));
     } catch (e) {
@@ -204,8 +211,10 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final ext = picked.path.split('.').last.toLowerCase();
       final storageRef = ref.read(firebaseStorageProvider).ref('socialStories/$uid/$id.$ext');
-      await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
-      final url = await storageRef.getDownloadURL();
+      final uploaded = await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
+      final metadata = await uploaded.ref.getMetadata();
+      if (metadata.size <= 0) throw StateError('Yüklenen hikâye boş görünüyor.');
+      final url = await uploaded.ref.getDownloadURL();
       await ref.read(firebaseFunctionsProvider).httpsCallable('publishSocialStory').call({'storyId': id, 'mediaUrl': url, 'mediaType': choice});
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hikâye paylaşılamadı: $e')));
@@ -268,7 +277,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: videos,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return const Center(child: Text('Videolar yüklenemedi', style: TextStyle(color: Colors.white70)));
+                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: _cyan, size: 44), const SizedBox(height: 12), const Text('Video akışı yüklenemedi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 8), Text('Bağlantı veya sunucu ayarlarını kontrol edip yeniden dene.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .65))), const SizedBox(height: 14), OutlinedButton.icon(onPressed: () => setState(() {}), icon: const Icon(Icons.refresh), label: const Text('Yenile'))])));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
                 final docs = snapshot.data!.docs;
                 if (docs.isEmpty) return _emptyFeed();

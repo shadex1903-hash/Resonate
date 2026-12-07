@@ -111,6 +111,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         setState(() => _selectedBottomTab = 0);
       },
       child: Scaffold(
+        backgroundColor: const Color(0xFF071321),
         body: internalIndex == 2
             ? CreateRoomPage()
             : switch (_selectedBottomTab) {
@@ -146,9 +147,12 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           type: BottomNavigationBarType.fixed,
           currentIndex: selected,
           onTap: _selectTab,
-          backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF13A9E8),
+          backgroundColor: const Color(0xFF091726),
+          selectedItemColor: const Color(0xFF27C5F4),
           unselectedItemColor: const Color(0xFF8293A6),
+          elevation: 0,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
           selectedFontSize: 11,
           unselectedFontSize: 11,
           items: const [

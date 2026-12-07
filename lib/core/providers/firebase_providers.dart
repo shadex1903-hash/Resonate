@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -18,7 +19,10 @@ final firestoreProvider = Provider<FirebaseFirestore>(
 );
 
 final firebaseStorageProvider = Provider<FirebaseStorage>(
-  (ref) => FirebaseStorage.instance,
+  (ref) => FirebaseStorage.instanceFor(
+    app: Firebase.app(),
+    bucket: 'gs://alpha-86532.firebasestorage.app',
+  ),
 );
 
 final firebaseFunctionsProvider = Provider<FirebaseFunctions>(

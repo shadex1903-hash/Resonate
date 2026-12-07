@@ -100,12 +100,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final firestore = ref.watch(firestoreProvider);
     final roomStream = firestore.collection('rooms').where('status', isEqualTo: 'live').snapshots();
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9FC),
+      backgroundColor: const Color(0xFF071321),
       body: SafeArea(
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF087FB9), Color(0xFF12A9DC), Color(0xFF55D0E7)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A263D), Color(0xFF0B4564), Color(0xFF087EA8)])),
             child: Column(children: [
               Row(children: [
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
@@ -174,7 +174,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: roomStream,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Center(child: Text('Odalar yüklenemedi: ${snapshot.error}', style: const TextStyle(color: Colors.white70)));
+                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: Color(0xFF63CBEA), size: 42), const SizedBox(height: 12), const Text('Odalar şu an yüklenemiyor', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 6), Text('Bağlantını kontrol edip tekrar dene.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .62))), const SizedBox(height: 12), OutlinedButton.icon(onPressed: _ensureRooms, icon: const Icon(Icons.refresh), label: const Text('Tekrar dene'))])));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final rooms = snapshot.data!.docs.where((doc) {
                   final data = doc.data();
@@ -182,7 +182,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   if (_mainTab == 0 && _groupTab == 1) return data['roomType'] == 'private' && data['isSystemRoom'] != true;
                   return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
-                if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Colors.white70)));
+
                 rooms.sort((a, b) {
                   final now = DateTime.now();
                   final aUntil = a.data()['boostExpiresAt'] as Timestamp?;
@@ -211,7 +211,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                                     : 'ALPHA Odaları şu an yüklenemiyor. Sunucu bağlantısı kontrol edilmeli.')
                                 : 'Henüz aktif oda yok.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFF647B8D), fontWeight: FontWeight.w600),
+                            style: const TextStyle(color: Color(0xFFB6C7D4), fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -340,7 +340,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF101D30),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _MinesGameSheet(),
       ),
