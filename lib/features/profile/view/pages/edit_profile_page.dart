@@ -13,6 +13,7 @@ import 'package:resonate/features/auth/view/string_validators.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/profile/model/edit_profile_state.dart';
 import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
+import 'package:resonate/features/profile/view/pages/avatar_market_page.dart';
 import 'package:resonate/features/profile/viewmodel/edit_profile_notifier.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/features/theme/viewmodel/theme_notifier.dart';
@@ -362,7 +363,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   ),
                   SizedBox(height: UiSizes.height_14),
                   OutlinedButton.icon(
-                    onPressed: user == null ? null : () => showAlphaAvatarPicker(context, user.uid),
+                    onPressed: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AvatarMarketPage())),
                     icon: const Icon(Icons.face_retouching_natural_rounded),
                     label: const Text('ALPHA avatarını seç'),
                     style: OutlinedButton.styleFrom(
