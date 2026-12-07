@@ -80,7 +80,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     })>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF14243D),
+      backgroundColor: const Color(0xFF1B1230),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -235,15 +235,15 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final firestore = ref.watch(firestoreProvider);
     final roomStream = firestore.collection('rooms').where('status', isEqualTo: 'live').snapshots();
     return Scaffold(
-      backgroundColor: const Color(0xFF071321),
+      backgroundColor: const Color(0xFF10091D),
       body: SafeArea(
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A263D), Color(0xFF0B4564), Color(0xFF087EA8)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A1030), Color(0xFF35145C), Color(0xFF5B22A5)])),
             child: Column(children: [
               Row(children: [
-                const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
+                const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD76A), size: 28),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -279,15 +279,15 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .9), borderRadius: BorderRadius.circular(18)),
+                      decoration: BoxDecoration(color: const Color(0xFF211433), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF6B43A0))),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.monetization_on, color: Color(0xFFFFB300), size: 20),
                         const SizedBox(width: 4),
-                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         const SizedBox(width: 12),
                         const Icon(Icons.diamond, color: Color(0xFF9B59FF), size: 20),
                         const SizedBox(width: 4),
-                        Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                        Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                       ]),
                     );
                   },
@@ -369,7 +369,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         ]),
       ),
       floatingActionButton: _mainTab == 0 && _groupTab == 1
-          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF13A9E8), child: const Icon(Icons.add, color: Colors.white, size: 34))
+          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF8B43E8), child: const Icon(Icons.add, color: Colors.white, size: 34))
           : null,
     );
   }
@@ -387,133 +387,134 @@ class _RoomPreviewCard extends StatelessWidget {
     final firestore = FirebaseFirestore.instance;
     final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
     final count = (data['participantCount'] as num?)?.toInt() ?? 0;
-    final color = Color(int.tryParse('FF${data['roomColor'] ?? '5B2DA8'}', radix: 16) ?? 0xFF5B2DA8);
+    final base = Color(int.tryParse('FF\${data['roomColor'] ?? '6B35A8'}', radix: 16) ?? 0xFF6B35A8);
     final isAlpha = data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
-    final boostExpiry = data['boostExpiresAt'] as Timestamp?;
-    final isBoosted = boostExpiry != null && boostExpiry.toDate().isAfter(DateTime.now());
+    final expiry = data['boostExpiresAt'] as Timestamp?;
+    final boosted = expiry != null && expiry.toDate().isAfter(DateTime.now());
+    final boostCount = (data['boostCount'] as num?)?.toInt() ?? 0;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Color.lerp(color, const Color(0xFF071A2B), .34)!]), borderRadius: BorderRadius.circular(24), border: Border.all(color: isBoosted ? const Color(0xFFFFD76A) : Colors.white.withValues(alpha: .24), width: isBoosted ? 2 : 1), boxShadow: [BoxShadow(color: color.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 8))]),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (isBoosted) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isTopBoosted
-                      ? const [Color(0xFFB9F2FF), Color(0xFF8B5CF6), Color(0xFFFFD76A)]
-                      : const [Color(0xFF604A88), Color(0xFF342B58)],
+      margin: const EdgeInsets.only(bottom: 13),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(base, const Color(0xFF28113F), .35)!, const Color(0xFF160D25), const Color(0xFF100A1B)],
+        ),
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF51336F), width: boosted ? 1.7 : 1),
+        boxShadow: [BoxShadow(color: base.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 7))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(children: [
+          Positioned(right: -24, top: -38, child: Container(
+            width: 150, height: 150,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: base.withValues(alpha: .15)),
+          )),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(15, 13, 15, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (boosted || isAlpha)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: boosted
+                          ? const [Color(0xFFFFD76A), Color(0xFFB879F5)]
+                          : const [Color(0xFF6533A0), Color(0xFF351A59)]),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(boosted ? Icons.auto_awesome : Icons.workspace_premium_rounded,
+                          color: boosted ? const Color(0xFF321A42) : Colors.white, size: 13),
+                      const SizedBox(width: 5),
+                      Text(boosted ? '\${boostCount > 0 ? boostCount : 1} BOOST' : 'ALPHA ODASI',
+                          style: TextStyle(color: boosted ? const Color(0xFF321A42) : Colors.white,
+                              fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                    ]),
+                  ),
+                const Spacer(),
+                Icon(Icons.people_alt_rounded, color: Colors.white.withValues(alpha: .75), size: 16),
+                const SizedBox(width: 5),
+                Text('$count/$capacity', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                const SizedBox(width: 10),
+                if (data['videoChat'] == true)
+                  const Icon(Icons.videocam_rounded, color: Colors.white70, size: 17),
+                if (data['isLocked'] == true)
+                  const Padding(padding: EdgeInsets.only(left: 7), child: Icon(Icons.lock_rounded, color: Colors.white70, size: 16)),
+              ]),
+              const SizedBox(height: 10),
+              Text(data['name'] as String? ?? 'Sohbet Odası',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+              if ((data['description'] as String? ?? '').isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(data['description'] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFD4C5E5), fontSize: 11.5)),
+              ],
+              const SizedBox(height: 12),
+              Row(children: [
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: firestore.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
+                  builder: (context, snapshot) {
+                    final members = snapshot.data?.docs ?? const [];
+                    return Row(children: [
+                      for (final member in members.take(4))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                            future: firestore.collection('users').doc(member.id).get(),
+                            builder: (context, profile) {
+                              final user = profile.data?.data();
+                              final url = user?['profileImageUrl'] as String? ?? user?['photoUrl'] as String?;
+                              return CircleAvatar(
+                                radius: 16,
+                                backgroundColor: const Color(0xFF3C2854),
+                                backgroundImage: url == null || url.isEmpty ? null : NetworkImage(url),
+                                child: url == null || url.isEmpty
+                                    ? const Icon(Icons.person_rounded, color: Colors.white70, size: 16) : null,
+                              );
+                            },
+                          ),
+                        ),
+                      if (members.length > 4)
+                        CircleAvatar(radius: 16, backgroundColor: const Color(0xFF4B3066),
+                            child: Text('+\${members.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                    ]);
+                  },
                 ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isTopBoosted ? const Color(0xFFFFE7A3) : Colors.white24,
-                  width: isTopBoosted ? 1.5 : 1,
+                const Spacer(),
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: firestore.collection('rooms').doc(id).collection('participants')
+                      .where('cameraEnabled', isEqualTo: true).limit(1).snapshots(),
+                  builder: (context, camera) {
+                    final active = camera.data?.docs.isNotEmpty == true;
+                    return Row(children: [
+                      Icon(active ? Icons.videocam_rounded : Icons.mic_none_rounded,
+                          color: active ? const Color(0xFFFF607A) : const Color(0xFFC7B4DA), size: 16),
+                      const SizedBox(width: 5),
+                      Text(isAlpha ? '7/24 AÇIK' : (data['category'] as String? ?? 'ÖZEL ODA').toUpperCase(),
+                          style: const TextStyle(color: Color(0xFFD7C6E9), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                    ]);
+                  },
                 ),
-                boxShadow: isTopBoosted
-                    ? [BoxShadow(color: const Color(0xFF9B5CFF).withValues(alpha: .42), blurRadius: 16)]
-                    : null,
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  isTopBoosted ? Icons.diamond_rounded : Icons.auto_awesome,
-                  color: Colors.white,
-                  size: 17,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isTopBoosted ? 'KRİSTAL LİDERİ  #1' : 'ÖNE ÇIKARILAN ODA',
-                  style: TextStyle(
-                    color: isTopBoosted ? Colors.white : const Color(0xFFFFE7A3),
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .7,
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 34,
+                  child: FilledButton(
+                    onPressed: count >= capacity || data['isLocked'] == true ? null : onJoin,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF8D43E8),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 17),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                    ),
+                    child: const Text('Katıl', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                   ),
                 ),
               ]),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Row(children: [
-            Expanded(child: Text(data['name'] as String? ?? 'Sohbet Odası', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
-            const Icon(Icons.call, color: Colors.white70, size: 18),
-            Text(' $count/$capacity', style: const TextStyle(color: Colors.white)),
-            const SizedBox(width: 12),
-            const Icon(Icons.people, color: Colors.white70, size: 18),
-          ]),
-          const SizedBox(height: 12),
-          Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
-          const SizedBox(height: 12),
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: firestore.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
-            builder: (context, snapshot) {
-              final members = snapshot.data?.docs ?? const [];
-              return Row(children: [
-                for (final member in members.take(5))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 5),
-                    child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                      future: firestore.collection('users').doc(member.id).get(),
-                      builder: (context, profile) {
-                        final user = profile.data?.data();
-                        final url = user?['profileImageUrl'] as String? ?? user?['photoUrl'] as String?;
-                        return CircleAvatar(
-                          radius: 17,
-                          backgroundColor: Colors.black26,
-                          backgroundImage: url == null || url.isEmpty ? null : NetworkImage(url),
-                          child: url == null || url.isEmpty ? const Icon(Icons.person, color: Colors.white70, size: 17) : null,
-                        );
-                      },
-                    ),
-                  ),
-                if (members.length > 5)
-                  CircleAvatar(radius: 17, backgroundColor: Colors.black38, child: Text('+${members.length - 5}', style: const TextStyle(color: Colors.white, fontSize: 11))),
-                const Spacer(),
-                if (data['videoChat'] == true)
-                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: firestore
-                        .collection('rooms')
-                        .doc(id)
-                        .collection('participants')
-                        .where('cameraEnabled', isEqualTo: true)
-                        .limit(1)
-                        .snapshots(),
-                    builder: (context, cameraSnapshot) {
-                      final cameraActive = cameraSnapshot.data?.docs.isNotEmpty == true;
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Stack(clipBehavior: Clip.none, children: [
-                          const Icon(Icons.videocam_rounded, color: Colors.white, size: 20),
-                          if (cameraActive)
-                            Positioned(
-                              right: -3,
-                              top: -3,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFF3B55),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 1),
-                                ),
-                              ),
-                            ),
-                        ]),
-                      );
-                    },
-                  ),
-                if (data['isLocked'] == true)
-                  const Padding(padding: EdgeInsets.only(left: 7), child: Icon(Icons.lock, color: Colors.white, size: 17)),
-              ]);
-            },
+            ]),
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Icon(isAlpha ? Icons.public : Icons.lock_outline, color: Colors.white),
-            const SizedBox(width: 8),
-            Expanded(child: Text(isAlpha ? 'Sürekli açık ALPHA odası' : '${data['category'] ?? 'Özel oda'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-            FilledButton(onPressed: count >= capacity || data['isLocked'] == true ? null : onJoin, child: const Text('Katıl')),
-          ]),
         ]),
       ),
     );
@@ -532,7 +533,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF101D30),
+        backgroundColor: const Color(0xFF1B1230),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => const _WheelGameSheet(),
       ),
