@@ -251,6 +251,8 @@ class _DirectFriendChatPageState extends ConsumerState<DirectFriendChatPage> {
                                             (data['text'] as String? ?? '').runes.every((rune) => rune > 0x2000)
                                         ? 34
                                         : 14,
+                                  ),
+                                ),
                               ),
                             );
                           },
