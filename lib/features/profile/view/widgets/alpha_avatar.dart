@@ -27,6 +27,22 @@ const alphaAvatars = <AlphaAvatarDefinition>[
   AlphaAvatarDefinition('deer', 'Geyik', '🦌', [Color(0xFFE9B98A), Color(0xFF98613C)]),
   AlphaAvatarDefinition('frog', 'Kurbağa', '🐸', [Color(0xFFB5E879), Color(0xFF4E9A4C)]),
   AlphaAvatarDefinition('shark', 'Köpek Balığı', '🦈', [Color(0xFF91CBEA), Color(0xFF356C9B)]),
+  AlphaAvatarDefinition('alpha_neon', 'Neon', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_queen', 'Kraliçe', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_flame', 'Ateş', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_style', 'Stil', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_ice', 'Buz', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_mystic', 'Mistik', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_skull', 'Alev', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_glam', 'Glam', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_red', 'Kırmızı', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_dark', 'Gece', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_pink', 'Pembe', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_joker', 'Kaos', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_warrior', 'Savaşçı', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_rider', 'Sürücü', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_queen2', 'Asil', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=85'),
+  AlphaAvatarDefinition('alpha_shadow', 'Gölge', '', [Color(0xFF252039), Color(0xFF080610)], imageUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&auto=format&fit=crop&q=85'),
 ];
 
 final userAvatarIdProvider = StreamProvider.family<String?, String>((ref, uid) {
