@@ -104,7 +104,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final uploaded = await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
       // Read the URL from the completed upload snapshot, not a stale reference.
       final metadata = await uploaded.ref.getMetadata();
-      if (metadata.size <= 0) throw StateError('Yüklenen video boş görünüyor.');
+      if ((metadata.size ?? 0) <= 0) throw StateError('Yüklenen video boş görünüyor.');
       final url = await uploaded.ref.getDownloadURL();
       await ref.read(firebaseFunctionsProvider).httpsCallable('publishShortVideo').call({'postId': id, 'mediaUrl': url, 'caption': caption.text.trim()});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Videon paylaşıldı.')));
@@ -213,7 +213,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final storageRef = ref.read(firebaseStorageProvider).ref('socialStories/$uid/$id.$ext');
       final uploaded = await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
       final metadata = await uploaded.ref.getMetadata();
-      if (metadata.size <= 0) throw StateError('Yüklenen hikâye boş görünüyor.');
+      if ((metadata.size ?? 0) <= 0) throw StateError('Yüklenen hikâye boş görünüyor.');
       final url = await uploaded.ref.getDownloadURL();
       await ref.read(firebaseFunctionsProvider).httpsCallable('publishSocialStory').call({'storyId': id, 'mediaUrl': url, 'mediaType': choice});
     } catch (e) {
