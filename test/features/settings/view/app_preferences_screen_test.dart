@@ -87,6 +87,8 @@ void main() {
         overrides: buildOverrides(whisperFake: whisperFake));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Medium'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Medium'));
     await tester.pumpAndSettle();
 

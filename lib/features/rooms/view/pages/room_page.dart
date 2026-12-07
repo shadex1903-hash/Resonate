@@ -1,10 +1,6 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
@@ -23,6 +19,7 @@ import 'package:resonate/features/miniplayer/data/session_presented.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
+import 'package:resonate/features/rooms/data/services/room_gift_sound_service.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -350,7 +347,7 @@ class _RoomGiftCelebration extends StatefulWidget {
 }
 
 class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
-  final AudioPlayer _player = AudioPlayer();
+  final RoomGiftSoundService _giftSound = RoomGiftSoundService();
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subscription;
   Timer? _hideTimer;
   Map<String, dynamic>? _gift;
@@ -359,12 +356,18 @@ class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
   @override
   void initState() {
     super.initState();
-    _subscription = FirebaseFirestore.instance
-        .collection('rooms')
-        .doc(widget.roomId)
-        .collection('participants')
-        .snapshots()
-        .listen(_onParticipantSnapshot, onError: (_) {});
+    // Widget tests and offline previews may not have a Firebase app. Gift
+    // celebrations are optional, so the room UI must remain usable without it.
+    try {
+      _subscription = FirebaseFirestore.instance
+          .collection('rooms')
+          .doc(widget.roomId)
+          .collection('participants')
+          .snapshots()
+          .listen(_onParticipantSnapshot, onError: (_) {});
+    } catch (_) {
+      _subscription = null;
+    }
   }
 
   void _onParticipantSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
@@ -389,69 +392,17 @@ class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
   void _showGift(Map<String, dynamic> gift) {
     _hideTimer?.cancel();
     if (mounted) setState(() => _gift = gift);
-    unawaited(_playGiftChime());
+    unawaited(_giftSound.playGiftChime());
     _hideTimer = Timer(const Duration(milliseconds: 3200), () {
       if (mounted) setState(() => _gift = null);
     });
-  }
-
-  Future<void> _playGiftChime() async {
-    try {
-      final muted = await const FlutterSecureStorage().read(
-        key: 'voiceGiftSoundsMuted',
-      );
-      if (muted == 'true' || !mounted) return;
-      await _player.stop();
-      await _player.play(BytesSource(_buildGiftChime()));
-    } catch (_) {
-      // A sound failure must never interrupt the live room.
-    }
-  }
-
-  Uint8List _buildGiftChime() {
-    const sampleRate = 22050;
-    const durationSeconds = 1.05;
-    final sampleCount = (sampleRate * durationSeconds).round();
-    final data = ByteData(44 + sampleCount * 2);
-    void writeText(int offset, String value) {
-      for (var i = 0; i < value.length; i++) {
-        data.setUint8(offset + i, value.codeUnitAt(i));
-      }
-    }
-
-    writeText(0, 'RIFF');
-    data.setUint32(4, 36 + sampleCount * 2, Endian.little);
-    writeText(8, 'WAVE');
-    writeText(12, 'fmt ');
-    data.setUint32(16, 16, Endian.little);
-    data.setUint16(20, 1, Endian.little);
-    data.setUint16(22, 1, Endian.little);
-    data.setUint32(24, sampleRate, Endian.little);
-    data.setUint32(28, sampleRate * 2, Endian.little);
-    data.setUint16(32, 2, Endian.little);
-    data.setUint16(34, 16, Endian.little);
-    writeText(36, 'data');
-    data.setUint32(40, sampleCount * 2, Endian.little);
-
-    const notes = [784.0, 988.0, 1175.0, 1568.0];
-    for (var i = 0; i < sampleCount; i++) {
-      final t = i / sampleRate;
-      final noteIndex = math.min((t / 0.26).floor(), notes.length - 1);
-      final noteTime = t - noteIndex * 0.26;
-      final fadeIn = (noteTime / 0.025).clamp(0.0, 1.0);
-      final fadeOut = ((0.26 - noteTime) / 0.08).clamp(0.0, 1.0);
-      final envelope = math.min(fadeIn, fadeOut) * (1 - t / durationSeconds * 0.18);
-      final wave = math.sin(2 * math.pi * notes[noteIndex] * t) * 0.24 * envelope;
-      data.setInt16(44 + i * 2, (wave * 32767).round(), Endian.little);
-    }
-    return data.buffer.asUint8List();
   }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
     _subscription?.cancel();
-    _player.dispose();
+    _giftSound.dispose();
     super.dispose();
   }
 
