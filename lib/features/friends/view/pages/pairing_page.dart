@@ -67,7 +67,9 @@ class PairingPage extends ConsumerWidget {
             horizontal: UiSizes.width_20,
             vertical: UiSizes.height_20,
           ),
-          child: LoadingIndicator(
+          child: Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: primaryColor.withValues(alpha: .16), blurRadius: 36, spreadRadius: 8)]),
+            child: LoadingIndicator(
             indicatorType: Indicator.ballScaleMultiple,
             colors: [
               primaryColor.withValues(alpha: 0.2),
@@ -75,6 +77,7 @@ class PairingPage extends ConsumerWidget {
               primaryColor.withValues(alpha: 0.6),
             ],
             strokeWidth: UiSizes.width_2,
+            ),
           ),
         ),
         Positioned.fill(
@@ -82,7 +85,8 @@ class PairingPage extends ConsumerWidget {
             alignment: Alignment.center,
             child: CircleAvatar(
               radius: MediaQuery.of(context).size.height * 0.05,
-              backgroundImage: NetworkImage(profileImageUrl),
+              backgroundImage: profileImageUrl.isEmpty ? null : NetworkImage(profileImageUrl),
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             ),
           ),
         ),

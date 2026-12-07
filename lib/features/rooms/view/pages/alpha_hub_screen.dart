@@ -181,12 +181,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final firestore = ref.watch(firestoreProvider);
     final roomStream = firestore.collection('rooms').where('status', isEqualTo: 'live').snapshots();
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9FB),
+      backgroundColor: const Color(0xFFF5F9FC),
       body: SafeArea(
         child: Column(children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF11A8E8), Color(0xFF24BDEB), Color(0xFF52D1E8)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF087FB9), Color(0xFF12A9DC), Color(0xFF55D0E7)])),
             child: Column(children: [
               Row(children: [
                 const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
@@ -317,7 +317,7 @@ class _RoomPreviewCard extends StatelessWidget {
     final isBoosted = boostExpiry != null && boostExpiry.toDate().isAfter(DateTime.now());
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22), border: Border.all(color: isBoosted ? const Color(0xFFFFD76A) : Colors.white54, width: isBoosted ? 2 : 1)),
+      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Color.lerp(color, const Color(0xFF071A2B), .34)!]), borderRadius: BorderRadius.circular(24), border: Border.all(color: isBoosted ? const Color(0xFFFFD76A) : Colors.white.withValues(alpha: .24), width: isBoosted ? 2 : 1), boxShadow: [BoxShadow(color: color.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 8))]),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

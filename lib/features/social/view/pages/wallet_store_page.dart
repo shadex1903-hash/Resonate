@@ -75,12 +75,12 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF34116F), Color(0xFF171B4B), Color(0xFF101633)]),
+                gradient: const LinearGradient(colors: [Color(0xFF0B263A), Color(0xFF123F5B), Color(0xFF10283D)]),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFF7952DB)),
+                border: Border.all(color: const Color(0xFF3B829F)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('ALPHA CÜZDAN', style: TextStyle(color: Color(0xFFC6A4FF), letterSpacing: 2, fontWeight: FontWeight.w800)),
+                const Text('ALPHA CÜZDAN', style: TextStyle(color: Color(0xFF9BE7F7), letterSpacing: 2, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 16),
                 Row(children: [
                   Expanded(child: _Balance('💎', 'Kristal', (data['crystalBalance'] ?? 0).toString())),
@@ -133,7 +133,7 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
                       borderRadius: BorderRadius.circular(18),
                       child: Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFF171F43), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF39477D))),
+                        decoration: BoxDecoration(color: const Color(0xFF17364B), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2D607A))),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Text((gift['emoji'] ?? '🎁').toString(), style: const TextStyle(fontSize: 30)),
                           Text((gift['name'] ?? 'Hediye').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
@@ -158,11 +158,11 @@ class _Balance extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFF171F43), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF39477D))),
+    decoration: BoxDecoration(color: const Color(0xFF17364B), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2D607A))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(icon, style: const TextStyle(fontSize: 22)),
       Text(amount, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-      Text(label, style: const TextStyle(color: Color(0xFFB9C4EA))),
+      Text(label, style: const TextStyle(color: Color(0xFFB4CBD8))),
     ]),
   );
 }
@@ -186,13 +186,13 @@ class _ProductCard extends StatelessWidget {
     borderRadius: BorderRadius.circular(18),
     child: Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF21134F), Color(0xFF111936)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF49347F))),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF16435B), Color(0xFF10283D)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF34728D))),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, color: const Color(0xFFFFC64A), size: 27),
         const SizedBox(height: 8),
         Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
-        Text(price, style: TextStyle(color: enabled ? const Color(0xFFBDA1FF) : Colors.white54, fontSize: 12)),
+        Text(price, style: TextStyle(color: enabled ? const Color(0xFF9BE7F7) : Colors.white54, fontSize: 12)),
       ]),
     ),
   );
@@ -202,5 +202,5 @@ class _ErrorBox extends StatelessWidget {
   const _ErrorBox(this.message);
   final String message;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF171F43), borderRadius: BorderRadius.circular(16)), child: Text(message, style: const TextStyle(color: Colors.white70)));
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF17364B), borderRadius: BorderRadius.circular(16)), child: Text(message, style: const TextStyle(color: Colors.white70)));
 }

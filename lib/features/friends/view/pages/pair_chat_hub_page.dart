@@ -42,9 +42,9 @@ class PairChatHubPage extends ConsumerWidget {
     final user = ref.watch(requireUserProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF07112E),
+      backgroundColor: const Color(0xFF0B1724),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF064A9D),
+        backgroundColor: const Color(0xFF0D4264),
         foregroundColor: Colors.white,
         title: const Text('Eşleşmeli Sohbet'),
       ),
@@ -61,7 +61,7 @@ class PairChatHubPage extends ConsumerWidget {
               const SizedBox(height: 10),
               const Text('Ortadaki telefona dokun ve rastgele bir kullanıcıyla eşleş.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFFB8C7E8), fontSize: 15)),
+                style: TextStyle(color: Color(0xFFB4CBD8), fontSize: 15)),
               const SizedBox(height: 22),
               Center(
                 child: InkWell(
@@ -71,7 +71,7 @@ class PairChatHubPage extends ConsumerWidget {
                     width: 180, height: 180,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: const LinearGradient(colors: [Color(0xFF1E91FF), Color(0xFF7138FF)]),
+                      gradient: const LinearGradient(colors: [Color(0xFF19B6E8), Color(0xFF1675C7)]),
                       boxShadow: [BoxShadow(color: theme.colorScheme.primary.withValues(alpha: .4), blurRadius: 35, spreadRadius: 8)],
                     ),
                     child: const Icon(Icons.phone_iphone_rounded, color: Colors.white, size: 90),
@@ -83,19 +83,19 @@ class PairChatHubPage extends ConsumerWidget {
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: const Color(0xFF17264D), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF40558B))),
+                decoration: BoxDecoration(color: const Color(0xFF17364B), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2D607A))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Sohbette nasıl görünmek istersin?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Anonim eşleş', style: TextStyle(color: Colors.white)),
-                    subtitle: Text(anonymous ? 'Kimliğin gizli tutulur' : 'Profilin görünür', style: const TextStyle(color: Color(0xFFB8C7E8))),
+                    subtitle: Text(anonymous ? 'Kimliğin gizli tutulur' : 'Profilin görünür', style: const TextStyle(color: Color(0xFFB4CBD8))),
                     value: anonymous,
                     onChanged: (value) => ref.read(pairChatProvider.notifier).setAnonymous(value),
                   ),
                   if (!anonymous)
-                    Text(user.displayName, style: const TextStyle(color: Color(0xFFB8C7E8))),
+                    Text(user.displayName, style: const TextStyle(color: Color(0xFFB4CBD8))),
                 ]),
               ),
               const SizedBox(height: 18),
@@ -103,7 +103,7 @@ class PairChatHubPage extends ConsumerWidget {
                 onPressed: () => _start(context, ref),
                 icon: const Icon(Icons.search),
                 label: const Text('Rastgele kişi bul'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7138FF), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1675C7), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
               )),
               const SizedBox(height: 10),
               TextButton.icon(

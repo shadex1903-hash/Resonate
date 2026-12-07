@@ -71,6 +71,7 @@ class _PairChatPageState extends ConsumerState<PairChatPage> {
     return PopScope(
       canPop: false,
       child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: SafeArea(
           child: Column(
             children: [

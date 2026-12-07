@@ -12,9 +12,9 @@ import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const _navy = Color(0xFF071326);
+const _navy = Color(0xFF0B1724);
 const _gold = Color(0xFFFFC24A);
-const _cyan = Color(0xFF65D8F5);
+const _cyan = Color(0xFF31B8EC);
 
 class ShortVideoFeedPage extends ConsumerStatefulWidget {
   const ShortVideoFeedPage({super.key});
@@ -77,7 +77,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     if (picked == null || !mounted) return;
     final caption = TextEditingController();
     final shouldPublish = await showModalBottomSheet<bool>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF10233D),
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF122638),
       builder: (context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -134,7 +134,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   Future<void> _openComments(String postId) async {
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF10233D),
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF122638),
       builder: (sheetContext) => SafeArea(child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
         child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .62,
@@ -186,7 +186,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 
   Future<void> _pickAndPublishStory() async {
     final choice = await showModalBottomSheet<String>(
-      context: context, backgroundColor: const Color(0xFF10233D),
+      context: context, backgroundColor: const Color(0xFF122638),
       builder: (context) => SafeArea(child: Wrap(children: [
         ListTile(leading: const Icon(Icons.photo, color: Colors.white), title: const Text('Fotoğraf hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'image')),
         ListTile(leading: const Icon(Icons.videocam, color: Colors.white), title: const Text('Video hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'video')),
