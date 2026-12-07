@@ -640,6 +640,21 @@ class _FooterState extends ConsumerState<_Footer> {
     final state = ref.read(roomSessionProvider(widget.room)).value;
     if (state == null) return;
     try {
+      final roomSnapshot = await FirebaseFirestore.instance
+          .collection('rooms').doc(widget.room.id).get();
+      final participantSnapshot = await FirebaseFirestore.instance
+          .collection('rooms').doc(widget.room.id)
+          .collection('participants').doc(state.me.uid).get();
+      final roomAllowsCamera = roomSnapshot.data()?['videoChat'] == true;
+      final userAllowsCamera = participantSnapshot.data()?['cameraAllowed'] == true;
+      if (next && (!roomAllowsCamera || !userAllowsCamera)) {
+        if (mounted) customSnackbar(
+          'Kamera izni gerekli',
+          'Oda kamerası açık olmalı ve oda sahibi veya moderatör sana kamera izni vermeli.',
+          LogType.warning,
+        );
+        return;
+      }
       await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(next);
       await FirebaseFirestore.instance
           .collection('rooms')
@@ -730,13 +745,22 @@ class _FooterState extends ConsumerState<_Footer> {
                   child: Text('Oda kontrolü sende · Katılımcıları susturabilirsin'),
                 ),
               if (roomData?['videoChat'] == true)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OutlinedButton.icon(
-                    onPressed: _toggleCamera,
-                    icon: Icon(_cameraEnabled ? Icons.videocam : Icons.videocam_off),
-                    label: Text(_cameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç'),
-                  ),
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('rooms').doc(room.id)
+                      .collection('participants').doc(state.me.uid).snapshots(),
+                  builder: (context, participantSnapshot) {
+                    final cameraAllowed = participantSnapshot.data?.data()?['cameraAllowed'] == true;
+                    if (!cameraAllowed) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OutlinedButton.icon(
+                        onPressed: _toggleCamera,
+                        icon: Icon(_cameraEnabled ? Icons.videocam : Icons.videocam_off),
+                        label: Text(_cameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç'),
+                      ),
+                    );
+                  },
                 ),
               SessionControlBar(
                 controls: [
