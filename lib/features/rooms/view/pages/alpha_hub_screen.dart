@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
@@ -24,6 +26,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   late int _mainTab;
   int _groupTab = 0;
   bool _seeding = false;
+  bool _creatingQuickRoom = false;
   String? _seedError;
 
   @override
@@ -50,6 +53,34 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
       if (mounted) setState(() => _seedError = error.toString());
     } finally {
       if (mounted) setState(() => _seeding = false);
+    }
+  }
+
+  Future<void> _createQuickRoom() async {
+    if (_creatingQuickRoom) return;
+    setState(() => _creatingQuickRoom = true);
+    try {
+      final capacity = math.Random.secure().nextBool() ? 3 : 4;
+      final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
+        name: 'ALPHA Hızlı Sohbet',
+        description: '$capacity kişilik rastgele sesli sohbet odası',
+        tags: const ['Hızlı Sohbet', 'ALPHA'],
+        requestedCapacity: capacity,
+        roomType: 'standard',
+        category: 'Hızlı Sohbet',
+        roomColor: '8B43E8',
+      );
+      if (mounted) await openRoomSheet(context, room);
+    } catch (error) {
+      if (mounted) {
+        customSnackbar(
+          'Oda oluşturulamadı',
+          'Hızlı oda sunucusuna bağlanılamadı. Biraz sonra tekrar dene. ($error)',
+          LogType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _creatingQuickRoom = false);
     }
   }
 
@@ -368,8 +399,18 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
           ),
         ]),
       ),
-      floatingActionButton: _mainTab == 0 && _groupTab == 1
-          ? FloatingActionButton(onPressed: _createPrivateRoom, backgroundColor: const Color(0xFF8B43E8), child: const Icon(Icons.add, color: Colors.white, size: 34))
+      floatingActionButton: _mainTab == 0
+          ? FloatingActionButton.extended(
+              onPressed: _creatingQuickRoom
+                  ? null
+                  : (_groupTab == 0 ? _createQuickRoom : _createPrivateRoom),
+              backgroundColor: const Color(0xFF8B43E8),
+              foregroundColor: Colors.white,
+              icon: _creatingQuickRoom
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Icon(_groupTab == 0 ? Icons.graphic_eq_rounded : Icons.add),
+              label: Text(_groupTab == 0 ? 'Hızlı oda oluştur' : 'Özel oda oluştur'),
+            )
           : null,
     );
   }
