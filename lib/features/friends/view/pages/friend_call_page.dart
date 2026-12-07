@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/model/friend_call_model.dart';
@@ -38,6 +40,57 @@ class _FriendCallPageState extends ConsumerState<FriendCallPage> {
     super.dispose();
   }
 
+  Future<void> _sendGold(FriendCallModel call) async {
+    final controller = TextEditingController(text: '10');
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Aramada Gold gönder'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: 'Gönderilecek Gold',
+            prefixIcon: Icon(Icons.monetization_on_rounded),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text);
+              if (value != null && value > 0 && value <= 100000) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Gönder'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount == null || !mounted) return;
+    try {
+      await ref.read(firebaseFunctionsProvider).httpsCallable('sendGoldDuringCall').call({
+        'callId': call.docId,
+        'amount': amount,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$amount Gold gönderildi.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gold gönderilemedi: $error')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final callState = ref.watch(friendCallCoordinatorProvider);
@@ -75,6 +128,14 @@ class _FriendCallPageState extends ConsumerState<FriendCallPage> {
                 ),
                 Expanded(
                   child: _CallStage(remote: sides.remote, local: sides.local),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: OutlinedButton.icon(
+                    onPressed: call.callStatus.name == 'connected' ? () => _sendGold(call) : null,
+                    icon: const Icon(Icons.monetization_on_rounded),
+                    label: const Text('Gold Gönder'),
+                  ),
                 ),
                 Center(
                   child: SessionControlBar(
