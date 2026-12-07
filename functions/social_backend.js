@@ -1392,6 +1392,42 @@ exports.toggleShortVideoLike = onCall(async (request) => {
   return { liked, likeCount };
 });
 
+exports.toggleShortVideoSave = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const postRef = db.collection('videoPosts').doc(postId);
+  const savedRef = db.collection('users').doc(uid).collection('savedVideos').doc(postId);
+  let saved = false;
+  await db.runTransaction(async (tx) => {
+    const [post, existing] = await Promise.all([tx.get(postRef), tx.get(savedRef)]);
+    if (!post.exists || post.data().status !== 'published') throw new HttpsError('not-found', 'Video bulunamadı.');
+    if (existing.exists) tx.delete(savedRef);
+    else {
+      tx.create(savedRef, { postId, uid, authorUid: post.data().uid || '', savedAt: FieldValue.serverTimestamp() });
+      saved = true;
+    }
+  });
+  return { saved };
+});
+
+exports.addShortVideoComment = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const text = required(request.data?.text, 'text', 300).trim();
+  if (!text) throw new HttpsError('invalid-argument', 'Yorum boş olamaz.');
+  const postRef = db.collection('videoPosts').doc(postId);
+  const [post, profile] = await Promise.all([postRef.get(), user(uid).get()]);
+  if (!post.exists || post.data().status !== 'published') throw new HttpsError('not-found', 'Video bulunamadı.');
+  if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+  const p = profile.data() || {};
+  const commentRef = postRef.collection('comments').doc();
+  await commentRef.create({
+    uid, authorName: p.displayName || p.name || 'ALPHA kullanıcısı',
+    username: p.username || '', text, createdAt: FieldValue.serverTimestamp(),
+  });
+  return { commentId: commentRef.id };
+});
+
 exports.recordShortVideoView = onCall(async (request) => {
   const uid = uidOf(request);
   const postId = required(request.data?.postId, 'postId', 150);
