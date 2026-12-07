@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
+import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/social/data/firebase_purchase_service.dart';
 import 'package:resonate/features/social/data/firebase_social_repository.dart';
 
@@ -14,9 +17,9 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   late Future<List<Map<String, dynamic>>> gifts;
   late Future<ProductDetailsResponse> products;
   static const packs = <(String, String, IconData)>[
-    ('alpha_gold_100', '100 Gold', Icons.monetization_on),
-    ('alpha_gold_500', '500 Gold', Icons.monetization_on),
-    ('alpha_gold_1200', '1.200 Gold', Icons.monetization_on),
+    ('alpha_gold_100', '100 Altın', Icons.monetization_on),
+    ('alpha_gold_500', '500 Altın', Icons.monetization_on),
+    ('alpha_gold_1200', '1.200 Altın', Icons.monetization_on),
     ('alpha_crystal_50', '50 Kristal', Icons.diamond),
     ('alpha_crystal_250', '250 Kristal', Icons.diamond),
     ('alpha_plus_monthly', 'Plus Aylık', Icons.workspace_premium),
@@ -43,22 +46,95 @@ class _WalletStorePageState extends ConsumerState<WalletStorePage> {
   }
 
   Future<void> sendGift(Map<String, dynamic> gift) async {
-    final uidController = TextEditingController();
-    final uid = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
-      title: Text((gift['emoji'] ?? '🎁').toString() + ' ' + (gift['name'] ?? 'Hediye').toString()),
-      content: TextField(controller: uidController, decoration: const InputDecoration(labelText: 'Alıcının Firebase UID bilgisi')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Vazgeç')),
-        ElevatedButton(onPressed: () => Navigator.pop(dialogContext, uidController.text.trim()), child: const Text('Gönder')),
-      ],
-    ));
-    uidController.dispose();
-    if (uid == null || uid.isEmpty) return;
+    final uid = ref.read(requireUserProvider).uid;
+    final firestore = ref.read(firestoreProvider);
+    final recipient = await showDialog<(String, String, String)>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${gift['emoji'] ?? '🎁'} ${gift['name'] ?? 'Hediye'}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 360,
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: firestore.collection('friendRequests')
+                .where('users', arrayContains: uid)
+                .where('status', isEqualTo: 'accepted')
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(child: Text('Arkadaş listesi yüklenemedi.'));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final friends = snapshot.data!.docs;
+              if (friends.isEmpty) {
+                return const Center(
+                  child: Text('Hediye göndermek için önce bir arkadaş eklemelisin.',
+                    textAlign: TextAlign.center),
+                );
+              }
+              return ListView.separated(
+                itemCount: friends.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final data = friends[index].data();
+                  final sender = data['senderId'] == uid;
+                  final friendUid = sender ? data['recieverId'] as String? : data['senderId'] as String?;
+                  final name = (sender ? data['recieverName'] : data['senderName']) as String? ?? 'Arkadaş';
+                  final photo = (sender ? data['recieverProfileImgUrl'] : data['senderProfileImgUrl']) as String? ?? '';
+                  if (friendUid == null || friendUid.isEmpty) {
+                    return const ListTile(title: Text('Kullanıcı bilgisi bulunamadı'));
+                  }
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundImage: photo.isEmpty ? null : NetworkImage(photo),
+                      child: photo.isEmpty ? const Icon(Icons.person_rounded) : null,
+                    ),
+                    title: Text(name),
+                    subtitle: const Text('Hediye göndermek için dokun'),
+                    onTap: () => Navigator.pop(dialogContext, (friendUid, name, photo)),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Vazgeç'),
+          ),
+        ],
+      ),
+    );
+    if (recipient == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hediye gönderilsin mi?'),
+        content: Text('${recipient.$2} kullanıcısına ${gift['name'] ?? 'hediye'} gönderilecek.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Gönder')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     try {
-      await ref.read(firebaseSocialRepositoryProvider).sendGift(receiverUid: uid, giftId: gift['id'] as String);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hediye gönderildi.')));
+      await ref.read(firebaseSocialRepositoryProvider).sendGift(
+        receiverUid: recipient.$1,
+        giftId: gift['id'] as String,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${recipient.$2} kullanıcısına hediye gönderildi.')),
+        );
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     }
   }
 
