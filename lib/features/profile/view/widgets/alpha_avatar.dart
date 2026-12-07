@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AlphaAvatarDefinition {
-  const AlphaAvatarDefinition(this.id, this.name, this.emoji, this.colors);
+  const AlphaAvatarDefinition(this.id, this.name, this.emoji, this.colors, {this.imageUrl});
   final String id;
   final String name;
   final String emoji;
-  final List<Color> colors;
+  final List<Color> colors;\n  final String? imageUrl;
 }
 
 const alphaAvatars = <AlphaAvatarDefinition>[
@@ -67,7 +67,9 @@ class AlphaAvatar extends StatelessWidget {
         boxShadow: [BoxShadow(color: avatar.colors.last.withValues(alpha: .32), blurRadius: size * .22, offset: Offset(0, size * .07))],
       ),
       alignment: Alignment.center,
-      child: Text(avatar.emoji, style: TextStyle(fontSize: size * .56, height: 1.1)),
+      child: avatar.imageUrl != null
+          ? ClipOval(child: Image.network(avatar.imageUrl!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.person_rounded, size: size * .55, color: Colors.white)))
+          : Text(avatar.emoji, style: TextStyle(fontSize: size * .56, height: 1.1)),
     );
   }
 }
