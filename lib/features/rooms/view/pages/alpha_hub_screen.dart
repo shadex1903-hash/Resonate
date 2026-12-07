@@ -249,6 +249,7 @@ class _RoomPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final firestore = FirebaseFirestore.instance;
     final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
     final count = (data['participantCount'] as num?)?.toInt() ?? 0;
     final color = Color(int.tryParse('FF${data['roomColor'] ?? '5B2DA8'}', radix: 16) ?? 0xFF5B2DA8);
