@@ -51,6 +51,15 @@ service cloud.firestore {
       allow delete: if owns(uid);
     }
 
+    match /users/{uid}/pinnedFriends/{friendUid} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid) &&
+        friendUid != uid &&
+        request.resource.data.friendUid == friendUid &&
+        request.resource.data.keys().hasOnly(['friendUid', 'pinnedAt']);
+      allow delete: if owns(uid);
+    }
+
     match /usernames/{username} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
