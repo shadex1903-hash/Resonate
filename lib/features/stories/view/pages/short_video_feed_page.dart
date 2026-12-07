@@ -128,6 +128,62 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     }
   }
 
+  Future<void> _reportVideo(String postId) async {
+    const reasons = <String, String>{
+      'spam': 'Spam veya yanıltıcı içerik',
+      'harassment': 'Taciz veya zorbalık',
+      'nudity': 'Çıplaklık veya cinsel içerik',
+      'violence': 'Şiddet veya tehlikeli davranış',
+      'scam': 'Dolandırıcılık veya sahtecilik',
+      'other': 'Diğer',
+    };
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF122638),
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Text('Videoyu şikâyet et', style: TextStyle(
+                color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800,
+              )),
+            ),
+            for (final entry in reasons.entries)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined, color: _gold),
+                title: Text(entry.value, style: const TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(sheetContext, entry.key),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ref.read(firebaseFunctionsProvider)
+          .httpsCallable('reportShortVideo').call({
+        'postId': postId,
+        'reason': reason,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Şikâyetin alındı. İnceleme ekibimize iletildi.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().contains('already-exists')
+          ? 'Bu videoyu daha önce şikâyet ettin.'
+          : 'Şikâyet gönderilemedi. Lütfen tekrar dene.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   void _openCreator(Map<String, dynamic> data) {
     final uid = data['uid'] as String? ?? '';
     if (uid.isEmpty) return;
@@ -330,6 +386,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                       onLike: () => _toggleLike(doc.id),
                       onComments: () => _openComments(doc.id),
                       onSave: () => _toggleSave(doc.id),
+                      onReport: () => _reportVideo(doc.id),
                       isSaved: _savedPostIds.contains(doc.id),
                       onOpenCreator: () => _openCreator(data),
                     );
@@ -396,13 +453,13 @@ class _StoryBubble extends StatelessWidget {
 }
 
 class _VideoPostCard extends StatelessWidget {
-  const _VideoPostCard({required this.data, required this.controller, required this.errorMessage, required this.onRetryVideo, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike, required this.onComments, required this.onSave, required this.isSaved, required this.onOpenCreator});
+  const _VideoPostCard({required this.data, required this.controller, required this.errorMessage, required this.onRetryVideo, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike, required this.onComments, required this.onSave, required this.onReport, required this.isSaved, required this.onOpenCreator});
   final Map<String, dynamic> data;
   final VideoPlayerController? controller;
   final String? errorMessage;
   final VoidCallback onRetryVideo;
   final bool muted;
-  final VoidCallback onTogglePlayback, onToggleMute, onLike, onComments, onSave, onOpenCreator;
+  final VoidCallback onTogglePlayback, onToggleMute, onLike, onComments, onSave, onReport, onOpenCreator;
   final bool isSaved;
 
   @override
@@ -424,6 +481,8 @@ class _VideoPostCard extends StatelessWidget {
           _Action(icon: Icons.mode_comment_outlined, label: 'Yorumlar', onTap: onComments),
           const SizedBox(height: 18),
           _Action(icon: isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: isSaved ? 'Kaydedildi' : 'Kaydet', onTap: onSave, color: isSaved ? _gold : Colors.white),
+          const SizedBox(height: 18),
+          _Action(icon: Icons.flag_outlined, label: 'Şikâyet et', onTap: onReport, color: Colors.white70),
           const SizedBox(height: 20),
           _Action(icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, label: 'Ses', onTap: onToggleMute),
           const SizedBox(height: 20),

@@ -242,6 +242,10 @@ service cloud.firestore {
       }
     }
 
+    match /videoPosts/{postId}/reports/{reporterUid} {
+      allow read, create, update, delete: if false;
+    }
+
     match /users/{uid}/savedVideos/{postId} {
       allow read: if owns(uid);
       allow create, update, delete: if false;

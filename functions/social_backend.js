@@ -1460,6 +1460,48 @@ exports.recordShortVideoView = onCall(async (request) => {
   return { counted };
 });
 
+exports.reportShortVideo = onCall(async (request) => {
+  const uid = uidOf(request);
+  const postId = required(request.data?.postId, 'postId', 150);
+  const reason = request.data?.reason;
+  const allowedReasons = ['spam', 'harassment', 'nudity', 'violence', 'scam', 'other'];
+  if (!allowedReasons.includes(reason)) {
+    throw new HttpsError('invalid-argument', 'Geçersiz şikâyet nedeni.');
+  }
+  const postRef = db.collection('videoPosts').doc(postId);
+  const reportRef = postRef.collection('reports').doc(uid);
+  let reportCount = 0;
+  await db.runTransaction(async (tx) => {
+    const [post, existing] = await Promise.all([
+      tx.get(postRef),
+      tx.get(reportRef),
+    ]);
+    if (!post.exists || post.data().status !== 'published') {
+      throw new HttpsError('not-found', 'Video bulunamadı.');
+    }
+    if (post.data().uid === uid) {
+      throw new HttpsError('failed-precondition', 'Kendi videonu şikâyet edemezsin.');
+    }
+    if (existing.exists) {
+      throw new HttpsError('already-exists', 'Bu videoyu zaten şikâyet ettin.');
+    }
+    tx.create(reportRef, {
+      reporterUid: uid,
+      reason,
+      createdAt: FieldValue.serverTimestamp(),
+      status: 'pending',
+    });
+    reportCount = Number(post.data().reportCount || 0) + 1;
+    const update = {
+      reportCount,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (reportCount >= 5) update.moderationStatus = 'review';
+    tx.update(postRef, update);
+  });
+  return { reported: true, reportCount };
+});
+
 exports.publishSocialStory = onCall(async (request) => {
   const uid = uidOf(request);
   const data = request.data || {};
