@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
+import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 import 'package:resonate/features/activity_status/data/my_activity_status.dart';
 import 'package:resonate/features/activity_status/view/widgets/activity_dot.dart';
 import 'package:resonate/features/theme/viewmodel/theme_notifier.dart';
@@ -39,6 +40,7 @@ Widget profileAvatar(BuildContext context) {
                 builder: (context, ref, _) {
                   final user = ref.watch(currentUserProvider);
                   final url = user?.profileImageUrl;
+                  final avatarId = user == null ? null : ref.watch(userAvatarIdProvider(user.uid)).value;
                   final placeholderUrl =
                       ref.watch(userProfileImagePlaceholderUrlProvider);
                   final status = ref.watch(myActivityStatusProvider);
@@ -51,9 +53,14 @@ Widget profileAvatar(BuildContext context) {
                           radius: UiSizes.size_20,
                           onBackgroundImageError: (exception, stackTrace) =>
                               const Icon(Icons.person_outline),
-                          backgroundImage: (url == null || url.isEmpty)
-                              ? NetworkImage(placeholderUrl)
-                              : NetworkImage(url),
+                          backgroundImage: avatarId != null
+                              ? null
+                              : (url == null || url.isEmpty)
+                                  ? NetworkImage(placeholderUrl)
+                                  : NetworkImage(url),
+                          child: avatarId == null
+                              ? null
+                              : AlphaAvatar(avatarId: avatarId, size: UiSizes.size_40),
                         ),
                         Positioned(
                           right: 0,
