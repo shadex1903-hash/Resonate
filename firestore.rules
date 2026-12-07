@@ -236,6 +236,15 @@ service cloud.firestore {
         allow read: if owns(uid);
         allow write: if false;
       }
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /users/{uid}/savedVideos/{postId} {
+      allow read: if owns(uid);
+      allow create, update, delete: if false;
     }
 
     match /socialStories/{storyId} {
