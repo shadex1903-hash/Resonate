@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:resonate/features/achievements/view/widgets/badge_mark.dart';
 import 'package:resonate/features/achievements/view/widgets/badge_pill.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
+import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 import 'package:resonate/features/profile/data/user_profile_summaries.dart';
 import 'package:resonate/features/theme/viewmodel/theme_notifier.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -169,6 +170,7 @@ class _GlowAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final best = bestAvatarUrl(ref, uid: uid, stored: avatarUrl);
+    final avatarId = ref.watch(userAvatarIdProvider(uid)).value;
     final url = best.isEmpty
         ? ref.watch(userProfileImagePlaceholderUrlProvider)
         : best;
@@ -190,11 +192,13 @@ class _GlowAvatar extends ConsumerWidget {
           child: CircleAvatar(
             radius: radius,
             backgroundColor: scheme.primary,
-            child: CircleAvatar(
-              radius: radius - UiSizes.size_8 / 2,
-              backgroundColor: scheme.surfaceContainerHighest,
-              foregroundImage: NetworkImage(url),
-            ),
+            child: avatarId != null
+                ? AlphaAvatar(avatarId: avatarId, size: (radius - UiSizes.size_8 / 2) * 2)
+                : CircleAvatar(
+                    radius: radius - UiSizes.size_8 / 2,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    foregroundImage: NetworkImage(url),
+                  ),
           ),
         ),
         Positioned(
