@@ -513,43 +513,7 @@ exports.boostPrivateRoom = onCall(async (request) => {
   return { boosted: true, crystalsSpent: cost, boostExpiresAt: boostUntil.toMillis() };
 });
 
-exports.toggleFavoriteRoom = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Giriş yapmalısın.');
-  const uid = request.auth.uid;
-  const roomId = request.data?.roomId;
-  if (typeof roomId !== 'string' || !roomId.trim() || roomId.length > 150) {
-    throw new HttpsError('invalid-argument', 'Geçersiz oda kimliği.');
-  }
-  const roomRef = db.collection('rooms').doc(roomId);
-  const favoriteRef = db.collection('users').doc(uid).collection('favoriteRooms').doc(roomId);
-  let favorite = false;
-  let favoriteCount = 0;
-  await db.runTransaction(async (tx) => {
-    const [room, existing] = await Promise.all([tx.get(roomRef), tx.get(favoriteRef)]);
-    if (!room.exists || room.data().status !== 'live') {
-      throw new HttpsError('not-found', 'Aktif oda bulunamadı.');
-    }
-    favoriteCount = Math.max(0, Number(room.data().favoriteCount || 0));
-    if (existing.exists) {
-      tx.delete(favoriteRef);
-      favoriteCount = Math.max(0, favoriteCount - 1);
-    } else {
-      tx.create(favoriteRef, {
-        roomId,
-        uid,
-        roomName: String(room.data().name || 'ALPHA Odası').slice(0, 80),
-        createdAt: FieldValue.serverTimestamp(),
-      });
-      favoriteCount += 1;
-      favorite = true;
-    }
-    tx.update(roomRef, {
-      favoriteCount,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-  });
-  return { favorite, favoriteCount };
-});
+
 
 exports.deleteLiveKitRoom = onCall({
   secrets: [livekitUrlSecret, livekitApiKeySecret, livekitApiSecretSecret],
