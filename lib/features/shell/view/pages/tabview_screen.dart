@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
-import 'package:resonate/features/friends/view/pages/friends_page.dart';
 import 'package:resonate/features/friends/view/pages/direct_messages_page.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
