@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:resonate/utils/dev_log.dart';
 
 import 'package:flutter/material.dart';
@@ -9,7 +11,7 @@ import 'package:resonate/core/providers/get_storage_provider.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
 import 'package:resonate/features/friends/view/pages/direct_messages_page.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
-import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
+import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
 import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
@@ -55,7 +57,8 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
   }
 
 
-  Future<void> _createStandardRoom() async {
+  Future<void> _createQuickVoiceRoom() async {
+    if (_isRoomCreating) return;
     final user = ref.read(currentUserProvider);
     if (user == null) return;
     if (!user.isEmailVerified) {
@@ -73,7 +76,32 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
       );
       return;
     }
-    ref.read(tabViewProvider.notifier).setIndex(2);
+
+    setState(() => _isRoomCreating = true);
+    try {
+      final capacity = math.Random.secure().nextBool() ? 3 : 4;
+      final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
+        name: 'ALPHA Hızlı Sohbet',
+        description: '$capacity kişilik rastgele sesli sohbet odası',
+        tags: const ['Hızlı Sohbet', 'ALPHA'],
+        requestedCapacity: capacity,
+        roomType: 'standard',
+        category: 'Hızlı Sohbet',
+        roomColor: '8B43E8',
+      );
+      if (!mounted) return;
+      await openRoomSheet(context, room);
+    } catch (error) {
+      if (mounted) {
+        customSnackbar(
+          'Hızlı oda oluşturulamadı',
+          'Oda sunucusuna bağlanılamadı. Biraz sonra tekrar dene. ($error)',
+          LogType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isRoomCreating = false);
+    }
   }
 
   Future<void> _onDonePressed(BuildContext context) async {
@@ -137,8 +165,8 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     children: [
                       SpeedDialChild(
                         child: const Icon(Icons.multitrack_audio),
-                        label: 'Sesli oda oluştur',
-                        onTap: _createStandardRoom,
+                        label: '3 veya 4 kişilik hızlı oda oluştur',
+                        onTap: _createQuickVoiceRoom,
                       ),
                     ],
                   )
