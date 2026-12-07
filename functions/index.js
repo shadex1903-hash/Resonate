@@ -244,6 +244,8 @@ exports.createLiveKitRoom = onCall({
         isSpeaker: true,
         isMicOn: false,
         hasRequestedToBeSpeaker: false,
+        cameraAllowed: videoChat,
+        cameraEnabled: false,
         timeRemainingSeconds: hostSeconds,
         speakerExpiresAt: hostExpiresAt,
         joinedAt: FieldValue.serverTimestamp(),
@@ -434,6 +436,45 @@ exports.updateRoomCapacity = onCall(async (request) => {
   return { roomId, capacity };
 });
 
+exports.setRoomParticipantCameraPermission = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const actorUid = request.auth.uid;
+  const { roomId, targetUid, allowed } = request.data || {};
+  if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
+      typeof targetUid !== 'string' || !targetUid || targetUid.length > 128 ||
+      typeof allowed !== 'boolean' || targetUid === actorUid) {
+    throw new HttpsError('invalid-argument', 'Geçersiz kamera izni isteği.');
+  }
+  const roomRef = db.collection('rooms').doc(roomId);
+  const actorRef = roomRef.collection('participants').doc(actorUid);
+  const targetRef = roomRef.collection('participants').doc(targetUid);
+  await db.runTransaction(async (tx) => {
+    const [room, actor, target] = await Promise.all([
+      tx.get(roomRef), tx.get(actorRef), tx.get(targetRef),
+    ]);
+    if (!room.exists || room.data().status !== 'live' || !actor.exists || !target.exists) {
+      throw new HttpsError('not-found', 'Oda veya katılımcı bulunamadı.');
+    }
+    const roomData = room.data();
+    const actorData = actor.data();
+    const targetData = target.data();
+    const isOwner = roomData.ownerUid === actorUid;
+    const isModerator = actorData.isModerator === true || actorData.isAdmin === true;
+    if (!isOwner && !isModerator) {
+      throw new HttpsError('permission-denied', 'Kamera iznini yalnızca oda sahibi veya moderatör verebilir.');
+    }
+    if (!isOwner && (targetData.isAdmin === true || targetData.isModerator === true)) {
+      throw new HttpsError('permission-denied', 'Moderatörler diğer moderatörlerin kamera izinlerini değiştiremez.');
+    }
+    tx.update(targetRef, {
+      cameraAllowed: allowed,
+      ...(allowed ? {} : { cameraEnabled: false }),
+      cameraPermissionUpdatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { roomId, targetUid, allowed };
+});
+
 exports.updatePrivateRoomSettings = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
   const uid = request.auth.uid;
@@ -462,6 +503,17 @@ exports.updatePrivateRoomSettings = onCall(async (request) => {
       videoChat,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    if (!videoChat) {
+      const participants = await tx.get(roomRef.collection('participants'));
+      participants.docs.forEach((participant) => {
+        if (participant.data().cameraEnabled === true) {
+          tx.update(participant.ref, {
+            cameraEnabled: false,
+            cameraUpdatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
+    }
   });
   return { updated: true };
 });
