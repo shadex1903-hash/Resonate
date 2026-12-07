@@ -94,16 +94,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     }
   }
 
-  InputDecoration _decoration() => InputDecoration(
-    filled: true, fillColor: const Color(0xFFF0F7FA),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-  );
-
-  Widget _field(TextEditingController controller, String hint, {int maxLines = 1}) => TextField(
-    controller: controller, maxLines: maxLines,
-    style: const TextStyle(color: Color(0xFF172F42)),
-    decoration: _decoration().copyWith(hintText: hint, hintStyle: const TextStyle(color: Color(0xFF8296A4))),
-  );
 
   @override
   Widget build(BuildContext context) {
