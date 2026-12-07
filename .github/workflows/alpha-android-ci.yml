@@ -70,6 +70,17 @@ jobs:
       - name: Build release QA APK
         run: flutter build apk --release
 
+      - name: Build Android App Bundle (QA signing)
+        run: flutter build appbundle --release
+
+      - name: Upload Android App Bundle (QA signing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALPHA-play-bundle-qa
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload release QA APK
         uses: actions/upload-artifact@v4
         with:
