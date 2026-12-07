@@ -169,9 +169,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       imageUrl = widget.creator!.profileImageUrl;
     } else {
       final ownImageUrl = authUser.profileImageUrl;
-      imageUrl = (ownImageUrl == null || ownImageUrl.isEmpty)
-          ? ref.watch(userProfileImagePlaceholderUrlProvider)
-          : ownImageUrl;
+      imageUrl = (ownImageUrl == null || ownImageUrl.isEmpty) ? null : ownImageUrl;
     }
 
     final status = _isCreator
