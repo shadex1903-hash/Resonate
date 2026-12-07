@@ -193,6 +193,11 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   return ((b.data()['boostCount'] as num?)?.toInt() ?? 0)
                       .compareTo((a.data()['boostCount'] as num?)?.toInt() ?? 0);
                 });
+                final boostedRooms = rooms.where((doc) {
+                  final expiry = doc.data()['boostExpiresAt'] as Timestamp?;
+                  return expiry != null && expiry.toDate().isAfter(DateTime.now());
+                }).toList();
+                final topBoostedRoomId = boostedRooms.isEmpty ? null : boostedRooms.first.id;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
@@ -218,6 +223,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     for (final doc in rooms) _RoomPreviewCard(
                       id: doc.id,
                       data: doc.data(),
+                      isTopBoosted: doc.id == topBoostedRoomId,
                       onJoin: () => _join(doc.id),
                     ),
                   ],
@@ -235,9 +241,10 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
 }
 
 class _RoomPreviewCard extends StatelessWidget {
-  const _RoomPreviewCard({required this.id, required this.data, required this.onJoin});
+  const _RoomPreviewCard({required this.id, required this.data, required this.isTopBoosted, required this.onJoin});
   final String id;
   final Map<String, dynamic> data;
+  final bool isTopBoosted;
   final VoidCallback onJoin;
 
   @override
@@ -255,7 +262,40 @@ class _RoomPreviewCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (isBoosted) ...[
-            Row(children: const [Icon(Icons.auto_awesome, color: Color(0xFFFFD76A), size: 17), SizedBox(width: 6), Text('ÖNE ÇIKARILAN ODA', style: TextStyle(color: Color(0xFFFFE7A3), fontWeight: FontWeight.w900, letterSpacing: 1))]),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isTopBoosted
+                      ? const [Color(0xFFB9F2FF), Color(0xFF8B5CF6), Color(0xFFFFD76A)]
+                      : const [Color(0xFF604A88), Color(0xFF342B58)],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isTopBoosted ? const Color(0xFFFFE7A3) : Colors.white24,
+                  width: isTopBoosted ? 1.5 : 1,
+                ),
+                boxShadow: isTopBoosted
+                    ? [BoxShadow(color: const Color(0xFF9B5CFF).withValues(alpha: .42), blurRadius: 16)]
+                    : null,
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(
+                  isTopBoosted ? Icons.diamond_rounded : Icons.auto_awesome,
+                  color: Colors.white,
+                  size: 17,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isTopBoosted ? 'KRİSTAL LİDERİ  #1' : 'ÖNE ÇIKARILAN ODA',
+                  style: TextStyle(
+                    color: isTopBoosted ? Colors.white : const Color(0xFFFFE7A3),
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .7,
+                  ),
+                ),
+              ]),
+            ),
             const SizedBox(height: 8),
           ],
           Row(children: [
@@ -294,7 +334,38 @@ class _RoomPreviewCard extends StatelessWidget {
                   CircleAvatar(radius: 17, backgroundColor: Colors.black38, child: Text('+${members.length - 5}', style: const TextStyle(color: Colors.white, fontSize: 11))),
                 const Spacer(),
                 if (data['videoChat'] == true)
-                  const Icon(Icons.videocam, color: Colors.white, size: 19),
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: firestore
+                        .collection('rooms')
+                        .doc(id)
+                        .collection('participants')
+                        .where('cameraEnabled', isEqualTo: true)
+                        .limit(1)
+                        .snapshots(),
+                    builder: (context, cameraSnapshot) {
+                      final cameraActive = cameraSnapshot.data?.docs.isNotEmpty == true;
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          const Icon(Icons.videocam_rounded, color: Colors.white, size: 20),
+                          if (cameraActive)
+                            Positioned(
+                              right: -3,
+                              top: -3,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF3B55),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      );
+                    },
+                  ),
                 if (data['isLocked'] == true)
                   const Padding(padding: EdgeInsets.only(left: 7), child: Icon(Icons.lock, color: Colors.white, size: 17)),
               ]);
