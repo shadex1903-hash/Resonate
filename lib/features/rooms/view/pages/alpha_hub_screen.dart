@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
@@ -44,16 +45,13 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     if (_seeding) return;
     setState(() { _seeding = true; _seedError = null; });
     try {
-      await FirebaseFunctions.instance.httpsCallable('ensureAlphaRooms').call();
+      await ref.read(firebaseFunctionsProvider).httpsCallable('ensureAlphaRooms').call();
     } catch (error) {
       if (mounted) setState(() => _seedError = error.toString());
     } finally {
       if (mounted) setState(() => _seeding = false);
     }
   }
-
-  Stream<QuerySnapshot<Map<String, dynamic>>> get _roomStream =>
-      FirebaseFirestore.instance.collection('rooms').where('status', isEqualTo: 'live').snapshots();
 
   Future<void> _join(String id) async {
     try {
@@ -180,6 +178,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final firestore = ref.watch(firestoreProvider);
+    final roomStream = firestore.collection('rooms').where('status', isEqualTo: 'live').snapshots();
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9FB),
       body: SafeArea(
@@ -238,7 +238,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
           ],
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _roomStream,
+              stream: roomStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) return Center(child: Text('Odalar yüklenemedi: ${snapshot.error}', style: const TextStyle(color: Colors.white70)));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -258,6 +258,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     for (final doc in rooms) _RoomPreviewCard(
                       id: doc.id,
                       data: doc.data(),
+                      firestore: firestore,
                       onJoin: () => _join(doc.id),
                     ),
                   ],
@@ -275,9 +276,10 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
 }
 
 class _RoomPreviewCard extends StatelessWidget {
-  const _RoomPreviewCard({required this.id, required this.data, required this.onJoin});
+  const _RoomPreviewCard({required this.id, required this.data, required this.firestore, required this.onJoin});
   final String id;
   final Map<String, dynamic> data;
+  final FirebaseFirestore firestore;
   final VoidCallback onJoin;
 
   @override
@@ -303,7 +305,7 @@ class _RoomPreviewCard extends StatelessWidget {
           Text(data['description'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 12),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
+            stream: firestore.collection('rooms').doc(id).collection('participants').limit(6).snapshots(),
             builder: (context, snapshot) {
               final members = snapshot.data?.docs ?? const [];
               return Row(children: [
@@ -311,7 +313,7 @@ class _RoomPreviewCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 5),
                     child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                      future: FirebaseFirestore.instance.collection('users').doc(member.id).get(),
+                      future: firestore.collection('users').doc(member.id).get(),
                       builder: (context, profile) {
                         final user = profile.data?.data();
                         final url = user?['profileImageUrl'] as String? ?? user?['photoUrl'] as String?;
