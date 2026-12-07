@@ -745,6 +745,14 @@ List<Override> authOverrides([
   AuthState state = const AuthState.unauthenticated(),
 ]) => [authRepositoryProvider.overrideWithValue(FakeAuthRepository(state))];
 
+// Isolate screens from Firebase's process-wide singleton in widget tests.
+List<Override> firebaseOverrides({FirebaseFirestore? firestore}) => [
+  firestoreProvider.overrideWithValue(firestore ?? FakeFirebaseFirestore()),
+  firebaseFunctionsProvider.overrideWithValue(_UnusedFirebaseFunctions()),
+  firebaseAuthProvider.overrideWithValue(_UnusedFirebaseAuth()),
+  firebaseStorageProvider.overrideWithValue(_UnusedFirebaseStorage()),
+];
+
 // Otherwise any badge widget builds the real repository and strands a timer.
 List<Override> achievementOverrides({
   UserStats myStats = UserStats.empty,
