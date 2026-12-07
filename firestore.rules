@@ -239,8 +239,7 @@ service cloud.firestore {
     }
 
     match /socialStories/{storyId} {
-      allow read: if signedIn() &&
-        resource.data.expiresAt > request.time;
+      allow read: if signedIn();
       allow create, update, delete: if false;
       match /views/{uid} {
         allow read: if owns(uid);
