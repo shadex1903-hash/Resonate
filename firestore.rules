@@ -150,7 +150,15 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'isMicOn', 'hasRequestedToBeSpeaker',
               'cameraEnabled', 'cameraUpdatedAt'
-            ])
+            ]) &&
+            (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cameraEnabled']) ||
+              (
+                get(/databases/$(database)/documents/rooms/$(roomId)).data.videoChat == true &&
+                resource.data.cameraAllowed == true &&
+                request.resource.data.cameraEnabled is bool
+              )
+            )
           );
         allow delete: if owns(uid) ||
           get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid;
