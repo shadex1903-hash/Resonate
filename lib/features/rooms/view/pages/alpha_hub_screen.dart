@@ -387,7 +387,7 @@ class _RoomPreviewCard extends StatelessWidget {
     final firestore = FirebaseFirestore.instance;
     final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
     final count = (data['participantCount'] as num?)?.toInt() ?? 0;
-    final base = Color(int.tryParse('FF\${data['roomColor'] ?? '6B35A8'}', radix: 16) ?? 0xFF6B35A8);
+    final base = Color(int.tryParse('FF${data['roomColor'] ?? '6B35A8'}', radix: 16) ?? 0xFF6B35A8);
     final isAlpha = data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
     final expiry = data['boostExpiresAt'] as Timestamp?;
     final boosted = expiry != null && expiry.toDate().isAfter(DateTime.now());
@@ -428,7 +428,7 @@ class _RoomPreviewCard extends StatelessWidget {
                       Icon(boosted ? Icons.auto_awesome : Icons.workspace_premium_rounded,
                           color: boosted ? const Color(0xFF321A42) : Colors.white, size: 13),
                       const SizedBox(width: 5),
-                      Text(boosted ? '\${boostCount > 0 ? boostCount : 1} BOOST' : 'ALPHA ODASI',
+                      Text(boosted ? '${boostCount > 0 ? boostCount : 1} BOOST' : 'ALPHA ODASI',
                           style: TextStyle(color: boosted ? const Color(0xFF321A42) : Colors.white,
                               fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .5)),
                     ]),
@@ -479,7 +479,7 @@ class _RoomPreviewCard extends StatelessWidget {
                         ),
                       if (members.length > 4)
                         CircleAvatar(radius: 16, backgroundColor: const Color(0xFF4B3066),
-                            child: Text('+\${members.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                            child: Text('+${members.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
                     ]);
                   },
                 ),
