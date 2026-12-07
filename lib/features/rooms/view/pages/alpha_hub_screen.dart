@@ -609,15 +609,34 @@ class _MiniGameButton extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(color: const Color(0xFF13283D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2C526B)), boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, 5))]),
-      child: Row(children: [
-        Icon(icon, color: Colors.amber, size: 28),
-        const SizedBox(width: 9),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      child: Container(
+      height: 126,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: title == 'Altın Çarkı'
+              ? const [Color(0xFFFFB13B), Color(0xFFE97824)]
+              : const [Color(0xFF18A7B8), Color(0xFF1769A8)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: .28)),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Row(children: [
+          Icon(icon, color: Colors.white, size: 30),
+          const Spacer(),
+          const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: Color(0xFFB7C9D8), fontSize: 11)),
-        ])),
+          Text(subtitle, style: const TextStyle(color: Colors.white, fontSize: 11)),
+        ]),
       ]),
+    ),
     ),
   );
 }
@@ -655,7 +674,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text('Altın Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
-      const Icon(Icons.casino, color: Colors.amber, size: 88),
+      const SizedBox(height: 230, width: 230, child: CustomPaint(painter: _AlphaWheelPainter())),
       const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
       if (_reward != null) Padding(
         padding: const EdgeInsets.only(top: 16),
@@ -779,4 +798,53 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
       ]),
     );
   }
+}
+
+
+class _AlphaWheelPainter extends CustomPainter {
+  const _AlphaWheelPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide * .46;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    const colors = [
+      Color(0xFFFF0B62), Color(0xFF8B16E8), Color(0xFFFF7900),
+      Color(0xFF176BEA), Color(0xFF9B5A16), Color(0xFFE5169A),
+      Color(0xFF20D94B), Color(0xFF858585), Color(0xFF13A9D8),
+    ];
+    final sweep = 2 * math.pi / colors.length;
+    final fill = Paint()..style = PaintingStyle.fill;
+    final border = Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0xFFE7F4FF);
+    for (var i = 0; i < colors.length; i++) {
+      fill.color = colors[i];
+      canvas.drawArc(rect, -math.pi / 2 + i * sweep, sweep, true, fill);
+      final angle = -math.pi / 2 + i * sweep;
+      final labelAngle = angle + sweep / 2;
+      final label = TextPainter(
+        text: TextSpan(text: ['10X','7X','7X','15X','6X','9X','8X','5X','3X'][i],
+          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black, blurRadius: 3)])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final labelRadius = radius * .66;
+      canvas.save();
+      canvas.translate(center.dx + math.cos(labelAngle) * labelRadius, center.dy + math.sin(labelAngle) * labelRadius);
+      canvas.rotate(labelAngle + math.pi / 2);
+      label.paint(canvas, Offset(-label.width / 2, -label.height / 2));
+      canvas.restore();
+    }
+    canvas.drawCircle(center, radius, border);
+    canvas.drawCircle(center, radius * .18, Paint()..color = const Color(0xFFFFD83D));
+    canvas.drawCircle(center, radius * .18, border);
+    final pointer = Path()
+      ..moveTo(center.dx, center.dy - radius - 9)
+      ..lineTo(center.dx - 17, center.dy - radius - 35)
+      ..lineTo(center.dx + 17, center.dy - radius - 35)
+      ..close();
+    canvas.drawPath(pointer, Paint()..color = const Color(0xFFFFD23F));
+  }
+
+  @override
+  bool shouldRepaint(covariant _AlphaWheelPainter oldDelegate) => false;
 }
