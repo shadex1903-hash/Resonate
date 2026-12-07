@@ -12,6 +12,7 @@ import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
 import 'package:resonate/features/friends/view/pages/direct_messages_page.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
+import 'package:resonate/features/rooms/view/pages/create_room_page.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
 import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
