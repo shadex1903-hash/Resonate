@@ -251,10 +251,7 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    match /users/{uid}/favoriteRooms/{roomId} {
-      allow read: if owns(uid);
-      allow create, update, delete: if false;
-    }
+
 
     match /socialStories/{storyId} {
       allow read: if signedIn();
