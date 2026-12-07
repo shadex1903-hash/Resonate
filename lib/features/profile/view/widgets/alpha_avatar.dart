@@ -7,7 +7,8 @@ class AlphaAvatarDefinition {
   final String id;
   final String name;
   final String emoji;
-  final List<Color> colors;\n  final String? imageUrl;
+  final List<Color> colors;
+  final String? imageUrl;
 }
 
 const alphaAvatars = <AlphaAvatarDefinition>[
