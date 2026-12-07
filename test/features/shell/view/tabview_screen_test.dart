@@ -175,7 +175,7 @@ void main() {
     expect(find.byType(CreateRoomPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(CreateRoomPage), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.byType(CreateRoomPage), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 }
