@@ -84,7 +84,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                   height: 150,
                   width: 150,
                   colorFilter: const ColorFilter.mode(
-                    Color(0xFF9147FF),
+                    Color(0xFF16B8EE),
                     BlendMode.srcIn,
                   ),
                 ),
@@ -92,7 +92,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                 const Text(
                   'ALPHA',
                   style: TextStyle(
-                    color: Color(0xFF9B55FF),
+                    color: Color(0xFF16B8EE),
                     fontSize: 34,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 5,

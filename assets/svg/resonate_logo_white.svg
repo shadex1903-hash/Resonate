@@ -1,7 +1,12 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="alpha" x1="20" y1="10" x2="155" y2="170" gradientUnits="userSpaceOnUse"><stop stop-color="#B45CFF"/><stop offset=".52" stop-color="#7138FF"/><stop offset="1" stop-color="#3920B8"/></linearGradient></defs>
-<path d="M90 18L18 150H52L90 78L128 150H162L90 18Z" fill="url(#alpha)"/>
-<path d="M23 111C49 66 127 53 158 84C176 102 155 130 119 144" stroke="#B45CFF" stroke-width="12" stroke-linecap="round"/>
-<path d="M20 111C44 130 83 132 112 119" stroke="#8C4BFF" stroke-width="8" stroke-linecap="round"/>
-<circle cx="153" cy="43" r="7" fill="#C58AFF"/>
+  <defs>
+    <linearGradient id="alphaMark" x1="34" y1="22" x2="145" y2="158" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42D8FF"/>
+      <stop offset="1" stop-color="#0799DE"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="90" cy="91" rx="72" ry="34" transform="rotate(-29 90 91)" stroke="#16B8EE" stroke-width="5" stroke-linecap="round" opacity=".82"/>
+  <path d="M90 18L27 153H53L90 75L127 153H153L90 18Z" fill="url(#alphaMark)"/>
+  <path d="M66 112H114" stroke="#071326" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="148" cy="35" r="7" fill="#42D8FF"/>
 </svg>

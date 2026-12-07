@@ -92,7 +92,7 @@ void main() {
       await pumpWelcome(tester);
 
       expect(find.text('ALPHA'), findsOneWidget);
-      expect(find.textContaining('Enter a world of limitless'), findsOneWidget);
+      expect(find.textContaining('Sesini duyur.'), findsOneWidget);
     });
 
     testWidgets('offers email, Google and Apple providers', (tester) async {
