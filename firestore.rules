@@ -148,7 +148,8 @@ service cloud.firestore {
           (
             owns(uid) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'isMicOn', 'hasRequestedToBeSpeaker'
+              'isMicOn', 'hasRequestedToBeSpeaker',
+              'cameraEnabled', 'cameraUpdatedAt'
             ])
           );
         allow delete: if owns(uid) ||
