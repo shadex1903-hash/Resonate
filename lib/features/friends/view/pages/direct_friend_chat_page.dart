@@ -70,6 +70,56 @@ class _DirectFriendChatPageState extends ConsumerState<DirectFriendChatPage> {
     }
   }
 
+  Future<void> _openStickerPicker() async {
+    const stickers = <String>[
+      '😂', '😍', '🥰', '😘', '❤️', '🔥',
+      '👏', '🎉', '🥳', '😎', '🤗', '😭',
+      '🤣', '💯', '👍', '👎', '🙏', '✨',
+      '🌹', '🎁', '💎', '🫶', '😴', '🤔',
+    ];
+    final sticker = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Çıkartmalar', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 14),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: stickers.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                ),
+                itemBuilder: (context, index) => InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.pop(sheetContext, stickers[index]),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(child: Text(stickers[index], style: const TextStyle(fontSize: 27))),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (sticker == null || !mounted) return;
+    _messageController.text = sticker;
+    await _sendMessage();
+  }
+
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     final chatId = _chatId;
@@ -195,7 +245,68 @@ class _DirectFriendChatPageState extends ConsumerState<DirectFriendChatPage> {
                                 ),
                                 child: Text(
                                   data['text'] as String? ?? '',
-                                  style: TextStyle(color: mine ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface),
+                                  style: TextStyle(
+                                    color: mine ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
+                                    fontSize: RegExp(r'^[\\p{Emoji}\\s]+
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(children: [
+              IconButton(
+                tooltip: 'Çıkartma gönder',
+                onPressed: _preparing || _error != null || _sending
+                    ? null
+                    : _openStickerPicker,
+                icon: const Icon(Icons.emoji_emotions_outlined),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _messageController,
+                  minLines: 1,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _sendMessage(),
+                  decoration: InputDecoration(
+                    hintText: 'Mesaj yaz...',
+                    counterText: '',
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _preparing || _error != null || _sending ? null : _sendMessage,
+                icon: _sending
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.send_rounded),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+, unicode: true)
+                                            .hasMatch(data['text'] as String? ?? '') &&
+                                        (data['text'] as String? ?? '').runes.length <= 4
+                                        ? 34
+                                        : 14,
+                                  ),
                                 ),
                               ),
                             );
@@ -209,6 +320,13 @@ class _DirectFriendChatPageState extends ConsumerState<DirectFriendChatPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Row(children: [
+              IconButton(
+                tooltip: 'Çıkartma gönder',
+                onPressed: _preparing || _error != null || _sending
+                    ? null
+                    : _openStickerPicker,
+                icon: const Icon(Icons.emoji_emotions_outlined),
+              ),
               Expanded(
                 child: TextField(
                   controller: _messageController,
