@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -47,7 +48,7 @@ const alphaAvatars = <AlphaAvatarDefinition>[
 ];
 
 final userAvatarIdProvider = StreamProvider.family<String?, String>((ref, uid) {
-  if (uid.isEmpty) return Stream.value(null);
+  if (uid.isEmpty || Firebase.apps.isEmpty) return Stream.value(null);
   return FirebaseFirestore.instance.collection('users').doc(uid).snapshots().map(
     (snapshot) => snapshot.data()?['avatarId'] as String?,
   );
