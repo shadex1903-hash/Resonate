@@ -49,11 +49,12 @@ class PairChatHubPage extends ConsumerWidget {
         title: const Text('Eşleşmeli Sohbet'),
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
+          child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              const SizedBox(height: 28),
+              const SizedBox(height: 12),
               const Text('Yeni biriyle tanışmaya hazır mısın?',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
@@ -61,23 +62,23 @@ class PairChatHubPage extends ConsumerWidget {
               const Text('Ortadaki telefona dokun ve rastgele bir kullanıcıyla eşleş.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFFB8C7E8), fontSize: 15)),
-              const Spacer(),
+              const SizedBox(height: 22),
               Center(
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () => _start(context, ref),
                   child: Container(
-                    width: 210, height: 210,
+                    width: 180, height: 180,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(colors: [Color(0xFF1E91FF), Color(0xFF7138FF)]),
                       boxShadow: [BoxShadow(color: theme.colorScheme.primary.withValues(alpha: .4), blurRadius: 35, spreadRadius: 8)],
                     ),
-                    child: const Icon(Icons.phone_iphone_rounded, color: Colors.white, size: 105),
+                    child: const Icon(Icons.phone_iphone_rounded, color: Colors.white, size: 90),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               const Text('Eşleşmek için dokun', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
               const Spacer(),
               Container(
@@ -113,6 +114,7 @@ class PairChatHubPage extends ConsumerWidget {
               const SizedBox(height: 12),
             ],
           ),
+        ),
         ),
       ),
     );
