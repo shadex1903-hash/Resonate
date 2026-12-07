@@ -14,7 +14,7 @@ import 'package:resonate/features/rooms/view/pages/room_page.dart';
 import 'package:resonate/features/settings/data/call_reliability.dart';
 import 'package:resonate/features/shell/view/pages/home_screen.dart';
 import 'package:resonate/features/shell/viewmodel/tabview_notifier.dart';
-import 'package:resonate/features/stories/view/pages/explore_page.dart';
+import 'package:resonate/features/stories/view/pages/short_video_feed_page.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
@@ -115,7 +115,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
             ? CreateRoomPage()
             : switch (_selectedBottomTab) {
                 0 => const HomeScreen(initialTab: 0),
-                1 => const ExplorePage(),
+                1 => const ShortVideoFeedPage(),
                 2 => const PairChatHubPage(),
                 3 => const HomeScreen(initialTab: 1),
                 4 => const FriendsPage(),
@@ -129,12 +129,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.check),
               )
-            : _selectedBottomTab == 1
-                ? FloatingActionButton(
-                    onPressed: () => context.push(RoutePaths.createStoryScreen),
-                    child: const Icon(Icons.add),
-                  )
-                : (_selectedBottomTab == 3)
+            : (_selectedBottomTab == 3)
                 ? SpeedDial(
                     icon: Icons.add,
                     activeIcon: Icons.close,
@@ -158,7 +153,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           unselectedFontSize: 11,
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.groups_rounded), label: 'Gruplar'),
-            BottomNavigationBarItem(icon: Icon(Icons.menu_rounded), label: 'Kanallar'),
+            BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline_rounded), label: 'Video'),
             BottomNavigationBarItem(icon: Icon(Icons.phone_iphone_rounded), label: 'Arama'),
             BottomNavigationBarItem(icon: Icon(Icons.graphic_eq_rounded), label: 'Odalar'),
             BottomNavigationBarItem(icon: Icon(Icons.mail_rounded), label: 'Mesajlar'),
