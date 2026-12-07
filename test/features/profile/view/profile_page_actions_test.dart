@@ -10,6 +10,7 @@ import 'package:resonate/features/friends/data/friends.dart';
 import 'package:resonate/features/friends/view/pages/friend_requests_page.dart';
 import 'package:resonate/features/friends/view/pages/friends_page.dart';
 import 'package:resonate/features/profile/data/repositories/profile_repository.dart';
+import 'package:resonate/features/profile/data/user_avatars.dart';
 import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/features/stories/data/repositories/stories_repository.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -75,6 +76,7 @@ void main() {
           FakeAuthRepository(AuthState.authenticated(me)),
         ),
         profileRepositoryProvider.overrideWithValue(repo),
+        userAvatarUrlProvider.overrideWith((ref, uid) async => null),
         storiesRepositoryProvider.overrideWithValue(FakeStoriesRepository()),
         friendsProvider.overrideWith(
           () => FakeFriendsNotifier(buildState: friendsState),
