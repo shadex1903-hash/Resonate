@@ -247,7 +247,10 @@ class _DirectFriendChatPageState extends ConsumerState<DirectFriendChatPage> {
                                   data['text'] as String? ?? '',
                                   style: TextStyle(
                                     color: mine ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-                                    fontSize: RegExp(r'^[\\p{Emoji}\\s]+
+                                                                        fontSize: (data['text'] as String? ?? '').runes.length <= 4 &&
+                                            (data['text'] as String? ?? '').runes.every((rune) => rune > 0x2000)
+                                        ? 34
+                                        : 14,
                               ),
                             );
                           },
