@@ -15,10 +15,10 @@ class SessionAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: const Color(0xFF10091D),
       elevation: 0,
       leading: IconButton(
-        icon: Icon(icon, size: UiSizes.size_30),
+        icon: Icon(icon, size: UiSizes.size_30, color: Colors.white),
         onPressed: onPressed ?? () => Navigator.of(context).pop(),
       ),
     );
