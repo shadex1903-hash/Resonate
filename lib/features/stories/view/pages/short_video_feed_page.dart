@@ -55,7 +55,11 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         return;
       }
       setState(() => _videoController = controller);
-      await ref.read(firebaseFunctionsProvider).httpsCallable('recordShortVideoView').call({'postId': postId});
+      try {
+        await ref.read(firebaseFunctionsProvider).httpsCallable('recordShortVideoView').call({'postId': postId});
+      } catch (_) {
+        // Playback must not depend on analytics being deployed or reachable.
+      }
     } catch (_) {
       await controller.dispose();
     } finally {
@@ -375,7 +379,11 @@ class _StoryViewerState extends ConsumerState<_StoryViewer> {
     _controller = null;
     if (!mounted || _index >= widget.items.length) return;
     final data = widget.items[_index].data();
-    ref.read(firebaseFunctionsProvider).httpsCallable('recordSocialStoryView').call({'storyId': widget.items[_index].id});
+    try {
+      await ref.read(firebaseFunctionsProvider).httpsCallable('recordSocialStoryView').call({'storyId': widget.items[_index].id});
+    } catch (_) {
+      // Story playback remains available if view tracking is temporarily unavailable.
+    }
     if (data['mediaType'] == 'video') {
       final controller = VideoPlayerController.networkUrl(Uri.parse(data['mediaUrl'] as String));
       try {
