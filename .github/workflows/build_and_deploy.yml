@@ -21,7 +21,7 @@ jobs:
       APK_PATH: build/app/outputs/flutter-apk/app-release.apk
       AAB_PATH: build/app/outputs/bundle/release/app-release.aab
       KEYSTORE_PATH: android/upload-keystore.jks
-      KEY_PROPS_PATH: android/key.properties
+      KEY_PROPS_PATH: android/app/key.properties
       APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
     steps:
       - name: Checkout repository
@@ -193,7 +193,7 @@ jobs:
     name: Deploy to Play Store (Internal testing)
     runs-on: ubuntu-latest
     needs: build
-    if: github.ref_name == 'master'
+    if: github.ref_name == 'master' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'alpha/firebase-foundation')
     env:
       AAB_PATH: aab-stores/app-release.aab
       SERVICE_ACCOUNT_PATH: store_credentials.json
@@ -219,6 +219,6 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ env.SERVICE_ACCOUNT_PATH }}
-          packageName: com.resonate.resonate
+          packageName: com.alpha.app
           releaseFiles: ${{ env.AAB_PATH }}
           tracks: qa
