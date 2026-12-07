@@ -219,6 +219,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                       id: doc.id,
                       data: doc.data(),
                       firestore: firestore,
+                      uid: ref.read(requireUserProvider).uid,
                       onJoin: () => _join(doc.id),
                     ),
                   ],
@@ -236,10 +237,11 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
 }
 
 class _RoomPreviewCard extends StatelessWidget {
-  const _RoomPreviewCard({required this.id, required this.data, required this.firestore, required this.onJoin});
+  const _RoomPreviewCard({required this.id, required this.data, required this.firestore, required this.uid, required this.onJoin});
   final String id;
   final Map<String, dynamic> data;
   final FirebaseFirestore firestore;
+  final String uid;
   final VoidCallback onJoin;
 
   @override
@@ -262,6 +264,31 @@ class _RoomPreviewCard extends StatelessWidget {
           ],
           Row(children: [
             Expanded(child: Text(data['name'] as String? ?? 'Sohbet Odası', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: firestore.collection('users').doc(uid).collection('favoriteRooms').doc(id).snapshots(),
+              builder: (context, favoriteSnapshot) {
+                final isFavorite = favoriteSnapshot.data?.exists == true;
+                return IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                  onPressed: () async {
+                    try {
+                      await FirebaseFunctions.instance.httpsCallable('toggleFavoriteRoom').call({'roomId': id});
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Favori işlemi yapılamadı: $error')),
+                        );
+                      }
+                    }
+                  },
+                  icon: Icon(
+                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: isFavorite ? const Color(0xFFFF6B91) : Colors.white70,
+                  ),
+                );
+              },
+            ),
             const Icon(Icons.call, color: Colors.white70, size: 18),
             Text(' $count/$capacity', style: const TextStyle(color: Colors.white)),
             const SizedBox(width: 12),
