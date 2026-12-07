@@ -359,7 +359,10 @@ class FakeGetStorage implements GetStorage {
 }
 
 class _UnusedFirebaseFunctions extends Fake implements FirebaseFunctions {}
-class _UnusedFirebaseAuth extends Fake implements FirebaseAuth {}
+class _UnusedFirebaseAuth extends Fake implements FirebaseAuth {
+  @override
+  User? get currentUser => null;
+}
 class _UnusedFirebaseStorage extends Fake implements FirebaseStorage {}
 
 class FakeFirebaseSocialRepository extends FirebaseSocialRepository {
