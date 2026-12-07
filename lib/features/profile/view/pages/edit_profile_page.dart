@@ -307,6 +307,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(editProfileProvider);
     final user = ref.watch(currentUserProvider);
+    final selectedAvatarId = user == null ? null : ref.watch(userAvatarIdProvider(user.uid)).value;
 
     return PopScope(
       canPop: !(state.isLoading || _hasUnsavedChanges()),
@@ -335,25 +336,28 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   SizedBox(height: UiSizes.height_20),
                   CircleAvatar(
                     backgroundColor: Theme.of(context).colorScheme.secondary,
-                    backgroundImage: _avatarImage(state, user?.profileImageUrl),
+                    backgroundImage: selectedAvatarId == null
+                        ? _avatarImage(state, user?.profileImageUrl)
+                        : null,
                     radius: UiSizes.width_80,
-                    child: Align(
-                      alignment: Alignment.bottomRight,
-                      child: Semantics(
-                        label: l10n.uploadProfilePicture,
-                        child: GestureDetector(
-                          onTap: () =>
-                              _showImageSourceSheet(l10n, user?.profileImageUrl),
-                          child: CircleAvatar(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            child: Icon(
-                              Icons.edit,
-                              color: Theme.of(context).colorScheme.onPrimary,
+                    child: Stack(
+                      children: [
+                        if (selectedAvatarId != null)
+                          Center(child: AlphaAvatar(avatarId: selectedAvatarId, size: UiSizes.width_160)),
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: Semantics(
+                            label: l10n.uploadProfilePicture,
+                            child: GestureDetector(
+                              onTap: () => _showImageSourceSheet(l10n, user?.profileImageUrl),
+                              child: CircleAvatar(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                child: Icon(Icons.edit, color: Theme.of(context).colorScheme.onPrimary),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   SizedBox(height: UiSizes.height_14),
