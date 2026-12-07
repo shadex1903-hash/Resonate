@@ -29,7 +29,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly([
         'uid', 'email', 'displayName', 'username', 'photoUrl',
         'isProfileComplete', 'bio', 'createdAt', 'updatedAt',
-        'dob', 'interests', 'profileImageID', 'profileImageUrl'
+        'dob', 'interests', 'profileImageID', 'profileImageUrl', 'avatarId'
       ]) &&
       request.resource.data.uid == request.auth.uid;
     }
@@ -42,7 +42,7 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName', 'username', 'photoUrl', 'email', 'pendingEmail', 'isProfileComplete',
           'bio', 'updatedAt', 'dob', 'interests',
-          'profileImageID', 'profileImageUrl', 'activityStatus'
+          'profileImageID', 'profileImageUrl', 'activityStatus', 'avatarId'
         ]) &&
         (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activityStatus']) ||
