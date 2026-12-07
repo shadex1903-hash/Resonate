@@ -476,6 +476,22 @@ class RoomsRepository {
     });
   }
 
+  Future<void> setRoomParticipantCameraPermission({
+    required String roomId,
+    required String targetUid,
+    required bool allowed,
+  }) async {
+    final functions = _firebaseFunctions;
+    if (functions == null) {
+      throw StateError('Firebase Functions is required to manage room camera permissions.');
+    }
+    await functions.httpsCallable('setRoomParticipantCameraPermission').call({
+      'roomId': roomId,
+      'targetUid': targetUid,
+      'allowed': allowed,
+    });
+  }
+
   Future<Map<String, dynamic>> boostPrivateRoom({required String roomId}) async {
     final functions = _firebaseFunctions;
     if (functions == null) throw StateError('Firebase Functions is required to boost a private room.');
