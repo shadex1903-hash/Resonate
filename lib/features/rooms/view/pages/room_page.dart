@@ -646,7 +646,15 @@ class _FooterState extends ConsumerState<_Footer> {
           .collection('rooms').doc(widget.room.id)
           .collection('participants').doc(state.me.uid).get();
       final roomAllowsCamera = roomSnapshot.data()?['videoChat'] == true;
-      final userAllowsCamera = participantSnapshot.data()?['cameraAllowed'] == true;
+      var userAllowsCamera = participantSnapshot.data()?['cameraAllowed'] == true;
+      if (next && roomAllowsCamera && !userAllowsCamera && state.me.isAdmin) {
+        await ref.read(roomsRepositoryProvider).setRoomParticipantCameraPermission(
+          roomId: widget.room.id,
+          targetUid: state.me.uid,
+          allowed: true,
+        );
+        userAllowsCamera = true;
+      }
       if (next && (!roomAllowsCamera || !userAllowsCamera)) {
         if (mounted) customSnackbar(
           'Kamera izni gerekli',
@@ -750,7 +758,7 @@ class _FooterState extends ConsumerState<_Footer> {
                       .collection('rooms').doc(room.id)
                       .collection('participants').doc(state.me.uid).snapshots(),
                   builder: (context, participantSnapshot) {
-                    final cameraAllowed = participantSnapshot.data?.data()?['cameraAllowed'] == true;
+                    final cameraAllowed = participantSnapshot.data?.data()?['cameraAllowed'] == true || state.me.isAdmin;
                     if (!cameraAllowed) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
