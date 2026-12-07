@@ -244,7 +244,7 @@ exports.createLiveKitRoom = onCall({
         isSpeaker: true,
         isMicOn: false,
         hasRequestedToBeSpeaker: false,
-        cameraAllowed: videoChat,
+        cameraAllowed: true,
         cameraEnabled: false,
         timeRemainingSeconds: hostSeconds,
         speakerExpiresAt: hostExpiresAt,
@@ -442,7 +442,7 @@ exports.setRoomParticipantCameraPermission = onCall(async (request) => {
   const { roomId, targetUid, allowed } = request.data || {};
   if (typeof roomId !== 'string' || !roomId || roomId.length > 150 ||
       typeof targetUid !== 'string' || !targetUid || targetUid.length > 128 ||
-      typeof allowed !== 'boolean' || targetUid === actorUid) {
+      typeof allowed !== 'boolean') {
     throw new HttpsError('invalid-argument', 'Geçersiz kamera izni isteği.');
   }
   const roomRef = db.collection('rooms').doc(roomId);
@@ -462,6 +462,9 @@ exports.setRoomParticipantCameraPermission = onCall(async (request) => {
     const isModerator = actorData.isModerator === true || actorData.isAdmin === true;
     if (!isOwner && !isModerator) {
       throw new HttpsError('permission-denied', 'Kamera iznini yalnızca oda sahibi veya moderatör verebilir.');
+    }
+    if (targetUid === actorUid && (!isOwner || !allowed)) {
+      throw new HttpsError('permission-denied', 'Yalnızca oda sahibi kendi kamera iznini açabilir.');
     }
     if (!isOwner && (targetData.isAdmin === true || targetData.isModerator === true)) {
       throw new HttpsError('permission-denied', 'Moderatörler diğer moderatörlerin kamera izinlerini değiştiremez.');
@@ -496,6 +499,9 @@ exports.updatePrivateRoomSettings = onCall(async (request) => {
     if (room.data().ownerUid !== uid) {
       throw new HttpsError('permission-denied', 'Oda ayarlarını yalnızca oda sahibi değiştirebilir.');
     }
+    const participants = !videoChat
+      ? await tx.get(roomRef.collection('participants'))
+      : null;
     tx.update(roomRef, {
       name: name.trim(),
       description: description.trim(),
@@ -503,8 +509,7 @@ exports.updatePrivateRoomSettings = onCall(async (request) => {
       videoChat,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    if (!videoChat) {
-      const participants = await tx.get(roomRef.collection('participants'));
+    if (participants) {
       participants.docs.forEach((participant) => {
         if (participant.data().cameraEnabled === true) {
           tx.update(participant.ref, {
