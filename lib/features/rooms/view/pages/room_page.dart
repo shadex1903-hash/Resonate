@@ -370,7 +370,9 @@ class _RoomGiftCelebrationState extends State<_RoomGiftCelebration> {
   void _onParticipantSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
     final now = DateTime.now();
     for (final change in snapshot.docChanges) {
-      final activeGift = change.doc.data()['activeGift'];
+      final participantData = change.doc.data();
+      if (participantData == null) continue;
+      final activeGift = participantData['activeGift'];
       if (activeGift is! Map) continue;
       final createdAt = activeGift['createdAt'];
       if (createdAt is! Timestamp) continue;

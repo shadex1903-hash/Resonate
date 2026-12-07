@@ -9,7 +9,6 @@ import 'package:resonate/utils/ui_sizes.dart';
 class ThemeModes {
   static const Color _ink = Color(0xFF142B40);
   static const Color _muted = Color(0xFF718797);
-  static const Color _cyan = Color(0xFF13A9E8);
   static const Color _pale = Color(0xFFEAF7FC);
   static const Color _line = Color(0xFFE4EDF2);
   static const Color _gold = Color(0xFFE3A72F);
