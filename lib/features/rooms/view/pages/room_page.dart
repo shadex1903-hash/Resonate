@@ -636,11 +636,26 @@ class _FooterState extends ConsumerState<_Footer> {
   bool _cameraEnabled = false;
 
   Future<void> _toggleCamera() async {
+    final next = !_cameraEnabled;
+    final state = ref.read(roomSessionProvider(widget.room)).value;
+    if (state == null) return;
     try {
-      await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(!_cameraEnabled);
-      if (mounted) setState(() => _cameraEnabled = !_cameraEnabled);
+      await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(next);
+      await FirebaseFirestore.instance
+          .collection('rooms')
+          .doc(widget.room.id)
+          .collection('participants')
+          .doc(state.me.uid)
+          .set({
+            'cameraEnabled': next,
+            'cameraUpdatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
-      if (mounted) customSnackbar('Kamera açılamadı', error.toString(), LogType.error);
+      try {
+        await ref.read(liveKitControllerProvider.notifier).setCameraEnabled(_cameraEnabled);
+      } catch (_) {}
+      if (mounted) customSnackbar('Kamera durumu güncellenemedi', error.toString(), LogType.error);
     }
   }
 
