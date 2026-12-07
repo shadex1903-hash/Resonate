@@ -22,6 +22,8 @@ class FriendListTile extends ConsumerWidget {
     this.onDecline,
     this.onCall,
     this.onMessage,
+    this.isPinned = false,
+    this.onTogglePin,
     super.key,
   });
 
@@ -32,6 +34,8 @@ class FriendListTile extends ConsumerWidget {
   final VoidCallback? onDecline;
   final VoidCallback? onCall;
   final VoidCallback? onMessage;
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
