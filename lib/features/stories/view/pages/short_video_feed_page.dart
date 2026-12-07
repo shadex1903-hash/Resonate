@@ -197,7 +197,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
                 final docs = snapshot.data!.docs;
                 if (docs.isEmpty) return _emptyFeed();
-                final safeIndex = _activeIndex.clamp(0, docs.length - 1);
+                final safeIndex = _activeIndex.clamp(0, docs.length - 1).toInt();
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted || safeIndex >= docs.length) return;
                   final data = docs[safeIndex].data();
@@ -225,7 +225,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                       onTogglePlayback: () {
                         final controller = _videoController;
                         if (controller == null) return;
-                        setState(() => controller.value.isPlaying ? controller.pause() : controller.play());
+                        final wasPlaying = controller.value.isPlaying;
+                        setState(() {});
+                        if (wasPlaying) {
+                          controller.pause();
+                        } else {
+                          controller.play();
+                        }
                       },
                       onToggleMute: () {
                         setState(() => _muted = !_muted);
