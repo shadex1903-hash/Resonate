@@ -264,6 +264,16 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   return data['roomType'] != 'alpha' && data['roomType'] != 'private' && data['isSystemRoom'] != true && data['isPrivate'] != true;
                 }).toList();
                 if (_mainTab == 0 && _groupTab == 0 && rooms.isEmpty && _seedError != null) return Center(child: Text('ALPHA odaları hazırlanamadı. $_seedError', style: const TextStyle(color: Colors.white70)));
+                rooms.sort((a, b) {
+                  final now = DateTime.now();
+                  final aUntil = a.data()['boostExpiresAt'] as Timestamp?;
+                  final bUntil = b.data()['boostExpiresAt'] as Timestamp?;
+                  final aBoosted = aUntil != null && aUntil.toDate().isAfter(now);
+                  final bBoosted = bUntil != null && bUntil.toDate().isAfter(now);
+                  if (aBoosted != bBoosted) return aBoosted ? -1 : 1;
+                  return ((b.data()['boostCount'] as num?)?.toInt() ?? 0)
+                      .compareTo((a.data()['boostCount'] as num?)?.toInt() ?? 0);
+                });
                 if (rooms.isEmpty) return const Center(child: Text('Henüz aktif oda yok.', style: TextStyle(color: Colors.white70)));
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
@@ -303,12 +313,18 @@ class _RoomPreviewCard extends StatelessWidget {
     final count = (data['participantCount'] as num?)?.toInt() ?? 0;
     final color = Color(int.tryParse('FF${data['roomColor'] ?? '5B2DA8'}', radix: 16) ?? 0xFF5B2DA8);
     final isAlpha = data['roomType'] == 'alpha' || data['isSystemRoom'] == true;
+    final boostExpiry = data['boostExpiresAt'] as Timestamp?;
+    final isBoosted = boostExpiry != null && boostExpiry.toDate().isAfter(DateTime.now());
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.white54)),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22), border: Border.all(color: isBoosted ? const Color(0xFFFFD76A) : Colors.white54, width: isBoosted ? 2 : 1)),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (isBoosted) ...[
+            Row(children: const [Icon(Icons.auto_awesome, color: Color(0xFFFFD76A), size: 17), SizedBox(width: 6), Text('ÖNE ÇIKARILAN ODA', style: TextStyle(color: Color(0xFFFFE7A3), fontWeight: FontWeight.w900, letterSpacing: 1))]),
+            const SizedBox(height: 8),
+          ],
           Row(children: [
             Expanded(child: Text(data['name'] as String? ?? 'Sohbet Odası', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
             const Icon(Icons.call, color: Colors.white70, size: 18),
