@@ -3,10 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:language_picker/language_picker_dropdown.dart';
 import 'package:language_picker/languages.dart';
 import 'package:resonate/features/settings/viewmodel/locale_notifier.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:resonate/features/settings/data/whisper_model_setting.dart';
 import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 import 'package:whisper_flutter_new/whisper_flutter_new.dart';
+
+const _voiceGiftSoundsMutedKey = 'voiceGiftSoundsMuted';
+
+final voiceGiftSoundsMutedProvider = AsyncNotifierProvider<VoiceGiftSoundsMutedSetting, bool>(VoiceGiftSoundsMutedSetting.new);
+
+class VoiceGiftSoundsMutedSetting extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async => await const FlutterSecureStorage().read(key: _voiceGiftSoundsMutedKey) == 'true';
+
+  Future<void> setMuted(bool muted) async {
+    await const FlutterSecureStorage().write(key: _voiceGiftSoundsMutedKey, value: muted.toString());
+    state = AsyncData(muted);
+  }
+}
 
 class AppPreferencesScreen extends ConsumerStatefulWidget {
   const AppPreferencesScreen({super.key});
@@ -147,6 +162,25 @@ class _AppPreferencesScreenState extends ConsumerState<AppPreferencesScreen> {
                   .map((locale) => _languageForCode(locale.languageCode))
                   .toList(),
             ),
+          ),
+
+          _buildDivider(),
+
+          _buildDivider(),
+
+          _buildSectionTitle('Oda sesleri'),
+          Builder(
+            builder: (context) {
+              final muted = ref.watch(voiceGiftSoundsMutedProvider);
+              return SwitchListTile(
+                contentPadding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
+                secondary: const Icon(Icons.card_giftcard_outlined),
+                title: const Text('Sesli hediye seslerini kapat'),
+                subtitle: const Text('Bu tercih tüm odalarda geçerli olur.'),
+                value: muted.value ?? false,
+                onChanged: muted.isLoading ? null : (value) => ref.read(voiceGiftSoundsMutedProvider.notifier).setMuted(value),
+              );
+            },
           ),
 
           _buildDivider(),
