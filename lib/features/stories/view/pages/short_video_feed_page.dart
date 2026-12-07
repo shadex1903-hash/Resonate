@@ -305,6 +305,12 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                     return _VideoPostCard(
                       data: data,
                       controller: isActive ? _videoController : null,
+                      errorMessage: index == safeIndex ? _videoError : null,
+                      onRetryVideo: () {
+                        _activePostId = null;
+                        _videoError = null;
+                        _loadVideo(doc.id, data['mediaUrl'] as String? ?? '');
+                      },
                       muted: _muted,
                       onTogglePlayback: () {
                         final controller = _videoController;
@@ -390,9 +396,11 @@ class _StoryBubble extends StatelessWidget {
 }
 
 class _VideoPostCard extends StatelessWidget {
-  const _VideoPostCard({required this.data, required this.controller, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike, required this.onComments, required this.onSave, required this.isSaved, required this.onOpenCreator});
+  const _VideoPostCard({required this.data, required this.controller, required this.errorMessage, required this.onRetryVideo, required this.muted, required this.onTogglePlayback, required this.onToggleMute, required this.onLike, required this.onComments, required this.onSave, required this.isSaved, required this.onOpenCreator});
   final Map<String, dynamic> data;
   final VideoPlayerController? controller;
+  final String? errorMessage;
+  final VoidCallback onRetryVideo;
   final bool muted;
   final VoidCallback onTogglePlayback, onToggleMute, onLike, onComments, onSave, onOpenCreator;
   final bool isSaved;
@@ -406,7 +414,9 @@ class _VideoPostCard extends StatelessWidget {
       child: Stack(fit: StackFit.expand, children: [
         Container(color: Colors.black, child: controller != null && controller!.value.isInitialized
             ? FittedBox(fit: BoxFit.cover, child: SizedBox(width: controller!.value.size.width, height: controller!.value.size.height, child: VideoPlayer(controller!)))
-            : const Center(child: CircularProgressIndicator(color: _cyan))),
+            : errorMessage != null
+                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.play_disabled_rounded, color: Colors.white70, size: 42), const SizedBox(height: 10), Text(errorMessage!, style: const TextStyle(color: Colors.white70), textAlign: TextAlign.center), const SizedBox(height: 10), OutlinedButton(onPressed: onRetryVideo, child: const Text('Tekrar dene'))]))
+                : const Center(child: CircularProgressIndicator(color: _cyan))),
         Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.76)]))))),
         Positioned(right: 12, bottom: 28, child: Column(children: [
           _Action(icon: Icons.favorite_rounded, label: 'Beğen', onTap: onLike, color: const Color(0xFFFF477E)),
