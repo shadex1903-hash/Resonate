@@ -78,7 +78,7 @@ class _ControlDisc extends StatelessWidget {
       background = scheme.error;
       foreground = scheme.onError;
     } else if (control.active) {
-      background = const Color(0xFF914BE8);
+      background = scheme.primary;
       foreground = scheme.onPrimary;
     } else {
       background = const Color(0xFF39264D);
