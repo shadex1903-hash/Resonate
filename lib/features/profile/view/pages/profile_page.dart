@@ -203,15 +203,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   Padding(
                     padding: EdgeInsets.only(top: UiSizes.height_10),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
                           Icons.verified_user_outlined,
                           color: Colors.green,
                         ),
                         SizedBox(width: UiSizes.width_5),
-                        Text(
-                          l10n.verified,
-                          style: const TextStyle(color: Colors.green),
+                        Flexible(
+                          child: Text(
+                            l10n.verified,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.green),
+                          ),
                         ),
                       ],
                     ),
