@@ -90,6 +90,77 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     }
   }
 
+  Future<void> _editPrivateRoom(Map<String, dynamic> data) async {
+    final name = TextEditingController(text: data['name'] as String? ?? '');
+    final description = TextEditingController(text: data['description'] as String? ?? '');
+    var color = data['roomColor'] as String? ?? '6B35F5';
+    var videoChat = data['videoChat'] == true;
+    final settings = await showModalBottomSheet<({String name, String description, String color, bool videoChat})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF14243D),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Özel Oda Ayarları', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            TextField(controller: name, maxLength: 50, style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Oda adı', labelStyle: TextStyle(color: Colors.white70))),
+            TextField(controller: description, maxLength: 240, style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Açıklama', labelStyle: TextStyle(color: Colors.white70))),
+            const SizedBox(height: 12),
+            const Text('Oda teması', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 12, runSpacing: 12, children: [
+              for (final entry in const {'Mor':'6B35F5','Pembe':'E91E63','Turuncu':'F59E0B','Mavi':'1688E8','Turkuaz':'16B8B0','Gece':'25334F'}.entries)
+                GestureDetector(onTap: () => setSheetState(() => color = entry.value),
+                  child: CircleAvatar(radius: 20, backgroundColor: Color(int.parse('FF${entry.value}', radix: 16)),
+                    child: color == entry.value ? const Icon(Icons.check, color: Colors.white) : null)),
+            ]),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Görüntülü sohbet', style: TextStyle(color: Colors.white)),
+              value: videoChat, onChanged: (value) => setSheetState(() => videoChat = value),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: () => Navigator.pop(sheetContext, (
+                name: name.text.trim(), description: description.text.trim(),
+                color: color, videoChat: videoChat,
+              )),
+              child: const Text('Değişiklikleri Kaydet'),
+            )),
+          ],
+        )),
+      )),
+    );
+    name.dispose();
+    description.dispose();
+    if (settings == null || settings.name.isEmpty) return;
+    try {
+      await ref.read(roomsRepositoryProvider).updatePrivateRoomSettings(
+        roomId: room.id, name: settings.name, description: settings.description,
+        roomColor: settings.color, videoChat: settings.videoChat,
+      );
+      if (mounted) customSnackbar('Oda güncellendi', 'Özel oda ayarların kaydedildi.', LogType.success);
+    } catch (error) {
+      if (mounted) customSnackbar('Oda güncellenemedi', error.toString(), LogType.error);
+    }
+  }
+
+  Future<void> _boostPrivateRoom() async {
+    try {
+      final result = await ref.read(roomsRepositoryProvider).boostPrivateRoom(roomId: room.id);
+      if (!mounted) return;
+      customSnackbar('Odan öne çıkarıldı', '10 Kristal karşılığında 24 saat boyunca daha üst sıralarda gösterilecek.', LogType.success);
+    } catch (error) {
+      if (mounted) customSnackbar('Öne çıkarılamadı', error.toString(), LogType.error);
+    }
+  }
+
   Future<void> _changeRoomCapacity(int capacity) async {
     try {
       await ref.read(roomsRepositoryProvider).updateRoomCapacity(
@@ -190,6 +261,18 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                               ),
                             ],
                           ),
+                        ],
+                      ),
+                    if (canEditCapacity)
+                      PopupMenuButton<String>(
+                        tooltip: 'Özel oda yönetimi',
+                        onSelected: (value) {
+                          if (value == 'edit') _editPrivateRoom(data);
+                          if (value == 'boost') _boostPrivateRoom();
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Odayı düzenle'))),
+                          PopupMenuItem(value: 'boost', child: ListTile(leading: Icon(Icons.auto_awesome), title: Text('10 Kristal ile öne çıkar'))),
                         ],
                       ),
                     if (room.isUserAdmin)
