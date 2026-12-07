@@ -147,17 +147,17 @@ void main() {
     expect(find.byType(SpeedDial), findsOneWidget);
     await tester.tap(find.byType(SpeedDial));
     await tester.pumpAndSettle();
-    expect(find.text('Sesli oda oluştur'), findsOneWidget);
+    expect(find.text('3 veya 4 kişilik hızlı oda oluştur'), findsOneWidget);
   });
 
-  testWidgets('creating a room switches to the room form tab', (tester) async {
+  testWidgets('quick room action skips the manual room form', (tester) async {
     await pumpTabView(tester, bottomTab: 3);
     await tester.tap(find.byType(SpeedDial));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sesli oda oluştur'));
+    await tester.tap(find.text('3 veya 4 kişilik hızlı oda oluştur'));
     await tester.pumpAndSettle();
-    expect(tabView.setIndexCalls, contains(2));
-    expect(find.byType(CreateRoomPage), findsOneWidget);
+    expect(tabView.setIndexCalls, isNot(contains(2)));
+    expect(find.byType(CreateRoomPage), findsNothing);
   });
 
   testWidgets('the call tab opens Pair Chat', (tester) async {
