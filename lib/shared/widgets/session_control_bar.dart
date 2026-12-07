@@ -26,7 +26,6 @@ class SessionControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.only(bottom: UiSizes.height_16),
       child: Container(
