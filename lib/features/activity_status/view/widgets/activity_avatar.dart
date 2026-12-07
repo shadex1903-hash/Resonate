@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/activity_status/view/widgets/activity_dot.dart';
+import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 import 'package:resonate/features/profile/data/user_avatars.dart';
 import 'package:resonate/utils/enums/activity_status.dart';
 import 'package:resonate/utils/ui_sizes.dart';
@@ -36,6 +37,7 @@ class ActivityAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final owner = uid;
+    final avatarId = owner == null ? null : ref.watch(userAvatarIdProvider(owner)).value;
     final url = owner == null
         ? imageUrl
         : bestAvatarUrl(ref, uid: owner, stored: imageUrl ?? '');
@@ -47,12 +49,14 @@ class ActivityAvatar extends ConsumerWidget {
         CircleAvatar(
           radius: radius,
           backgroundColor: backgroundColor ?? scheme.secondaryContainer,
-          backgroundImage: (url == null || url.isEmpty)
+          backgroundImage: avatarId != null || url == null || url.isEmpty
               ? null
               : NetworkImage(url),
-          child: (url == null || url.isEmpty)
-              ? Icon(Icons.person_outline, size: radius)
-              : null,
+          child: avatarId != null
+              ? AlphaAvatar(avatarId: avatarId, size: radius * 2)
+              : (url == null || url.isEmpty
+                  ? Icon(Icons.person_outline, size: radius)
+                  : null),
         ),
         if (status != null)
           Positioned(
