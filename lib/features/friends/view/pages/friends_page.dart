@@ -14,6 +14,16 @@ import 'package:resonate/l10n/app_localizations.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/utils/enums/log_type.dart';
 
+Stream<QuerySnapshot<Map<String, dynamic>>>? _pinnedFriendsStream(String uid) {
+  try {
+    return FirebaseFirestore.instance
+        .collection('users').doc(uid)
+        .collection('pinnedFriends').snapshots();
+  } catch (_) {
+    return null;
+  }
+}
+
 class FriendsPage extends ConsumerStatefulWidget {
   const FriendsPage({super.key});
 
@@ -101,9 +111,7 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(friendsListProvider);
     final uid = ref.watch(requireUserProvider).uid;
-    final pinnedStream = FirebaseFirestore.instance
-        .collection('users').doc(uid)
-        .collection('pinnedFriends').snapshots();
+    final pinnedStream = _pinnedFriendsStream(uid);
 
     return Scaffold(
       appBar: AppBar(
@@ -124,6 +132,9 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const FriendsEmptyView(isRequestsScreen: false),
         data: (friends) {
+          if (friends.isEmpty) {
+            return const FriendsEmptyView(isRequestsScreen: false);
+          }
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: pinnedStream,
             builder: (context, pinnedSnapshot) {
