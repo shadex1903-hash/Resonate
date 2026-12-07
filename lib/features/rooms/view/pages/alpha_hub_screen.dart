@@ -189,10 +189,19 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF11A8E8), Color(0xFF24BDEB), Color(0xFF52D1E8)])),
             child: Column(children: [
               Row(children: [
-                const Icon(Icons.emoji_events, color: Colors.amber, size: 30),
-                const Spacer(),
-                Text(_mainTab == 0 ? 'Grup Sohbet' : 'Odalar', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _mainTab == 0 ? 'Grup Sohbet' : 'Odalar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold),
+                  ),
+                ),
                 IconButton(
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+                  padding: EdgeInsets.zero,
                   tooltip: 'Bilgi',
                   onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(
                     title: Text('ALPHA odaları'),
@@ -200,7 +209,13 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   )),
                   icon: const Icon(Icons.info_outline, color: Colors.white),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())), icon: const Icon(Icons.phone_android, color: Colors.white)),
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Pair Chat',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())),
+                  icon: const Icon(Icons.phone_android, color: Colors.white),
+                ),
               ]),
               Align(
                 alignment: Alignment.centerRight,
