@@ -296,6 +296,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
               const SizedBox(width: 7),
               const Text('VİDEO', style: TextStyle(color: _cyan, fontSize: 14, fontWeight: FontWeight.w800)),
               const Spacer(),
+              IconButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const _SavedVideosPage()),
+                ),
+                icon: const Icon(Icons.bookmark_outline_rounded, color: _gold, size: 25),
+                tooltip: 'Kaydedilen videolar',
+              ),
               IconButton(onPressed: _uploading ? null : _pickAndPublishVideo, icon: const Icon(Icons.add_box_outlined, color: Colors.white, size: 27), tooltip: 'Video paylaş'),
             ]),
           ),
@@ -624,6 +631,212 @@ class _StoryViewerState extends ConsumerState<_StoryViewer> {
         Positioned(bottom: 24, left: 18, child: Text(data['caption'] as String? ?? '', style: const TextStyle(color: Colors.white))),
         const Positioned(bottom: 8, left: 0, right: 0, child: Text('Önceki için sola, sonraki için sağa dokun', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
       ]),
+    );
+  }
+}
+
+
+class _SavedVideosPage extends ConsumerWidget {
+  const _SavedVideosPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final uid = ref.watch(firebaseAuthProvider).currentUser?.uid;
+    final db = ref.watch(firestoreProvider);
+    if (uid == null) {
+      return const Scaffold(
+        backgroundColor: _navy,
+        body: Center(child: Text('Kaydedilen videolar için giriş yapmalısın.', style: TextStyle(color: Colors.white))),
+      );
+    }
+    return Scaffold(
+      backgroundColor: _navy,
+      appBar: AppBar(
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+        title: const Text('Kaydedilen videolar'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: db.collection('users').doc(uid).collection('savedVideos')
+            .orderBy('savedAt', descending: true).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Kayıtlı videolar yüklenemedi.', style: TextStyle(color: Colors.white70)));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator(color: _cyan));
+          }
+          final saved = snapshot.data!.docs;
+          if (saved.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.bookmark_border_rounded, color: _cyan, size: 56),
+                  SizedBox(height: 12),
+                  Text('Henüz kayıtlı video yok', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 6),
+                  Text('Video akışında yer işaretine dokunarak videoları burada saklayabilirsin.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                ]),
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(14),
+            itemCount: saved.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final postId = saved[index].id;
+              return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                future: db.collection('videoPosts').doc(postId).get(),
+                builder: (context, postSnapshot) {
+                  if (!postSnapshot.hasData) {
+                    return const ListTile(
+                      leading: SizedBox(width: 48, height: 48, child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: _cyan))),
+                      title: Text('Video yükleniyor…', style: TextStyle(color: Colors.white70)),
+                    );
+                  }
+                  final post = postSnapshot.data!;
+                  if (!post.exists || post.data()?['status'] != 'published') {
+                    return const SizedBox.shrink();
+                  }
+                  final data = post.data()!;
+                  return Card(
+                    color: const Color(0xFF142638),
+                    child: ListTile(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => _SavedVideoPlayerPage(
+                          videoUrl: data['mediaUrl'] as String? ?? '',
+                          caption: data['caption'] as String? ?? '',
+                          author: data['authorName'] as String? ?? 'ALPHA kullanıcısı',
+                        ),
+                      )),
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFF24465C),
+                        child: Icon(Icons.play_arrow_rounded, color: _cyan),
+                      ),
+                      title: Text(
+                        (data['caption'] as String? ?? '').trim().isEmpty
+                            ? 'Açıklamasız video'
+                            : data['caption'] as String,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(data['authorName'] as String? ?? 'ALPHA kullanıcısı', style: const TextStyle(color: Colors.white60)),
+                      trailing: IconButton(
+                        tooltip: 'Kaydedilenlerden çıkar',
+                        icon: const Icon(Icons.bookmark_remove_outlined, color: _gold),
+                        onPressed: () async {
+                          try {
+                            await ref.read(firebaseFunctionsProvider)
+                                .httpsCallable('toggleShortVideoSave').call({'postId': postId});
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Video kayıtlardan çıkarılamadı.')),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SavedVideoPlayerPage extends StatefulWidget {
+  const _SavedVideoPlayerPage({
+    required this.videoUrl,
+    required this.caption,
+    required this.author,
+  });
+
+  final String videoUrl;
+  final String caption;
+  final String author;
+
+  @override
+  State<_SavedVideoPlayerPage> createState() => _SavedVideoPlayerPageState();
+}
+
+class _SavedVideoPlayerPageState extends State<_SavedVideoPlayerPage> {
+  VideoPlayerController? _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final controller = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.play();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      await controller.dispose();
+      if (mounted) setState(() => _error = 'Video şu anda oynatılamıyor.');
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return Scaffold(
+      backgroundColor: _navy,
+      appBar: AppBar(
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+        title: Text(widget.author, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      body: Center(
+        child: _error != null
+            ? Text(_error!, style: const TextStyle(color: Colors.white70))
+            : controller == null
+                ? const CircularProgressIndicator(color: _cyan)
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 9 / 16,
+                        child: VideoPlayer(controller),
+                      ),
+                      IconButton(
+                        color: Colors.white,
+                        iconSize: 38,
+                        onPressed: () => setState(() {
+                          controller.value.isPlaying ? controller.pause() : controller.play();
+                        }),
+                        icon: Icon(controller.value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(widget.caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+      ),
     );
   }
 }
