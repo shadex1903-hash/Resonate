@@ -172,7 +172,10 @@ void main() {
 
   testWidgets('the create tab refuses system back navigation', (tester) async {
     await pumpTabView(tester, internalIndex: 2);
-    final scope = tester.widget<PopScope>(find.byType(PopScope));
-    expect(scope.canPop, isFalse);
+    expect(find.byType(CreateRoomPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateRoomPage), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
   });
 }
