@@ -184,6 +184,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         SizedBox(width: UiSizes.width_20),
         ActivityAvatar(
           imageUrl: imageUrl,
+          uid: imageUrl == null ? null : profileUid,
           status: status,
           radius: UiSizes.width_66,
           dotSize: UiSizes.size_24,
