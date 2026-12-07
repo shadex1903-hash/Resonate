@@ -595,6 +595,56 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
     super.dispose();
   }
 
+  Future<void> _openStickerPicker() async {
+    const stickers = <String>[
+      '😂', '😍', '🥰', '😘', '❤️', '🔥',
+      '👏', '🎉', '🥳', '😎', '🤗', '😭',
+      '🤣', '💯', '👍', '👎', '🙏', '✨',
+      '🌹', '🎁', '💎', '🫶', '😴', '🤔',
+    ];
+    final sticker = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Çıkartmalar', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 14),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: stickers.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                ),
+                itemBuilder: (context, index) => InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.pop(sheetContext, stickers[index]),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(child: Text(stickers[index], style: const TextStyle(fontSize: 27))),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (sticker == null || !mounted) return;
+    _messageController.text = sticker;
+    await _send();
+  }
+
   Future<void> _send() async {
     if (_messageController.text.isEmpty) return;
     final content = _messageController.text;
@@ -673,6 +723,11 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
                 ),
               Row(
                 children: [
+                  IconButton(
+                    tooltip: 'Çıkartmalar',
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    onPressed: _openStickerPicker,
+                  ),
                   // Polls exist only in live rooms and only the host starts them.
                   if (!widget.isUpcoming && widget.isUserAdmin)
                     IconButton(
