@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
+import 'package:resonate/features/stories/data/services/media_picker_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _navy = Color(0xFF071326);
@@ -65,7 +65,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   }
 
   Future<void> _pickAndPublishVideo() async {
-    final picked = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 180));
+    final picked = await ref.read(mediaPickerServiceProvider).pickVideo(maxDuration: const Duration(seconds: 180));
     if (picked == null || !mounted) return;
     final caption = TextEditingController();
     final shouldPublish = await showModalBottomSheet<bool>(
@@ -118,10 +118,10 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       ])),
     );
     if (choice == null) return;
-    final picker = ImagePicker();
-    final XFile? picked = choice == 'video'
-        ? await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60))
-        : await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1440);
+    final picker = ref.read(mediaPickerServiceProvider);
+    final picked = choice == 'video'
+        ? await picker.pickVideo(maxDuration: const Duration(seconds: 60))
+        : await picker.pickImage(imageQuality: 88, maxWidth: 1440);
     if (picked == null) return;
     setState(() => _uploading = true);
     try {
