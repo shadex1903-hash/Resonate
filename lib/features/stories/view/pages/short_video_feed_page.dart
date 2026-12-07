@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
@@ -328,7 +329,17 @@ class _VideoPostCard extends StatelessWidget {
           const SizedBox(height: 20),
           _Action(icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, label: 'Ses', onTap: onToggleMute),
           const SizedBox(height: 20),
-          _Action(icon: Icons.share_rounded, label: 'Paylaş', onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paylaşım bağlantısı yakında.')))),
+          _Action(
+            icon: Icons.share_rounded,
+            label: 'Bağlantıyı kopyala',
+            onTap: () async {
+              final url = data['mediaUrl'] as String? ?? '';
+              if (url.isEmpty) return;
+              final messenger = ScaffoldMessenger.of(context);
+              await Clipboard.setData(ClipboardData(text: url));
+              messenger.showSnackBar(const SnackBar(content: Text('Video bağlantısı kopyalandı.')));
+            },
+          ),
         ])),
         Positioned(left: 16, right: 84, bottom: 28, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
