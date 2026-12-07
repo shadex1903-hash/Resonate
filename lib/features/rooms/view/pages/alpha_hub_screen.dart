@@ -131,15 +131,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 IconButton(
                   constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
                   padding: EdgeInsets.zero,
-                  tooltip: 'Favori odalarım',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const _FavoriteRoomsPage()),
-                  ),
-                  icon: const Icon(Icons.favorite_rounded, color: Color(0xFFFF8EAA)),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
-                  padding: EdgeInsets.zero,
                   tooltip: 'Pair Chat',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())),
                   icon: const Icon(Icons.phone_android, color: Colors.white),
@@ -227,8 +218,6 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     for (final doc in rooms) _RoomPreviewCard(
                       id: doc.id,
                       data: doc.data(),
-                      firestore: firestore,
-                      uid: ref.read(requireUserProvider).uid,
                       onJoin: () => _join(doc.id),
                     ),
                   ],
@@ -246,11 +235,9 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
 }
 
 class _RoomPreviewCard extends StatelessWidget {
-  const _RoomPreviewCard({required this.id, required this.data, required this.firestore, required this.uid, required this.onJoin});
+  const _RoomPreviewCard({required this.id, required this.data, required this.onJoin});
   final String id;
   final Map<String, dynamic> data;
-  final FirebaseFirestore firestore;
-  final String uid;
   final VoidCallback onJoin;
 
   @override
@@ -273,31 +260,6 @@ class _RoomPreviewCard extends StatelessWidget {
           ],
           Row(children: [
             Expanded(child: Text(data['name'] as String? ?? 'Sohbet Odası', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
-            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: firestore.collection('users').doc(uid).collection('favoriteRooms').doc(id).snapshots(),
-              builder: (context, favoriteSnapshot) {
-                final isFavorite = favoriteSnapshot.data?.exists == true;
-                return IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
-                  onPressed: () async {
-                    try {
-                      await FirebaseFunctions.instance.httpsCallable('toggleFavoriteRoom').call({'roomId': id});
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Favori işlemi yapılamadı: $error')),
-                        );
-                      }
-                    }
-                  },
-                  icon: Icon(
-                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    color: isFavorite ? const Color(0xFFFF6B91) : Colors.white70,
-                  ),
-                );
-              },
-            ),
             const Icon(Icons.call, color: Colors.white70, size: 18),
             Text(' $count/$capacity', style: const TextStyle(color: Colors.white)),
             const SizedBox(width: 12),
@@ -351,92 +313,6 @@ class _RoomPreviewCard extends StatelessWidget {
   }
 }
 
-class _FavoriteRoomsPage extends ConsumerWidget {
-  const _FavoriteRoomsPage();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final uid = ref.watch(requireUserProvider).uid;
-    final firestore = ref.watch(firestoreProvider);
-    return Scaffold(
-      backgroundColor: const Color(0xFF071321),
-      appBar: AppBar(backgroundColor: const Color(0xFF0A263D), foregroundColor: Colors.white, title: const Text('Favori Odalarım')),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: firestore.collection('users').doc(uid).collection('favoriteRooms').orderBy('createdAt', descending: true).snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return const Center(child: Text('Favori odalar yüklenemedi.', style: TextStyle(color: Colors.white70)));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Color(0xFF63CBEA)));
-          final favorites = snapshot.data!.docs;
-          if (favorites.isEmpty) return const Center(child: Padding(
-            padding: EdgeInsets.all(28),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.favorite_border_rounded, color: Color(0xFFFF8EAA), size: 58),
-              SizedBox(height: 12),
-              Text('Henüz favori odan yok', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
-              SizedBox(height: 6),
-              Text('Oda kartlarındaki kalp simgesine dokunarak odalarını burada toplayabilirsin.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB6C7D4))),
-            ]),
-          ));
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: favorites.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final roomId = favorites[index].id;
-              return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                future: firestore.collection('rooms').doc(roomId).get(),
-                builder: (context, roomSnapshot) {
-                  if (!roomSnapshot.hasData) return const ListTile(leading: CircularProgressIndicator(color: Color(0xFF63CBEA)), title: Text('Oda yükleniyor…', style: TextStyle(color: Colors.white70)));
-                  final roomDoc = roomSnapshot.data!;
-                  if (!roomDoc.exists || roomDoc.data()?['status'] != 'live') return Card(
-                    color: const Color(0xFF13283D),
-                    child: ListTile(
-                      title: Text(favorites[index].data()['roomName'] as String? ?? 'Artık aktif olmayan oda', style: const TextStyle(color: Colors.white)),
-                      subtitle: const Text('Bu oda artık aktif değil.', style: TextStyle(color: Colors.white60)),
-                      trailing: IconButton(tooltip: 'Favorilerden kaldır', icon: const Icon(Icons.favorite, color: Color(0xFFFF8EAA)), onPressed: () async {
-                        try { await FirebaseFunctions.instance.httpsCallable('toggleFavoriteRoom').call({'roomId': roomId}); } catch (_) {}
-                      }),
-                    ),
-                  );
-                  final data = roomDoc.data()!;
-                  final count = (data['participantCount'] as num?)?.toInt() ?? 0;
-                  final capacity = (data['capacity'] as num?)?.toInt() ?? 4;
-                  return Card(
-                    color: const Color(0xFF13283D),
-                    child: ListTile(
-                      onTap: count >= capacity ? null : () async {
-                        try {
-                          final room = await ref.read(roomsRepositoryProvider).getRoomById(roomId, uid);
-                          if (room == null || !context.mounted) return;
-                          final entered = await ref.read(roomLauncherProvider).enterRoom(room);
-                          if (context.mounted) await openRoomSheet(context, entered);
-                        } catch (error) {
-                          if (context.mounted) customSnackbar('Odaya katılınamadı', error.toString(), LogType.error);
-                        }
-                      },
-                      leading: const CircleAvatar(backgroundColor: Color(0xFF24465C), child: Icon(Icons.meeting_room_rounded, color: Color(0xFF63CBEA))),
-                      title: Text(data['name'] as String? ?? 'ALPHA Odası', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                      subtitle: Text('${count}/${capacity} kişi · ${data['category'] ?? 'Sohbet'}', style: const TextStyle(color: Colors.white60)),
-                      trailing: IconButton(
-                        tooltip: 'Favorilerden çıkar',
-                        icon: const Icon(Icons.favorite, color: Color(0xFFFF8EAA)),
-                        onPressed: () async {
-                          try { await FirebaseFunctions.instance.httpsCallable('toggleFavoriteRoom').call({'roomId': roomId}); }
-                          catch (error) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İşlem yapılamadı: $error'))); }
-                        },
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _MiniGameStrip extends StatelessWidget {
   const _MiniGameStrip();
 
@@ -444,7 +320,7 @@ class _MiniGameStrip extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
     Expanded(child: _MiniGameButton(
       icon: Icons.casino,
-      title: 'Şans Çarkı',
+      title: 'Altın Çarkı',
       subtitle: '1 Altın · 0–3 Altın ödül',
       onTap: () => showModalBottomSheet<void>(
         context: context,
@@ -528,7 +404,7 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(22, 22, 22, MediaQuery.of(context).viewInsets.bottom + 28),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Şans Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+      const Text('Altın Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       const Icon(Icons.casino, color: Colors.amber, size: 88),
       const Text('Her çevirme 1 Altın. Ödüller sunucu tarafından belirlenir: 0, 1, 2 veya 3 Altın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
