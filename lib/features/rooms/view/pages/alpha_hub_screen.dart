@@ -205,7 +205,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
+                  stream: firestore.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
                   builder: (context, snapshot) {
                     final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
                     return Container(
