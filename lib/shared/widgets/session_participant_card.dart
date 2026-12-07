@@ -6,6 +6,7 @@ import 'package:resonate/features/achievements/view/widgets/badge_mark.dart';
 import 'package:resonate/features/activity_status/model/activity_status_colors.dart';
 import 'package:resonate/features/theme/viewmodel/theme_notifier.dart';
 import 'package:resonate/shared/widgets/speaking_avatar.dart';
+import 'package:resonate/features/profile/view/widgets/alpha_avatar.dart';
 import 'package:resonate/utils/ui_sizes.dart';
 
 
@@ -57,7 +58,12 @@ class SessionParticipantCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = resolveAvatarUrl(ref, avatarUrl);
-    final card = privateRoomDesign && !featured ? _privateRoomTile(context, url) : featured ? _featured(context, url) : _tile(context, url);
+    final avatarId = ref.watch(userAvatarIdProvider(uid)).value;
+    final card = privateRoomDesign && !featured
+        ? _privateRoomTile(context, url, avatarId)
+        : featured
+            ? _featured(context, url, avatarId)
+            : _tile(context, url, avatarId);
     if (giftEmoji == null || giftEmoji!.isEmpty) return card;
     return Stack(
       clipBehavior: Clip.none,
@@ -84,7 +90,7 @@ class SessionParticipantCard extends ConsumerWidget {
   }
 
 
-  Widget _privateRoomTile(BuildContext context, String avatarUrl) {
+  Widget _privateRoomTile(BuildContext context, String avatarUrl, String? avatarId) {
     final scheme = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
@@ -93,6 +99,12 @@ class SessionParticipantCard extends ConsumerWidget {
         children: [
           if (videoView != null)
             videoView!
+          else if (avatarId != null)
+            Container(
+              color: const Color(0xFF21152F),
+              alignment: Alignment.center,
+              child: AlphaAvatar(avatarId: avatarId, size: 116),
+            )
           else
             Image.network(
               avatarUrl,
@@ -169,7 +181,7 @@ class SessionParticipantCard extends ConsumerWidget {
     );
   }
 
-  Widget _featured(BuildContext context, String avatarUrl) {
+  Widget _featured(BuildContext context, String avatarUrl, String? avatarId) {
     return _Card(
       padding: EdgeInsets.symmetric(
         horizontal: UiSizes.width_25,
@@ -180,6 +192,7 @@ class SessionParticipantCard extends ConsumerWidget {
           _avatar(
             context,
             avatarUrl,
+            avatarId: avatarId,
             radius: UiSizes.size_65,
             badgeSize: UiSizes.size_30,
             speakerExpiresAt: speakerExpiresAt,
@@ -214,7 +227,7 @@ class SessionParticipantCard extends ConsumerWidget {
     );
   }
 
-  Widget _tile(BuildContext context, String avatarUrl) {
+  Widget _tile(BuildContext context, String avatarUrl, String? avatarId) {
     return _Card(
       padding: EdgeInsets.symmetric(
         vertical: UiSizes.height_15,
@@ -227,6 +240,7 @@ class SessionParticipantCard extends ConsumerWidget {
           _avatar(
             context,
             avatarUrl,
+            avatarId: avatarId,
             radius: UiSizes.size_26,
             badgeSize: UiSizes.size_18,
             speakerExpiresAt: speakerExpiresAt,
@@ -258,6 +272,7 @@ class SessionParticipantCard extends ConsumerWidget {
   Widget _avatar(
     BuildContext context,
     String avatarUrl, {
+    String? avatarId,
     required double radius,
     required double badgeSize,
     DateTime? speakerExpiresAt,
@@ -273,13 +288,13 @@ class SessionParticipantCard extends ConsumerWidget {
           child: CircleAvatar(
             radius: radius,
             backgroundColor: Theme.of(context).colorScheme.primary,
-            child: CircleAvatar(
-              radius: radius - UiSizes.width_2,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest,
-              foregroundImage: NetworkImage(avatarUrl),
-            ),
+            child: avatarId != null
+                ? AlphaAvatar(avatarId: avatarId, size: (radius - UiSizes.width_2) * 2)
+                : CircleAvatar(
+                    radius: radius - UiSizes.width_2,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    foregroundImage: NetworkImage(avatarUrl),
+                  ),
           ),
         ),
         Positioned(
