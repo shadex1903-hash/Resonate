@@ -66,19 +66,154 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 
   Future<void> _createPrivateRoom() async {
-    // Tek dokunuşla varsayılan özel oda oluştur; kullanıcıyı ayar formuna sokma.
-    final now = DateTime.now();
-    final roomName = 'Oda ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final name = TextEditingController();
+    final description = TextEditingController();
+    var capacity = 4;
+    var color = '16A8D8';
+    var videoChat = false;
+    final settings = await showModalBottomSheet<({
+      String name,
+      String description,
+      int capacity,
+      String color,
+      bool videoChat,
+    })>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF14243D),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Özel Oda Oluştur',
+                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Odanın adını, kapasitesini ve görünümünü belirle.',
+                  style: TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: name,
+                  maxLength: 50,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Oda adı',
+                    labelStyle: TextStyle(color: Colors.white70),
+                    prefixIcon: Icon(Icons.meeting_room_outlined),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: description,
+                  maxLength: 240,
+                  minLines: 2,
+                  maxLines: 3,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Oda açıklaması',
+                    labelStyle: TextStyle(color: Colors.white70),
+                    prefixIcon: Icon(Icons.notes_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Koltuk sayısı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final seats in const [4, 6, 8, 10, 12])
+                      ChoiceChip(
+                        label: Text('$seats kişi'),
+                        selected: capacity == seats,
+                        onSelected: (_) => setSheetState(() => capacity = seats),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text('Oda teması', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    for (final entry in const {
+                      'Mavi': '16A8D8',
+                      'Mor': '6B35F5',
+                      'Pembe': 'E91E63',
+                      'Turuncu': 'F59E0B',
+                      'Turkuaz': '16B8B0',
+                      'Gece': '25334F',
+                    }.entries)
+                      GestureDetector(
+                        onTap: () => setSheetState(() => color = entry.value),
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: Color(int.parse('FF${entry.value}', radix: 16)),
+                          child: color == entry.value
+                              ? const Icon(Icons.check, color: Colors.white)
+                              : null,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Görüntülü sohbet', style: TextStyle(color: Colors.white)),
+                  subtitle: const Text('Odaya kamera ile katılıma izin ver', style: TextStyle(color: Colors.white60)),
+                  value: videoChat,
+                  onChanged: (value) => setSheetState(() => videoChat = value),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final roomName = name.text.trim();
+                      if (roomName.isEmpty) return;
+                      Navigator.pop(sheetContext, (
+                        name: roomName,
+                        description: description.text.trim(),
+                        capacity: capacity,
+                        color: color,
+                        videoChat: videoChat,
+                      ));
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Özel Odayı Oluştur'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    name.dispose();
+    description.dispose();
+    if (settings == null || !mounted) return;
     try {
       final room = await ref.read(roomLauncherProvider).createAndEnterLiveRoom(
-        name: roomName,
-        description: 'Yeni sohbetlere açık özel oda',
+        name: settings.name,
+        description: settings.description,
         tags: const ['Ortaya Karışık'],
-        requestedCapacity: 4,
+        requestedCapacity: settings.capacity,
         roomType: 'private',
         category: 'Ortaya Karışık',
-        videoChat: false,
-        roomColor: '16A8D8',
+        videoChat: settings.videoChat,
+        roomColor: settings.color,
       );
       if (mounted) await openRoomSheet(context, room);
     } catch (error) {
