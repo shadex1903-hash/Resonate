@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../src/index.js";
+import worker, { getAllowedPublishSources } from "../src/index.js";
 
 test("health endpoint reports migration foundation without requiring secrets", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/health"), {});
@@ -8,7 +8,7 @@ test("health endpoint reports migration foundation without requiring secrets", a
   assert.deepEqual(await response.json(), {
     service: "alpha-api",
     status: "ok",
-    migration: "foundation-only",
+    migration: "livekit-token-stage",
   });
 });
 
@@ -42,4 +42,16 @@ test("LiveKit token route requires a Firebase bearer token before checking secre
     body: JSON.stringify({ roomId: "alpha_public_1" }),
   }), { LIVEKIT_URL: "wss://example.livekit.cloud", LIVEKIT_API_KEY: "key", LIVEKIT_API_SECRET: "secret" });
   assert.equal(response.status, 401);
+});
+
+
+test("listeners cannot publish microphone or camera", () => {
+  assert.deepEqual(getAllowedPublishSources({ videoChat: { booleanValue: true } }, { isSpeaker: { booleanValue: false }, cameraAllowed: { booleanValue: true } }), []);
+});
+
+test("speakers can publish microphone but camera requires room and participant permission", () => {
+  const room = { videoChat: { booleanValue: true } };
+  assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: false } }), ["microphone"]);
+  assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone", "camera"]);
+  assert.deepEqual(getAllowedPublishSources({ videoChat: { booleanValue: false } }, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone"]);
 });
