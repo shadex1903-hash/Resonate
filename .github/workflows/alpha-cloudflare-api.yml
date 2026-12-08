@@ -1,0 +1,30 @@
+name: ALPHA Cloudflare API checks
+
+on:
+  push:
+    branches:
+      - alpha/cloudflare-migration
+    paths:
+      - "workers/alpha-api/**"
+      - ".github/workflows/alpha-cloudflare-api.yml"
+  pull_request:
+    paths:
+      - "workers/alpha-api/**"
+      - ".github/workflows/alpha-cloudflare-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/alpha-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run Worker foundation tests
+        run: npm test
