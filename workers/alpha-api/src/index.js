@@ -59,8 +59,72 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "alpha-api", status: "ok", migration: "foundation-only" }, 200, headers);
+      return json({ service: "alpha-api", status: "ok", migration: "livekit-token-stage" }, 200, headers);
     }
+
+    if (request.method === "POST" && url.pathname === "/v1/livekit/token") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) {
+        return json({ error: "livekit_not_configured" }, 503, headers);
+      }
+      let body;
+      try { body = await request.json(); }
+      catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const roomId = body && body.roomId;
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) {
+        return json({ error: "invalid_room_id" }, 400, headers);
+      }
+      const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+      const encodedRoom = encodeURIComponent(roomId);
+      const encodedUid = encodeURIComponent(user.uid);
+      const authHeader = { authorization: "Bearer " + match[1] };
+      const roomUrl = base + "/rooms/" + encodedRoom;
+      const memberUrl = roomUrl + "/participants/" + encodedUid;
+      const pair = await Promise.all([
+        fetch(roomUrl, { headers: authHeader }),
+        fetch(memberUrl, { headers: authHeader }),
+      ]);
+      if (pair[0].status === 404 || pair[1].status === 404) {
+        return json({ error: "room_membership_required" }, 403, headers);
+      }
+      if (!pair[0].ok || !pair[1].ok) return json({ error: "firestore_unavailable" }, 502, headers);
+      const roomDocument = await pair[0].json();
+      if (roomDocument.fields?.status?.stringValue !== "live") {
+        return json({ error: "room_unavailable" }, 404, headers);
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const toBase64Url = (bytes) => {
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+      };
+      const encodeJson = (value) => toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
+      const jwtHeader = encodeJson({ alg: "HS256", typ: "JWT" });
+      const jwtPayload = encodeJson({
+        iss: env.LIVEKIT_API_KEY,
+        sub: user.uid,
+        nbf: now - 5,
+        exp: now + 7200,
+        video: { roomJoin: true, room: roomId, canPublish: true, canSubscribe: true, canPublishData: true },
+      });
+      const signingInput = jwtHeader + "." + jwtPayload;
+      const key = await crypto.subtle.importKey(
+        "raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET),
+        { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+      );
+      const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signingInput));
+      return json({
+        livekit_socket_url: env.LIVEKIT_URL,
+        access_token: signingInput + "." + toBase64Url(new Uint8Array(signature)),
+        myDocId: user.uid,
+      }, 200, headers);
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/session") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
