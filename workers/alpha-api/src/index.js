@@ -2,6 +2,15 @@ const PROJECT_ID = "alpha-86532";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
+export function getAllowedPublishSources(roomFields = {}, memberFields = {}) {
+  const sources = [];
+  if (memberFields.isSpeaker?.booleanValue === true) sources.push("microphone");
+  if (roomFields.videoChat?.booleanValue === true && memberFields.cameraAllowed?.booleanValue === true && memberFields.isSpeaker?.booleanValue === true) {
+    sources.push("camera");
+  }
+  return sources;
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -93,10 +102,11 @@ export default {
         return json({ error: "room_membership_required" }, 403, headers);
       }
       if (!pair[0].ok || !pair[1].ok) return json({ error: "firestore_unavailable" }, 502, headers);
-      const roomDocument = await pair[0].json();
+      const [roomDocument, memberDocument] = await Promise.all([pair[0].json(), pair[1].json()]);
       if (roomDocument.fields?.status?.stringValue !== "live") {
         return json({ error: "room_unavailable" }, 404, headers);
       }
+      const publishSources = getAllowedPublishSources(roomDocument.fields || {}, memberDocument.fields || {});
       const now = Math.floor(Date.now() / 1000);
       const toBase64Url = (bytes) => {
         let binary = "";
@@ -110,7 +120,7 @@ export default {
         sub: user.uid,
         nbf: now - 5,
         exp: now + 7200,
-        video: { roomJoin: true, room: roomId, canPublish: true, canSubscribe: true, canPublishData: true },
+        video: { roomJoin: true, room: roomId, canPublish: publishSources.length > 0, canPublishSources: publishSources, canSubscribe: true, canPublishData: true },
       });
       const signingInput = jwtHeader + "." + jwtPayload;
       const key = await crypto.subtle.importKey(
