@@ -101,7 +101,7 @@ export default {
       const toBase64Url = (bytes) => {
         let binary = "";
         for (const byte of bytes) binary += String.fromCharCode(byte);
-        return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+        return btoa(binary).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
       };
       const encodeJson = (value) => toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
       const jwtHeader = encodeJson({ alg: "HS256", typ: "JWT" });
