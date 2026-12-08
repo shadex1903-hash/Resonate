@@ -24,3 +24,22 @@ test("unknown routes return 404", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/nope"), {});
   assert.equal(response.status, 404);
 });
+
+test("LiveKit token route rejects unauthenticated callers", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/livekit/token", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ roomId: "alpha_public_1" }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
+
+test("LiveKit token route requires a Firebase bearer token before checking secrets", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/livekit/token", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ roomId: "alpha_public_1" }),
+  }), { LIVEKIT_URL: "wss://example.livekit.cloud", LIVEKIT_API_KEY: "key", LIVEKIT_API_SECRET: "secret" });
+  assert.equal(response.status, 401);
+});
