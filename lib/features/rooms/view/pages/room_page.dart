@@ -550,9 +550,11 @@ class _RoomBody extends StatelessWidget {
           participant: participant,
         );
       },
-      emptyState: SessionStageEmpty(
-        message: AppLocalizations.of(context)!.noParticipantsYet,
-      ),
+      emptyState: speakers.isEmpty && listeners.isEmpty
+          ? SessionStageEmpty(
+              message: AppLocalizations.of(context)!.noParticipantsYet,
+            )
+          : null,
       controls: _Footer(room: room, onLeave: onLeave),
     );
   }
