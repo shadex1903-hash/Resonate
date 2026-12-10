@@ -27,7 +27,8 @@ void main() {
 
   testAppWidget('private rooms expose the create-room action', (tester) async {
     await pumpHub(tester);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.text('Hızlı oda oluştur'), findsOneWidget);
     await tester.tap(find.text('Özel Odalar'));
     await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -39,6 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ALPHA Odalar'));
     await tester.pumpAndSettle();
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.text('Hızlı oda oluştur'), findsOneWidget);
   });
 }
