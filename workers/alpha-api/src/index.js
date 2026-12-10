@@ -169,6 +169,71 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/boost") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) return json({ error: "invalid_room_id" }, 400, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const profileUrl = base + "/users/" + encodeURIComponent(user.uid);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const [roomResponse, profileResponse] = await Promise.all([
+          fetch(roomUrl, { headers: authHeader }), fetch(profileUrl, { headers: authHeader }),
+        ]);
+        if (roomResponse.status === 404 || profileResponse.status === 404) return json({ error: "room_or_profile_not_found" }, 404, headers);
+        if (!roomResponse.ok || !profileResponse.ok) throw new Error("firestore_read_failed");
+        const [room, profile] = await Promise.all([roomResponse.json(), profileResponse.json()]);
+        const rf = room.fields || {}, pf = profile.fields || {};
+        if (rf.status?.stringValue !== "live" || rf.roomType?.stringValue !== "private" ||
+            rf.isSystemRoom?.booleanValue === true) return json({ error: "private_room_unavailable" }, 404, headers);
+        if (rf.ownerUid?.stringValue !== user.uid) return json({ error: "permission_denied" }, 403, headers);
+        const balance = Number(pf.crystalBalance?.integerValue || pf.crystalBalance?.doubleValue || 0);
+        const cost = 10;
+        if (!Number.isSafeInteger(balance) || balance < cost) return json({ error: "insufficient_crystals", required: cost }, 409, headers);
+        const nowMs = Date.now();
+        const oldExpiry = rf.boostExpiresAt?.timestampValue ? Date.parse(rf.boostExpiresAt.timestampValue) : 0;
+        const boostExpiresAt = new Date(Math.max(nowMs, Number.isFinite(oldExpiry) ? oldExpiry : 0) + 86400000).toISOString();
+        const now = new Date(nowMs).toISOString();
+        const transactionId = crypto.randomUUID().replaceAll("-", "");
+        const nextBalance = balance - cost;
+        const boostCount = Number(rf.boostCount?.integerValue || 0) + 1;
+        const commit = await fetch(base + ":commit", {
+          method: "POST", headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ writes: [
+            { update: { name: profileUrl, fields: {
+              crystalBalance: { integerValue: String(nextBalance) }, updatedAt: { timestampValue: now },
+            } }, updateMask: { fieldPaths: ["crystalBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+            { update: { name: roomUrl, fields: {
+              boostCount: { integerValue: String(boostCount) }, boostExpiresAt: { timestampValue: boostExpiresAt },
+              boostedAt: { timestampValue: now }, updatedAt: { timestampValue: now },
+            } }, updateMask: { fieldPaths: ["boostCount", "boostExpiresAt", "boostedAt", "updatedAt"] }, currentDocument: { updateTime: room.updateTime } },
+            { update: { name: base + "/crystalTransactions/" + transactionId, fields: {
+              uid: { stringValue: user.uid }, roomId: { stringValue: roomId },
+              type: { stringValue: "private_room_boost" }, amount: { integerValue: String(-cost) },
+              balanceAfter: { integerValue: String(nextBalance) }, createdAt: { timestampValue: now },
+            } }, currentDocument: { exists: false } },
+          ] }),
+        });
+        if (commit.status === 409 || commit.status === 400) return json({ error: "balance_or_room_changed_retry" }, 409, headers);
+        if (!commit.ok) throw new Error("room_boost_commit_failed");
+        return json({ boosted: true, crystalsSpent: cost, boostExpiresAt: Date.parse(boostExpiresAt), balanceAfter: nextBalance }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_boost_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/settings") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
