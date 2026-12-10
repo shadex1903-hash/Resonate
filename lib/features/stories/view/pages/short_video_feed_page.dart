@@ -197,7 +197,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   Future<void> _openComments(String postId) async {
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF122638),
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
       builder: (sheetContext) => SafeArea(child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
         child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .62,
@@ -210,11 +210,11 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
               builder: (context, snapshot) {
                 if (snapshot.hasError) return const Center(child: Text('Yorumlar yüklenemedi.', style: TextStyle(color: Color(0xFF718397))));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
-                if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Henüz yorum yok. İlk yorumu sen yaz!', style: TextStyle(color: Colors.white70)));
+                if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Henüz yorum yok. İlk yorumu sen yaz!', style: TextStyle(color: Color(0xFF64798B))));
                 return ListView(children: [for (final doc in snapshot.data!.docs) ListTile(
                   contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person_outline)),
                   title: Text(doc.data()['authorName'] as String? ?? 'Kullanıcı', style: const TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
-                  subtitle: Text(doc.data()['text'] as String? ?? '', style: const TextStyle(color: Colors.white70)),
+                  subtitle: Text(doc.data()['text'] as String? ?? '', style: const TextStyle(color: Color(0xFF64798B))),
                 )]);
               },
             )),
@@ -249,7 +249,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 
   Future<void> _pickAndPublishStory() async {
     final choice = await showModalBottomSheet<String>(
-      context: context, backgroundColor: const Color(0xFF122638),
+      context: context, backgroundColor: Colors.white,
       builder: (context) => SafeArea(child: Wrap(children: [
         ListTile(leading: const Icon(Icons.photo, color: Color(0xFF079FE8)), title: const Text('Fotoğraf hikâyesi', style: TextStyle(color: Color(0xFF17324A))), onTap: () => Navigator.pop(context, 'image')),
         ListTile(leading: const Icon(Icons.videocam, color: Color(0xFFFF35B8)), title: const Text('Video hikâyesi', style: TextStyle(color: Color(0xFF17324A))), onTap: () => Navigator.pop(context, 'video')),
