@@ -83,6 +83,32 @@ class AlphaApiClient {
     'allowed': allowed,
   });
 
+  Future<Map<String, dynamic>> setRoomLock({
+    required String roomId,
+    required bool locked,
+  }) => _post('/v1/rooms/lock', {'roomId': roomId, 'locked': locked});
+
+  Future<Map<String, dynamic>> moderateParticipant({
+    required String roomId,
+    required String targetUid,
+    required String action,
+  }) => _post('/v1/rooms/moderate', {
+    'roomId': roomId,
+    'targetUid': targetUid,
+    'action': action,
+  });
+
+  Future<Map<String, dynamic>> setParticipantMute({
+    required String roomId,
+    required String targetUid,
+    required bool muted,
+  }) => _post('/v1/rooms/mute', {
+    'roomId': roomId,
+    'targetUid': targetUid,
+    'muted': muted,
+  });
+
+
 
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
