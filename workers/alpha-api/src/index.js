@@ -451,6 +451,7 @@ export default {
         const masks = Object.keys(fields);
         if (speaker && tf.isAdmin?.booleanValue !== true) fields.speakerExpiresAt = { timestampValue: new Date(Date.now() + seconds * 1000).toISOString() };
         else masks.push("speakerExpiresAt");
+        if (!speaker) masks.push("activeGift");
         const params = new URLSearchParams();
         for (const mask of masks) params.append("updateMask.fieldPaths", mask);
         params.set("currentDocument.updateTime", target.updateTime);
