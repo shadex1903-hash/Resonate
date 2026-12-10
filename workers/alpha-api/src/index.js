@@ -166,6 +166,105 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/camera-permission") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return json({ error: "firebase_admin_not_configured" }, 503, headers);
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, targetUid, allowed } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
+          typeof targetUid !== "string" || !targetUid || targetUid.length > 128 ||
+          typeof allowed !== "boolean") return json({ error: "invalid_camera_permission_request" }, 400, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const actorUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
+        const targetUrl = roomUrl + "/participants/" + encodeURIComponent(targetUid);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const [roomResponse, actorResponse, targetResponse] = await Promise.all([
+          fetch(roomUrl, { headers: authHeader }),
+          fetch(actorUrl, { headers: authHeader }),
+          fetch(targetUrl, { headers: authHeader }),
+        ]);
+        if (roomResponse.status === 404 || actorResponse.status === 404 || targetResponse.status === 404) {
+          return json({ error: "room_or_participant_not_found" }, 404, headers);
+        }
+        if (!roomResponse.ok || !actorResponse.ok || !targetResponse.ok) throw new Error("firestore_read_failed");
+        const [room, actor, target] = await Promise.all([
+          roomResponse.json(), actorResponse.json(), targetResponse.json(),
+        ]);
+        const roomFields = room.fields || {};
+        const actorFields = actor.fields || {};
+        const targetFields = target.fields || {};
+        if (roomFields.status?.stringValue !== "live") return json({ error: "room_unavailable" }, 404, headers);
+        const isOwner = roomFields.ownerUid?.stringValue === user.uid;
+        const isModerator = actorFields.isModerator?.booleanValue === true || actorFields.isAdmin?.booleanValue === true;
+        if (!isOwner && !isModerator) return json({ error: "permission_denied" }, 403, headers);
+        if (targetUid === user.uid && (!isOwner || !allowed)) {
+          return json({ error: "self_camera_permission_denied" }, 403, headers);
+        }
+        if (!isOwner && (targetFields.isAdmin?.booleanValue === true || targetFields.isModerator?.booleanValue === true)) {
+          return json({ error: "moderator_camera_permission_denied" }, 403, headers);
+        }
+        const now = new Date().toISOString();
+        const fields = {
+          cameraAllowed: { booleanValue: allowed },
+          cameraPermissionUpdatedAt: { timestampValue: now },
+        };
+        const masks = ["cameraAllowed", "cameraPermissionUpdatedAt"];
+        if (!allowed) {
+          fields.cameraEnabled = { booleanValue: false };
+          masks.push("cameraEnabled");
+        }
+        const params = new URLSearchParams();
+        for (const mask of masks) params.append("updateMask.fieldPaths", mask);
+        params.set("currentDocument.updateTime", target.updateTime);
+        const update = await fetch(targetUrl + "?" + params.toString(), {
+          method: "PATCH",
+          headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ fields }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("camera_permission_write_failed");
+        if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+          try {
+            const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListParticipants", { room: roomId });
+            const online = (listed.participants || []).some((participant) => participant.identity === targetUid);
+            if (online) {
+              const canPublish = targetFields.isSpeaker?.booleanValue === true;
+              const sources = canPublish
+                ? ["MICROPHONE", ...(allowed && roomFields.videoChat?.booleanValue === true ? ["CAMERA"] : [])]
+                : [];
+              await liveKitAdminRequest(env, "/twirp/livekit.RoomService/UpdateParticipant", {
+                room: roomId,
+                identity: targetUid,
+                permission: {
+                  can_subscribe: true,
+                  can_publish: canPublish,
+                  can_publish_data: canPublish,
+                  can_publish_sources: sources,
+                },
+              });
+            }
+          } catch (_) {
+            return json({ error: "permission_saved_livekit_sync_failed_retry" }, 502, headers);
+          }
+        }
+        return json({ roomId, targetUid, allowed }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "camera_permission_update_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/capacity") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
