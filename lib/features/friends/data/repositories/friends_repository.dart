@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/auth/model/auth_user.dart';
 import 'package:resonate/features/friends/model/friends_model.dart';
+import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 import 'package:resonate/utils/enums/friend_request_status.dart';
 import 'package:resonate/utils/dev_log.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,6 +15,11 @@ part 'generated/friends_repository.g.dart';
 FriendsRepository friendsRepository(Ref ref) => FriendsRepository(
   firestore: ref.watch(firestoreProvider),
   firebaseFunctions: ref.watch(firebaseFunctionsProvider),
+  alphaApi: AlphaApiClient(
+    auth: const String.fromEnvironment('ALPHA_API_BASE_URL').isEmpty
+        ? null
+        : ref.watch(firebaseAuthProvider),
+  ),
 );
 
 class FriendsRepository {
@@ -23,11 +29,14 @@ class FriendsRepository {
     TablesDB? tables,
     Realtime? realtime,
     FirebaseFunctions? firebaseFunctions,
+    AlphaApiClient? alphaApi,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _firebaseFunctions = firebaseFunctions;
+       _firebaseFunctions = firebaseFunctions,
+       _alphaApi = alphaApi;
 
   final FirebaseFirestore _firestore;
   final FirebaseFunctions? _firebaseFunctions;
+  final AlphaApiClient? _alphaApi;
 
   CollectionReference<Map<String, dynamic>> get _requests =>
       _firestore.collection('friendRequests');
@@ -86,6 +95,13 @@ class FriendsRepository {
     final existingBeforeWrite = await reference.get();
     if (existingBeforeWrite.exists) {
       return FriendsModel.fromJson({'\$id': docId, ...existingBeforeWrite.data()!});
+    }
+    final alphaApi = _alphaApi;
+    if (alphaApi?.isConfigured == true) {
+      await alphaApi!.createFriendRequest(recieverId);
+      final created = await reference.get();
+      if (!created.exists) throw StateError('Cloudflare did not create the friend request.');
+      return FriendsModel.fromJson({'\$id': docId, ...created.data()!});
     }
     final functions = _firebaseFunctions;
     if (functions != null) {
