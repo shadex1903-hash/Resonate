@@ -181,7 +181,8 @@ export default {
         const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListRooms", { names: ALPHA_ROOM_DEFINITIONS.map((room) => room.id) });
         const liveRooms = new Set((listed.rooms || []).map((room) => room.name));
         for (const room of ALPHA_ROOM_DEFINITIONS) {
-          if (!liveRooms.has(room.id)) {
+          const liveRoomMissing = !liveRooms.has(room.id);
+          if (liveRoomMissing) {
             await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
               name: room.id, empty_timeout: 31536000, max_participants: room.capacity,
             });
@@ -214,6 +215,24 @@ export default {
             if (!created.ok && created.status !== 409) throw new Error("alpha_room_document_create_failed");
           } else if (!existing.ok) {
             throw new Error("firestore_read_failed");
+          } else if (liveRoomMissing) {
+            const staleMembers = await fetch(docUrl + "/participants?pageSize=100", { headers: firestoreHeaders });
+            if (!staleMembers.ok) throw new Error("firestore_participant_list_failed");
+            const staleData = await staleMembers.json();
+            for (const member of staleData.documents || []) {
+              const removed = await fetch("https://firestore.googleapis.com/v1/" + member.name, {
+                method: "DELETE", headers: firestoreHeaders,
+              });
+              if (!removed.ok && removed.status !== 404) throw new Error("stale_participant_cleanup_failed");
+            }
+            const reset = await fetch(docUrl + "?updateMask.fieldPaths=participantCount&updateMask.fieldPaths=updatedAt", {
+              method: "PATCH", headers: firestoreHeaders,
+              body: JSON.stringify({ fields: {
+                participantCount: { integerValue: "0" },
+                updatedAt: { timestampValue: new Date().toISOString() },
+              } }),
+            });
+            if (!reset.ok) throw new Error("alpha_room_count_reset_failed");
           }
         }
         return json({ rooms: ALPHA_ROOM_DEFINITIONS.map(({ id, name, capacity }) => ({ id, name, capacity })) }, 200, headers);
