@@ -273,6 +273,38 @@ async function runExpirySweep(env) {
       try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/DeleteRoom", { room: roomId }); } catch (_) {}
     }
   }
+
+  const minesCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const minesQuery = await fetch(base + ":runQuery", {
+    method: "POST", headers,
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: "miniGameSessions" }],
+      where: { fieldFilter: {
+        field: { fieldPath: "createdAt" }, op: "LESS_THAN_OR_EQUAL",
+        value: { timestampValue: minesCutoff },
+      } },
+      limit: 200,
+    } }),
+  });
+  if (!minesQuery.ok) throw new Error("expired_mines_query_failed");
+  const minesRows = await minesQuery.json();
+  for (const row of minesRows) {
+    const game = row.document;
+    if (!game?.name || game.fields?.status?.stringValue !== "active") continue;
+    const commit = await fetch(base + ":commit", {
+      method: "POST", headers,
+      body: JSON.stringify({ writes: [{
+        update: { name: game.name, fields: {
+          status: { stringValue: "expired" }, endedAt: { timestampValue: now },
+        } },
+        updateMask: { fieldPaths: ["status", "endedAt"] },
+        currentDocument: { updateTime: game.updateTime },
+      }] }),
+    });
+    if (commit.status === 409 || commit.status === 400) continue;
+    if (!commit.ok) throw new Error("expired_mines_commit_failed");
+  }
+
 }
 
 export default {
