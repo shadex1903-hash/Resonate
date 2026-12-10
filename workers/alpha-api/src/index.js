@@ -264,13 +264,13 @@ export default {
             createdAt: { timestampValue: now },
           } }, currentDocument: { exists: false } });
         }
+        const token = await mintLiveKitToken(env, user.uid, roomId,
+          { videoChat: { booleanValue: videoChat } },
+          { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } });
         const commit = await fetch(base + ":commit", {
           method: "POST", headers: firestoreHeaders, body: JSON.stringify({ writes }),
         });
         if (!commit.ok) throw new Error("room_firestore_commit_failed");
-        const token = await mintLiveKitToken(env, user.uid, roomId,
-          { videoChat: { booleanValue: videoChat } },
-          { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } });
         return json({ livekit_room: { name: roomId }, ...token }, 200, headers);
       } catch (error) {
         if (roomId) {
