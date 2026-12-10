@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resonate/core/providers/get_storage_provider.dart';
@@ -144,17 +143,14 @@ void main() {
   testWidgets('the Rooms tab exposes the audio-room action', (tester) async {
     await pumpTabView(tester, bottomTab: 3);
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(SpeedDial), findsOneWidget);
-    await tester.tap(find.byType(SpeedDial));
-    await tester.pumpAndSettle();
-    expect(find.text('3 veya 4 kişilik hızlı oda oluştur'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.text('Hızlı oda oluştur'), findsOneWidget);
   });
 
   testWidgets('quick room action skips the manual room form', (tester) async {
     await pumpTabView(tester, bottomTab: 3);
-    await tester.tap(find.byType(SpeedDial));
+    await tester.tap(find.text('Hızlı oda oluştur'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3 veya 4 kişilik hızlı oda oluştur'));
     await tester.pumpAndSettle();
     expect(tabView.setIndexCalls, isNot(contains(2)));
     expect(find.byType(CreateRoomPage), findsNothing);
