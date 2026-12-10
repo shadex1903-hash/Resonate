@@ -8,7 +8,7 @@ test("health endpoint reports migration foundation without requiring secrets", a
   assert.deepEqual(await response.json(), {
     service: "alpha-api",
     status: "ok",
-    migration: "room-create-stage",
+    migration: "room-moderation-stage",
   });
 });
 
