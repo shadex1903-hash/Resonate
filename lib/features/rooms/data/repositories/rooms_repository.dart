@@ -472,6 +472,10 @@ class RoomsRepository {
     required String targetUid,
     required bool muted,
   }) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.setParticipantMute(roomId: roomId, targetUid: targetUid, muted: muted);
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions == null) {
       throw StateError('Firebase Functions is required to manage room microphones.');
@@ -530,6 +534,10 @@ class RoomsRepository {
   }
 
   Future<void> setRoomLock({required String roomId, required bool locked}) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.setRoomLock(roomId: roomId, locked: locked);
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions == null) {
       throw StateError('Firebase Functions is required to change room lock.');
@@ -540,9 +548,25 @@ class RoomsRepository {
     });
   }
 
+  Future<void> moderateParticipant({
+    required String roomId,
+    required String targetUid,
+    required String action,
+  }) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.moderateParticipant(roomId: roomId, targetUid: targetUid, action: action);
+      return;
+    }
+    final functions = _firebaseFunctions;
+    if (functions == null) throw StateError('Room moderation backend is not configured.');
+    await functions.httpsCallable('moderateRoomParticipant').call({
+      'roomId': roomId, 'targetUid': targetUid, 'action': action,
+    });
+  }
+
   Future<void> kickParticipant(String docId, {String? roomId}) async {
     if (roomId == null || roomId.isEmpty) {
-      throw ArgumentError('roomId is required for a Firebase participant removal.');
+      throw ArgumentError('roomId is required for a participant removal.');
     }
     await moderateParticipant(roomId: roomId, targetUid: docId, action: 'kick');
   }
