@@ -73,6 +73,17 @@ class AlphaApiClient {
     'capacity': capacity,
   });
 
+  Future<Map<String, dynamic>> setCameraPermission({
+    required String roomId,
+    required String targetUid,
+    required bool allowed,
+  }) => _post('/v1/rooms/camera-permission', {
+    'roomId': roomId,
+    'targetUid': targetUid,
+    'allowed': allowed,
+  });
+
+
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
