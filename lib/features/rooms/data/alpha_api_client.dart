@@ -135,6 +135,9 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
+  Future<Map<String, dynamic>> createFriendRequest(String receiverUid) =>
+      _post('/v1/friends/request', {'receiverUid': receiverUid});
+
   Future<Map<String, dynamic>> extendRoomParticipantTime({
     required String roomId,
     String? targetUid,
