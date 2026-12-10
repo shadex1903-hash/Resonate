@@ -137,6 +137,13 @@ class FriendsRepository {
   }
 
   Future<FriendsModel> acceptFriendRequest(FriendsModel friendModel) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.acceptFriendRequest(friendModel.docId);
+      return friendModel.copyWith(
+        requestStatus: FriendRequestStatus.accepted,
+        users: [friendModel.senderId, friendModel.recieverId],
+      );
+    }
     final functions = _firebaseFunctions;
     if (functions != null) {
       await functions.httpsCallable('acceptFriendRequest').call({'requestId': friendModel.docId});
@@ -159,6 +166,10 @@ class FriendsRepository {
   }
 
   Future<void> deleteFriendRow(String docId) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.deleteFriendRequest(docId);
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions != null) {
       await functions.httpsCallable('deleteFriendRequest').call({'requestId': docId});
