@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' hide Row;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:resonate/core/providers/firebase_providers.dart';
+import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 import 'package:resonate/features/stories/model/story.dart';
 import 'package:resonate/features/stories/model/chapter.dart';
 import 'package:resonate/features/stories/model/story_detail_state.dart';
@@ -22,6 +23,7 @@ final firebaseSocialRepositoryProvider = Provider<FirebaseSocialRepository>((ref
     functions: ref.watch(firebaseFunctionsProvider),
     storage: ref.watch(firebaseStorageProvider),
     auth: ref.watch(firebaseAuthProvider),
+    alphaApi: AlphaApiClient(auth: ref.watch(firebaseAuthProvider)),
   );
 });
 
@@ -33,12 +35,15 @@ class FirebaseSocialRepository {
     required FirebaseFunctions functions,
     required FirebaseStorage storage,
     required FirebaseAuth auth,
-  }) : _db = firestore, _functions = functions, _storage = storage, _auth = auth;
+    AlphaApiClient? alphaApi,
+  }) : _db = firestore, _functions = functions, _storage = storage, _auth = auth,
+       _alphaApi = alphaApi ?? AlphaApiClient(auth: auth);
 
   final FirebaseFirestore _db;
   final FirebaseFunctions _functions;
   final FirebaseStorage _storage;
   final FirebaseAuth _auth;
+  final AlphaApiClient _alphaApi;
 
   String get _uid {
     final value = _auth.currentUser?.uid;
@@ -445,6 +450,9 @@ class FirebaseSocialRepository {
   Future<Map<String, dynamic>> extendRoomParticipantTime({
     required String roomId, String? targetUid,
   }) async {
+    if (_alphaApi.isConfigured) {
+      return _alphaApi.extendRoomParticipantTime(roomId: roomId, targetUid: targetUid);
+    }
     final result = await _call('extendRoomParticipantTime').call({
       'roomId': roomId,
       if (targetUid != null) 'targetUid': targetUid,
@@ -453,6 +461,7 @@ class FirebaseSocialRepository {
   }
 
   Future<Map<String, dynamic>> consumeDailyAction(String action, {String? roomId}) async {
+    if (_alphaApi.isConfigured) return _alphaApi.consumeDailyAction(action, roomId: roomId);
     final result = await _call('grantDailyAction').call({
       'action': action,
       if (roomId != null) 'roomId': roomId,
