@@ -166,7 +166,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
                     children: [
                       SpeedDialChild(
                         child: const Icon(Icons.multitrack_audio),
-                        label: '3 veya 4 kişilik hızlı oda oluştur',
+                        label: 'Hızlı oda oluştur',
                         onTap: _createQuickVoiceRoom,
                       ),
                     ],
