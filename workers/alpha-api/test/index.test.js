@@ -117,3 +117,17 @@ for (const [path, body] of [
     assert.deepEqual(await response.json(), { error: "unauthenticated" });
   });
 }
+
+
+for (const [path, body] of [
+  ["/v1/rooms/settings", { roomId: "private_room_1", name: "Alpha", description: "", roomColor: "6B35F5", videoChat: false }],
+  ["/v1/rooms/boost", { roomId: "private_room_1" }],
+]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
