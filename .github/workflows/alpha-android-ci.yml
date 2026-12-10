@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: alpha-android-ci-final-validation-v2
-  cancel-in-progress: false
+  group: alpha-android-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
