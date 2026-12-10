@@ -151,3 +151,19 @@ test("room leave endpoint requires Firebase authentication", async () => {
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "unauthenticated" });
 });
+
+
+for (const [path, body] of [
+  ["/v1/games/wheel/play", {}],
+  ["/v1/games/mines/start", {}],
+  ["/v1/games/mines/reveal", { sessionId: "game_1", index: 0 }],
+  ["/v1/games/mines/cashout", { sessionId: "game_1" }],
+]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
