@@ -280,61 +280,107 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
       body: SafeArea(
         child: Column(children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A1030), Color(0xFF35145C), Color(0xFF5B22A5)])),
-            child: Column(children: [
-              Row(children: [
-                const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD76A), size: 28),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _mainTab == 0 ? 'Grup Sohbet' : 'Odalar',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF130B20), Color(0xFF25113D), Color(0xFF49206E)],
+              ),
+              border: Border(bottom: BorderSide(color: Color(0xFF65418A), width: .7)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFB77BFF), Color(0xFF6D35B4)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x556D35B4), blurRadius: 14, offset: Offset(0, 5)),
+                        ],
+                      ),
+                      child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 25),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('ALPHA', style: TextStyle(color: Colors.white, fontSize: 19, height: 1, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                          const SizedBox(height: 4),
+                          Text(
+                            _mainTab == 0 ? 'Topluluklara katıl, sesini duyur' : 'Canlı sohbet odalarını keşfet',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFD6C5E8), fontSize: 10.5, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Bilgi',
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const AlertDialog(
+                          title: Text('ALPHA odaları'),
+                          content: Text('ALPHA odaları herkese açıktır. Özel odaları kendin oluşturabilir ve koltuk sayılarını yönetebilirsin.'),
+                        ),
+                      ),
+                      icon: const Icon(Icons.help_outline_rounded, color: Colors.white70, size: 21),
+                    ),
+                    IconButton(
+                      constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Eşleşme',
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())),
+                      icon: const Icon(Icons.favorite_border_rounded, color: Colors.white70, size: 21),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: firestore.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
+                    builder: (context, snapshot) {
+                      final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xCC160D25),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFF76509B), width: .8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.circle, color: Color(0xFFFFC247), size: 9),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFC247), size: 17),
+                            const SizedBox(width: 4),
+                            Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                            Container(width: 1, height: 17, margin: const EdgeInsets.symmetric(horizontal: 11), color: const Color(0xFF604675)),
+                            const Icon(Icons.diamond_rounded, color: Color(0xFFB98BFF), size: 17),
+                            const SizedBox(width: 4),
+                            Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Bilgi',
-                  onPressed: () => showDialog<void>(context: context, builder: (_) => const AlertDialog(
-                    title: Text('ALPHA odaları'),
-                    content: Text('ALPHA odaları herkese açıktır. Özel odaları kendin oluşturabilir ve koltuk sayılarını yönetebilirsin.'),
-                  )),
-                  icon: const Icon(Icons.info_outline, color: Colors.white),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Pair Chat',
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairChatHubPage())),
-                  icon: const Icon(Icons.phone_android, color: Colors.white),
-                ),
-              ]),
-              Align(
-                alignment: Alignment.centerRight,
-                child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: firestore.collection('users').doc(ref.read(requireUserProvider).uid).snapshots(),
-                  builder: (context, snapshot) {
-                    final wallet = snapshot.data?.data() ?? const <String, dynamic>{};
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(color: const Color(0xFF211433), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF6B43A0))),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.monetization_on, color: Color(0xFFFFB300), size: 20),
-                        const SizedBox(width: 4),
-                        Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.diamond, color: Color(0xFF9B59FF), size: 20),
-                        const SizedBox(width: 4),
-                        Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      ]),
-                    );
-                  },
-                ),
-              ),
-            ]),
+              ],
+            ),
           ),
           if (_mainTab == 0) ...[
             Padding(
