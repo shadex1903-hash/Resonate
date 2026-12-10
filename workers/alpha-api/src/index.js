@@ -35,6 +35,73 @@ async function mintLiveKitToken(env, uid, roomId, roomFields, memberFields) {
   return { livekit_socket_url: env.LIVEKIT_URL, access_token: input + "." + base64Url(new Uint8Array(signature)), myDocId: uid };
 }
 
+
+const ALPHA_ROOM_DEFINITIONS = [
+  { id: "alpha_public_1", name: "Ortaya Karışık", capacity: 4, color: "5B2DA8" },
+  { id: "alpha_public_2", name: "Yeni İnsanlar", capacity: 4, color: "E91E63" },
+  { id: "alpha_public_3", name: "Serbest Sohbet", capacity: 6, color: "F59E0B" },
+];
+
+function pemToBytes(pem) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(body);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function signJwt(payload, privateKeyPem, keyId) {
+  const header = base64Url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT", ...(keyId ? { kid: keyId } : {}) })));
+  const body = base64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const input = header + "." + body;
+  const key = await crypto.subtle.importKey("pkcs8", pemToBytes(privateKeyPem),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input));
+  return input + "." + base64Url(new Uint8Array(signature));
+}
+
+async function getGoogleAccessToken(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("firebase_admin_not_configured");
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key) throw new Error("invalid_service_account");
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = await signJwt({
+    iss: account.client_email,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }, account.private_key, account.private_key_id);
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  if (!response.ok) throw new Error("google_oauth_failed");
+  const data = await response.json();
+  if (!data.access_token) throw new Error("google_oauth_missing_token");
+  return data.access_token;
+}
+
+async function liveKitAdminRequest(env, method, path, body) {
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signJwt({
+    iss: env.LIVEKIT_API_KEY,
+    nbf: now - 5,
+    exp: now + 300,
+    video: { roomCreate: true, roomList: true, roomAdmin: true },
+  }, env.LIVEKIT_API_SECRET);
+  const apiUrl = env.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+  const response = await fetch(apiUrl + path, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  if (!response.ok) throw new Error("livekit_admin_request_failed");
+  return response.json();
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -95,6 +162,67 @@ export default {
       return json({ service: "alpha-api", status: "ok", migration: "room-join-stage" }, 200, headers);
     }
 
+
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/ensure-alpha") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      try { await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) {
+        return json({ error: "livekit_not_configured" }, 503, headers);
+      }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return json({ error: "firebase_admin_not_configured" }, 503, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const firestoreHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
+        const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListRooms", { names: ALPHA_ROOM_DEFINITIONS.map((room) => room.id) });
+        const liveRooms = new Set((listed.rooms || []).map((room) => room.name));
+        for (const room of ALPHA_ROOM_DEFINITIONS) {
+          if (!liveRooms.has(room.id)) {
+            await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
+              name: room.id, empty_timeout: 31536000, max_participants: room.capacity,
+            });
+          }
+          const docUrl = base + "/rooms/" + room.id;
+          const existing = await fetch(docUrl, { headers: firestoreHeaders });
+          if (existing.status === 404) {
+            const fields = {
+              name: { stringValue: room.name },
+              description: { stringValue: "Herkese açık, sürekli aktif ALPHA odası" },
+              ownerUid: { stringValue: "__alpha_system__" },
+              roomType: { stringValue: "alpha" },
+              isSystemRoom: { booleanValue: true },
+              category: { stringValue: "Sohbet" },
+              roomColor: { stringValue: room.color },
+              capacity: { integerValue: String(room.capacity) },
+              participantCount: { integerValue: "0" },
+              isPrivate: { booleanValue: false },
+              isLocked: { booleanValue: false },
+              expiryMode: { stringValue: "kick" },
+              status: { stringValue: "live" },
+              tags: { arrayValue: { values: [{ stringValue: "ALPHA" }, { stringValue: "Herkese Açık" }] } },
+              reportedUsers: { arrayValue: { values: [] } },
+              createdAt: { timestampValue: new Date().toISOString() },
+              updatedAt: { timestampValue: new Date().toISOString() },
+            };
+            const created = await fetch(docUrl + "?currentDocument.exists=false", {
+              method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
+            });
+            if (!created.ok && created.status !== 409) throw new Error("alpha_room_document_create_failed");
+          } else if (!existing.ok) {
+            throw new Error("firestore_read_failed");
+          }
+        }
+        return json({ rooms: ALPHA_ROOM_DEFINITIONS.map(({ id, name, capacity }) => ({ id, name, capacity })) }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        const status = reason.includes("not_configured") ? 503 : 502;
+        return json({ error: status === 503 ? reason : "alpha_rooms_setup_failed" }, status, headers);
+      }
+    }
 
     if (request.method === "POST" && url.pathname === "/v1/rooms/join") {
       const authorization = request.headers.get("authorization") || "";
