@@ -135,6 +135,21 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
+  Future<Map<String, dynamic>> extendRoomParticipantTime({
+    required String roomId,
+    String? targetUid,
+  }) => _post('/v1/rooms/extend', {
+    'roomId': roomId,
+    if (targetUid != null) 'targetUid': targetUid,
+  });
+
+  Future<Map<String, dynamic>> consumeDailyAction(
+    String action, {String? roomId}
+  ) => _post('/v1/users/daily-action', {
+    'action': action,
+    if (roomId != null) 'roomId': roomId,
+  });
+
   Future<Map<String, dynamic>> playGoldWheel() =>
       _post('/v1/games/wheel/play', const {});
 
