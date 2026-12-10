@@ -325,6 +325,64 @@ export default {
       }
     }
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/leave") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) return json({ error: "invalid_room_id" }, 400, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const memberUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const [roomResponse, memberResponse] = await Promise.all([
+          fetch(roomUrl, { headers: authHeader }), fetch(memberUrl, { headers: authHeader }),
+        ]);
+        if (roomResponse.status === 404) return json({ left: true }, 200, headers);
+        if (!roomResponse.ok) throw new Error("room_read_failed");
+        if (memberResponse.status === 404) return json({ left: true }, 200, headers);
+        if (!memberResponse.ok) throw new Error("participant_read_failed");
+        const [room, member] = await Promise.all([roomResponse.json(), memberResponse.json()]);
+        const count = Number(room.fields?.participantCount?.integerValue || 1);
+        const isAlpha = room.fields?.roomType?.stringValue === "alpha" || room.fields?.isSystemRoom?.booleanValue === true;
+        const nextCount = isAlpha ? Math.max(0, count - 1) : Math.max(1, count - 1);
+        const fields = {
+          participantCount: { integerValue: String(nextCount) },
+          updatedAt: { timestampValue: new Date().toISOString() },
+        };
+        const masks = ["participantCount", "updatedAt"];
+        if (room.fields?.roomControllerUid?.stringValue === user.uid) masks.push("roomControllerUid", "roomControllerClaimedAt");
+        const params = new URLSearchParams();
+        for (const field of masks) params.append("updateMask.fieldPaths", field);
+        params.set("currentDocument.updateTime", room.updateTime);
+        const commit = await fetch(base + ":commit", {
+          method: "POST", headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ writes: [
+            { delete: memberUrl, currentDocument: { updateTime: member.updateTime } },
+            { update: { name: roomUrl, fields }, updateMask: { fieldPaths: masks }, currentDocument: { updateTime: room.updateTime } },
+          ] }),
+        });
+        if (commit.status === 409 || commit.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!commit.ok) throw new Error("room_leave_commit_failed");
+        if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+          try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/RemoveParticipant", { room: roomId, identity: user.uid }); } catch (_) {}
+        }
+        return json({ left: true, roomId }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_leave_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/lock") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
