@@ -83,6 +83,23 @@ class AlphaApiClient {
     'allowed': allowed,
   });
 
+  Future<Map<String, dynamic>> updatePrivateRoomSettings({
+    required String roomId,
+    required String name,
+    required String description,
+    required String roomColor,
+    required bool videoChat,
+  }) => _post('/v1/rooms/settings', {
+    'roomId': roomId,
+    'name': name,
+    'description': description,
+    'roomColor': roomColor,
+    'videoChat': videoChat,
+  });
+
+  Future<Map<String, dynamic>> boostPrivateRoom(String roomId) =>
+      _post('/v1/rooms/boost', {'roomId': roomId});
+
   Future<Map<String, dynamic>> setRoomLock({
     required String roomId,
     required bool locked,
