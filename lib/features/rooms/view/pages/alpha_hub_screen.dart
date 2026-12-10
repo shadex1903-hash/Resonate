@@ -622,11 +622,8 @@ class _MiniGameButton extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(16),
     child: Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: const Color(0xFF13283D), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2C526B)), boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, 5))]),
-      child: Container(
-      height: 126,
-      padding: const EdgeInsets.all(14),
+      height: 104,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -635,23 +632,28 @@ class _MiniGameButton extends StatelessWidget {
               ? const [Color(0xFFFFB13B), Color(0xFFE97824)]
               : const [Color(0xFF18A7B8), Color(0xFF1769A8)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: .28)),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Row(children: [
-          Icon(icon, color: Colors.white, size: 30),
-          const Spacer(),
-          const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-        ]),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: Colors.white, fontSize: 11)),
-        ]),
-      ]),
-    ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(children: [
+            Icon(icon, color: Colors.white, size: 25),
+            const Spacer(),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 19),
+          ]),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 10)),
+          ]),
+        ],
+      ),
     ),
   );
 }
