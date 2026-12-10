@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { getAllowedPublishSources } from "../src/index.js";
+import { wheelRewardForRoll, minesCashoutReward, selectMinePositions } from "../src/games.js";
 
 test("health endpoint reports migration foundation without requiring secrets", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/health"), {});
@@ -167,3 +168,16 @@ for (const [path, body] of [
     assert.deepEqual(await response.json(), { error: "unauthenticated" });
   });
 }
+
+test("wheel payout odds retain the existing 1 Gold game table", () => {
+  assert.deepEqual([0, 34, 35, 74, 75, 94, 95, 99].map(wheelRewardForRoll), [0, 0, 1, 1, 2, 2, 3, 3]);
+});
+
+test("mines cashout rewards match the existing payout table", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map(minesCashoutReward), [0, 1, 1, 2, 3, 5, 8, 12, 0]);
+});
+
+test("mine positions are two distinct valid cells and are not client supplied", () => {
+  assert.deepEqual(selectMinePositions(new Uint8Array([2, 2, 5, 8, 1, 3, 4, 6, 7])).sort(), [2, 5]);
+  assert.throws(() => wheelRewardForRoll(100), RangeError);
+});
