@@ -8,7 +8,7 @@ test("health endpoint reports migration foundation without requiring secrets", a
   assert.deepEqual(await response.json(), {
     service: "alpha-api",
     status: "ok",
-    migration: "livekit-token-stage",
+    migration: "room-join-stage",
   });
 });
 
@@ -54,4 +54,14 @@ test("speakers can publish microphone but camera requires room and participant p
   assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: false } }), ["microphone"]);
   assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone", "camera"]);
   assert.deepEqual(getAllowedPublishSources({ videoChat: { booleanValue: false } }, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone"]);
+});
+
+
+test("room join endpoint rejects unauthenticated callers", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/rooms/join", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ roomId: "alpha_public_1" }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
 });
