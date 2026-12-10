@@ -17,14 +17,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testAppWidget('opens on the group room hub by default', (tester) async {
+  testAppWidget('opens on the ALPHA room hub by default', (tester) async {
     await pumpHub(tester);
-    expect(find.text('ALPHA Odalar'), findsOneWidget);
     expect(find.text('ALPHA Odalar'), findsOneWidget);
   });
 
-  testAppWidget('the rooms destination opens the rooms view', (tester) async {
+  testAppWidget('the private rooms destination opens the private room list', (tester) async {
     await pumpHub(tester, initialTab: 1);
-    expect(find.text('Özel Odalar'), findsOneWidget);
+    expect(find.text('Henüz aktif oda yok.'), findsOneWidget);
   });
 }
