@@ -65,6 +65,14 @@ class AlphaApiClient {
     'roomColor': roomColor,
   });
 
+  Future<Map<String, dynamic>> updateRoomCapacity({
+    required String roomId,
+    required int capacity,
+  }) => _post('/v1/rooms/capacity', {
+    'roomId': roomId,
+    'capacity': capacity,
+  });
+
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
