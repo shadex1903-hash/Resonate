@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,6 +24,7 @@ RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
   firestore: ref.watch(firestoreProvider),
   firebaseFunctions: ref.watch(firebaseFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
+  alphaApi: AlphaApiClient(auth: ref.watch(firebaseAuthProvider)),
 );
 
 class RoomsRepository {
@@ -31,6 +33,7 @@ class RoomsRepository {
     Functions? functions,
     FirebaseFunctions? firebaseFunctions,
     required RoomJoinService roomJoin,
+    AlphaApiClient? alphaApi,
     TablesDB? tables,
     Realtime? realtime,
     FlutterSecureStorage? secureStorage,
@@ -38,12 +41,14 @@ class RoomsRepository {
        _functions = functions,
        _firebaseFunctions = firebaseFunctions,
        _roomJoin = roomJoin,
+       _alphaApi = alphaApi,
        _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FirebaseFirestore _firestore;
   final Functions? _functions;
   final FirebaseFunctions? _firebaseFunctions;
   final RoomJoinService _roomJoin;
+  final AlphaApiClient? _alphaApi;
   final FlutterSecureStorage _secureStorage;
 
   static const _pageSize = 100;
@@ -210,7 +215,9 @@ class RoomsRepository {
     required bool isAdmin,
   }) async {
     final Map<String, dynamic> response;
-    if (_firebaseFunctions != null) {
+    if (_alphaApi?.isConfigured == true) {
+      response = await _alphaApi!.joinRoom(roomId);
+    } else if (_firebaseFunctions != null) {
       final result = await _firebaseFunctions
           .httpsCallable('joinLiveKitRoom')
           .call(<String, dynamic>{'roomId': roomId});
