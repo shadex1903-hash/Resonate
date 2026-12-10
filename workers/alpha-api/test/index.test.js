@@ -224,3 +224,14 @@ test("friend request endpoint requires Firebase authentication", async () => {
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "unauthenticated" });
 });
+
+for (const path of ["/v1/friends/accept", "/v1/friends/delete"]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "alice_bob" }),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
