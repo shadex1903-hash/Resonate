@@ -65,13 +65,19 @@ jobs:
         run: flutter test
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        env:
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+        run: flutter build apk --debug --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Build release QA APK
-        run: flutter build apk --release
+        env:
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+        run: flutter build apk --release --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Build Android App Bundle (QA signing)
-        run: flutter build appbundle --release
+        env:
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+        run: flutter build appbundle --release --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Upload Android App Bundle (QA signing)
         uses: actions/upload-artifact@v4
