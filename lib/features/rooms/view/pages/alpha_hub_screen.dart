@@ -49,7 +49,11 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     if (_seeding) return;
     setState(() { _seeding = true; _seedError = null; });
     try {
-      final api = AlphaApiClient(auth: ref.read(firebaseAuthProvider));
+      final api = AlphaApiClient(
+        auth: const String.fromEnvironment('ALPHA_API_BASE_URL').isEmpty
+            ? null
+            : ref.read(firebaseAuthProvider),
+      );
       if (api.isConfigured) {
         await api.ensureAlphaRooms();
       } else {
@@ -374,7 +378,11 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
                     if (_mainTab == 0 && _groupTab == 0) ...[
-                      _MiniGameStrip(apiClient: AlphaApiClient(auth: ref.read(firebaseAuthProvider))),
+                      _MiniGameStrip(apiClient: AlphaApiClient(
+                        auth: const String.fromEnvironment('ALPHA_API_BASE_URL').isEmpty
+                            ? null
+                            : ref.read(firebaseAuthProvider),
+                      )),
                       const SizedBox(height: 14),
                     ],
                     if (rooms.isEmpty)
