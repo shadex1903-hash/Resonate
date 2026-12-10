@@ -8,6 +8,7 @@ import 'package:resonate/features/rooms/model/appwrite_room.dart';
 import 'package:resonate/features/rooms/model/participant.dart';
 import 'package:resonate/features/rooms/model/single_room_state.dart';
 import 'package:resonate/features/rooms/view/pages/room_chat_page.dart';
+import 'package:resonate/features/rooms/data/room_chat.dart';
 import 'package:resonate/features/live_audio/view/widgets/audio_selector_dialog.dart';
 import 'package:resonate/features/rooms/view/widgets/participant_block.dart';
 import 'package:resonate/shared/widgets/session_app_bar.dart';
@@ -327,12 +328,103 @@ class _RoomPageState extends ConsumerState<RoomPage> {
         ],
       ),
           Positioned(
+            left: 16,
+            right: 16,
+            bottom: 108,
+            child: _RoomChatPeek(roomId: room.id, roomName: room.name),
+          ),
+          Positioned(
             top: 76,
             left: 16,
             right: 16,
             child: _RoomGiftCelebration(roomId: room.id),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RoomChatPeek extends ConsumerWidget {
+  const _RoomChatPeek({required this.roomId, required this.roomName});
+
+  final String roomId;
+  final String roomName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncMessages = ref.watch(roomChatMessagesProvider(roomId, roomName, false));
+    final messages = asyncMessages.value ?? const <dynamic>[];
+    final visible = messages
+        .where((message) => !message.isDeleted && message.pollId == null)
+        .toList()
+        .reversed
+        .take(4)
+        .toList()
+        .reversed
+        .toList();
+    if (visible.isEmpty) return const SizedBox.shrink();
+
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xD9162D49),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final message in visible)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor: const Color(0xFF079FE8),
+                        backgroundImage: message.creatorImgUrl.isNotEmpty
+                            ? NetworkImage(message.creatorImgUrl)
+                            : null,
+                        child: message.creatorImgUrl.isEmpty
+                            ? const Icon(Icons.person, size: 17, color: Colors.white)
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RichText(
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${message.creatorName}\n',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              TextSpan(
+                                text: message.content,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
