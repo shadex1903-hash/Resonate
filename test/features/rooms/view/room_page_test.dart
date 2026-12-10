@@ -128,7 +128,7 @@ void main() {
           .widgetList<ParticipantBlock>(find.byType(ParticipantBlock))
           .toList();
       expect(blocks.length, 2);
-      expect(blocks.first.featured, isTrue);
+      expect(blocks.first.privateRoomDesign, isTrue);
       expect(blocks.last.featured, isFalse);
       expect(find.text('No participants yet'), findsNothing);
     });
