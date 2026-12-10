@@ -483,7 +483,7 @@ class _RoomBody extends StatelessWidget {
     final participants = state?.participants ?? const <Participant>[];
     final speakers = [
       for (final participant in participants)
-        if (participant.isSpeaker) participant,
+        if (participant.isSpeaker || participant.isAdmin) participant,
     ];
     final listeners = [
       for (final participant in participants)
@@ -523,8 +523,11 @@ class _RoomBody extends StatelessWidget {
                     mainAxisSpacing: 10,
                     childAspectRatio: 0.62,
                   ),
-                  itemCount: speakers.length,
+                  itemCount: speakers.length + emptySeats,
                   itemBuilder: (context, index) {
+                    if (index >= speakers.length) {
+                      return const _PrivateRoomEmptySeat();
+                    }
                     final participant = speakers[index];
                     return ParticipantBlock(
                       key: ValueKey('speaker-${participant.uid}'),
@@ -538,11 +541,8 @@ class _RoomBody extends StatelessWidget {
             ),
           ),
       ],
-      tileCount: listeners.length + emptySeats,
+      tileCount: listeners.length,
       tileBuilder: (_, index) {
-        if (index >= listeners.length) {
-          return const _PrivateRoomEmptySeat();
-        }
         final participant = listeners[index];
         return ParticipantBlock(
           key: ValueKey('listener-${participant.uid}'),
