@@ -481,38 +481,73 @@ class _RoomBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final participants = state?.participants ?? const <Participant>[];
-    final others = [
+    final speakers = [
       for (final participant in participants)
-        if (!participant.isAdmin) participant,
+        if (participant.isSpeaker) participant,
     ];
+    final listeners = [
+      for (final participant in participants)
+        if (!participant.isSpeaker && !participant.isAdmin) participant,
+    ];
+    final emptySeats = privateRoomDesign
+        ? (capacity - participants.length).clamp(0, 12)
+        : 0;
 
     return SessionStage(
-      columns: privateRoomDesign ? 2 : 3,
-      childAspectRatio: privateRoomDesign ? 0.62 : null,
+      columns: 3,
       featured: [
-        if (!privateRoomDesign)
-          for (final participant in participants)
-            if (participant.isAdmin)
-              ParticipantBlock(
-                key: ValueKey(participant.uid),
-                room: room,
-                participant: participant,
-                featured: true,
-              ),
+        if (speakers.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    'KONUŞMACILAR',
+                    style: TextStyle(
+                      color: Color(0xFF17324A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 0.62,
+                  ),
+                  itemCount: speakers.length,
+                  itemBuilder: (context, index) {
+                    final participant = speakers[index];
+                    return ParticipantBlock(
+                      key: ValueKey('speaker-${participant.uid}'),
+                      room: room,
+                      participant: participant,
+                      privateRoomDesign: true,
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
       ],
-      tileCount: privateRoomDesign
-          ? (capacity > participants.length ? capacity : participants.length)
-          : others.length,
+      tileCount: listeners.length + emptySeats,
       tileBuilder: (_, index) {
-        if (privateRoomDesign && index >= participants.length) {
+        if (index >= listeners.length) {
           return const _PrivateRoomEmptySeat();
         }
-        final participant = privateRoomDesign ? participants[index] : others[index];
+        final participant = listeners[index];
         return ParticipantBlock(
-          key: ValueKey(participant.uid),
+          key: ValueKey('listener-${participant.uid}'),
           room: room,
           participant: participant,
-          privateRoomDesign: privateRoomDesign,
         );
       },
       emptyState: SessionStageEmpty(
