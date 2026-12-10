@@ -427,12 +427,16 @@ class RoomsRepository {
     required String roomId,
     required int capacity,
   }) async {
+    if (capacity < 2 || capacity > 12) {
+      throw ArgumentError.value(capacity, 'capacity', 'Must be between 2 and 12.');
+    }
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.updateRoomCapacity(roomId: roomId, capacity: capacity);
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions == null) {
       throw StateError('Firebase Functions is required to change room capacity.');
-    }
-    if (capacity < 2 || capacity > 12) {
-      throw ArgumentError.value(capacity, 'capacity', 'Must be between 2 and 12.');
     }
     await functions.httpsCallable('updateRoomCapacity').call({
       'roomId': roomId,
