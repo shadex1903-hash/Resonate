@@ -464,7 +464,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               onPressed: _creatingQuickRoom
                   ? null
                   : (_groupTab == 0 ? _createQuickRoom : _createPrivateRoom),
-              backgroundColor: const Color(0xFF8B43E8),
+              backgroundColor: const Color(0xFFFF35B8),
               foregroundColor: Colors.white,
               icon: _creatingQuickRoom
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
