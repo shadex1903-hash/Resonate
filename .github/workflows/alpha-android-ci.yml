@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: alpha-android-ci
+  group: alpha-android-ci-cloudflare-migration
   cancel-in-progress: false
 
 permissions:
