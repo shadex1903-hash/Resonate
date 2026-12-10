@@ -127,6 +127,9 @@ class AlphaApiClient {
 
 
 
+  Future<Map<String, dynamic>> leaveRoom(String roomId) =>
+      _post('/v1/rooms/leave', {'roomId': roomId});
+
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
