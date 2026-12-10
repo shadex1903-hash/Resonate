@@ -5,3 +5,7 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGINS = ""
+
+
+[triggers]
+crons = ["* * * * *"]
