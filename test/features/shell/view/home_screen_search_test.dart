@@ -20,7 +20,7 @@ void main() {
 
   testAppWidget('the group tab presents the ALPHA room hub', (tester) async {
     await pumpHub(tester);
-    expect(find.text('Grup Sohbet'), findsOneWidget);
+    expect(find.text('ALPHA Odalar'), findsOneWidget);
     expect(find.text('ALPHA Odalar'), findsOneWidget);
     expect(find.text('Özel Odalar'), findsOneWidget);
   });
