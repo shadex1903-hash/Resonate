@@ -165,6 +165,61 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/capacity") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return json({ error: "firebase_admin_not_configured" }, 503, headers);
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, capacity } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
+          !Number.isInteger(capacity) || capacity < 2 || capacity > 12) {
+        return json({ error: "invalid_room_capacity" }, 400, headers);
+      }
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const docUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const response = await fetch(docUrl, { headers: authHeader });
+        if (response.status === 404) return json({ error: "room_unavailable" }, 404, headers);
+        if (!response.ok) throw new Error("firestore_read_failed");
+        const room = await response.json();
+        const fields = room.fields || {};
+        if (fields.status?.stringValue !== "live") return json({ error: "room_unavailable" }, 404, headers);
+        if (fields.ownerUid?.stringValue !== user.uid) return json({ error: "permission_denied" }, 403, headers);
+        if (fields.roomType?.stringValue !== "private" || fields.isSystemRoom?.booleanValue === true) {
+          return json({ error: "capacity_change_not_allowed" }, 409, headers);
+        }
+        const count = Number(fields.participantCount?.integerValue || fields.participantCount?.doubleValue || 0);
+        if (capacity < count) return json({ error: "capacity_below_occupancy" }, 409, headers);
+        const params = new URLSearchParams();
+        params.append("updateMask.fieldPaths", "capacity");
+        params.append("updateMask.fieldPaths", "updatedAt");
+        params.set("currentDocument.updateTime", room.updateTime);
+        const update = await fetch(docUrl + "?" + params.toString(), {
+          method: "PATCH",
+          headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ fields: {
+            capacity: { integerValue: String(capacity) },
+            updatedAt: { timestampValue: new Date().toISOString() },
+          } }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("room_capacity_update_failed");
+        return json({ roomId, capacity }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_capacity_update_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/create") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
