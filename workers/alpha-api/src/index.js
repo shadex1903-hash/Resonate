@@ -363,6 +363,7 @@ export default {
         const transactionId = crypto.randomUUID().replaceAll("-", "");
         const nextBalance = balance - cost;
         const boostCount = Number(rf.boostCount?.integerValue || 0) + 1;
+        stage = "firestore_commit";
         const commit = await fetch(base + ":commit", {
           method: "POST", headers: { ...authHeader, "content-type": "application/json" },
           body: JSON.stringify({ writes: [
@@ -928,11 +929,14 @@ export default {
         return json({ error: "invalid_room_details" }, 400, headers);
       }
       let roomId;
+      let stage = "firebase_auth";
       try {
+        stage = "firestore_auth";
         const googleToken = await getGoogleAccessToken(env);
         const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
         const firestoreHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
         const profileUrl = base + "/users/" + encodeURIComponent(user.uid);
+        stage = "profile_read";
         const profileResponse = await fetch(profileUrl, { headers: firestoreHeaders });
         if (profileResponse.status === 404) return json({ error: "profile_unavailable" }, 412, headers);
         if (!profileResponse.ok) throw new Error("profile_read_failed");
@@ -946,6 +950,7 @@ export default {
           return json({ error: "insufficient_gold", required: fee }, 409, headers);
         }
         roomId = "alpha_" + crypto.randomUUID().replaceAll("-", "").slice(0, 24);
+        stage = "livekit_create";
         await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
           name: roomId, empty_timeout: 300, max_participants: 12,
         });
@@ -998,21 +1003,29 @@ export default {
             createdAt: { timestampValue: now },
           } }, currentDocument: { exists: false } });
         }
+        stage = "livekit_token";
         const token = await mintLiveKitToken(env, user.uid, roomId,
           { videoChat: { booleanValue: videoChat } },
           { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } });
         const commit = await fetch(base + ":commit", {
           method: "POST", headers: firestoreHeaders, body: JSON.stringify({ writes }),
         });
-        if (!commit.ok) throw new Error("room_firestore_commit_failed");
+        if (!commit.ok) throw new Error("room_firestore_commit_failed_" + commit.status);
         return json({ livekit_room: { name: roomId }, ...token }, 200, headers);
       } catch (error) {
         if (roomId) {
           try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/DeleteRoom", { room: roomId }); } catch (_) {}
         }
         const reason = String(error?.message || error);
-        return json({ error: reason.includes("not_configured") ? reason : "room_creation_failed" },
-          reason.includes("not_configured") ? 503 : 502, headers);
+        const configured = reason.includes("not_configured");
+        // Return a bounded, non-secret diagnostic so the client can report the
+        // failing upstream stage instead of hiding every cause behind HTTP 502.
+        const safeReason = reason.replace(/[^A-Za-z0-9_:\-]/g, "").slice(0, 100) || "unknown";
+        return json({
+          error: configured ? reason : "room_creation_failed",
+          stage,
+          cause: safeReason,
+        }, configured ? 503 : 502, headers);
       }
     }
 
