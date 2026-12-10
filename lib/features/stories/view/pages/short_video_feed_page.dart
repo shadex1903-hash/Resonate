@@ -139,7 +139,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     };
     final reason = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF122638),
+      backgroundColor: Colors.white,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Column(
