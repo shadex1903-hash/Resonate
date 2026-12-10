@@ -121,7 +121,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     })>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1B1230),
+      backgroundColor: const Color(0xFF087DBD),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -276,7 +276,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     final firestore = ref.watch(firestoreProvider);
     final roomStream = firestore.collection('rooms').where('status', isEqualTo: 'live').snapshots();
     return Scaffold(
-      backgroundColor: const Color(0xFF10091D),
+      backgroundColor: const Color(0xFFF4F8FC),
       body: SafeArea(
         child: Column(children: [
           Container(
@@ -285,7 +285,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF130B20), Color(0xFF25113D), Color(0xFF49206E)],
+                colors: [Color(0xFF079FE8), Color(0xFF16B9F2), Color(0xFF0789D8)],
               ),
               border: Border(bottom: BorderSide(color: Color(0xFF65418A), width: .7)),
             ),
@@ -299,12 +299,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFB77BFF), Color(0xFF6D35B4)],
+                          colors: [Color(0xFFFF35B8), Color(0xFF078FE0)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         boxShadow: const [
-                          BoxShadow(color: Color(0x556D35B4), blurRadius: 14, offset: Offset(0, 5)),
+                          BoxShadow(color: Color(0x440078C8), blurRadius: 14, offset: Offset(0, 5)),
                         ],
                       ),
                       child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 25),
@@ -320,7 +320,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                             _mainTab == 0 ? 'Topluluklara katıl, sesini duyur' : 'Canlı sohbet odalarını keşfet',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFD6C5E8), fontSize: 10.5, fontWeight: FontWeight.w500),
+                            style: const TextStyle(color: Color(0xFFEAF8FF), fontSize: 10.5, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
@@ -357,9 +357,9 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                         decoration: BoxDecoration(
-                          color: const Color(0xCC160D25),
+                          color: const Color(0xCC087DBD),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF76509B), width: .8),
+                          border: Border.all(color: const Color(0xFF83D9F7), width: .8),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -369,7 +369,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                             const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFC247), size: 17),
                             const SizedBox(width: 4),
                             Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                            Container(width: 1, height: 17, margin: const EdgeInsets.symmetric(horizontal: 11), color: const Color(0xFF604675)),
+                            Container(width: 1, height: 17, margin: const EdgeInsets.symmetric(horizontal: 11), color: const Color(0xFF69C6E9)),
                             const Icon(Icons.diamond_rounded, color: Color(0xFFB98BFF), size: 17),
                             const SizedBox(width: 4),
                             Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
@@ -499,7 +499,7 @@ class _RoomPreviewCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(base, const Color(0xFF28113F), .35)!, const Color(0xFF160D25), const Color(0xFF100A1B)],
+          colors: [Color.lerp(base, const Color(0xFF28113F), .35)!, const Color(0xFF087DBD), const Color(0xFF100A1B)],
         ),
         borderRadius: BorderRadius.circular(21),
         border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF51336F), width: boosted ? 1.7 : 1),
@@ -635,7 +635,7 @@ class _MiniGameStrip extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF1B1230),
+        backgroundColor: const Color(0xFF087DBD),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (_) => _WheelGameSheet(apiClient: apiClient),
       ),
