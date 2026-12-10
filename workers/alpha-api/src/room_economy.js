@@ -345,3 +345,58 @@ export async function handleFriendRequest(request, env, headers, pathname, verif
     return json({ error: "friend_request_service_unavailable" }, 503, headers);
   }
 }
+
+
+export async function handleFriendRelationship(request, env, headers, pathname, verifyFirebaseIdToken) {
+  const isAccept = pathname === "/v1/friends/accept";
+  const isDelete = pathname === "/v1/friends/delete";
+  if ((!isAccept && !isDelete) || request.method !== "POST") return null;
+  const auth = await authenticate(request, headers, verifyFirebaseIdToken);
+  if (auth.response) return auth.response;
+  let body;
+  try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+  const requestId = typeof body?.requestId === "string" ? body.requestId.trim() : "";
+  if (!requestId || requestId.length > 310 || !/^[A-Za-z0-9_-]+$/.test(requestId)) {
+    return json({ error: "invalid_request_id" }, 400, headers);
+  }
+  try {
+    const googleToken = await getGoogleToken(env);
+    const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+    const path = "friendRequests/" + encodeURIComponent(requestId);
+    const doc = await readDocument(base, path, googleToken);
+    if (!doc) return json({ error: "friend_request_not_found" }, 404, headers);
+    const fields = doc.fields || {};
+    const uid = auth.user.uid;
+    const users = fields.users?.arrayValue?.values?.map((value) => value.stringValue) || [];
+    if (isAccept) {
+      if (fields.toUid?.stringValue !== uid || fields.status?.stringValue !== "sent") {
+        return json({ error: "friend_request_forbidden" }, 403, headers);
+      }
+      const now = new Date().toISOString();
+      const ok = await commitWrites(base, googleToken, [{
+        update: { name: doc.name, fields: {
+          requestStatus: { stringValue: "accepted" },
+          status: { stringValue: "accepted" },
+          updatedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["requestStatus", "status", "updatedAt"] },
+        currentDocument: { updateTime: doc.updateTime },
+      }]);
+      if (!ok) return json({ error: "friend_request_changed_retry" }, 409, headers);
+      return json({ accepted: true }, 200, headers);
+    }
+    if (!users.includes(uid)) return json({ error: "friend_request_forbidden" }, 403, headers);
+    const response = await fetch(base + ":commit", {
+      method: "POST",
+      headers: { authorization: "Bearer " + googleToken, "content-type": "application/json" },
+      body: JSON.stringify({ writes: [{
+        delete: doc.name,
+        currentDocument: { updateTime: doc.updateTime },
+      }] }),
+    });
+    if (response.status === 409 || response.status === 400) return json({ error: "friend_request_changed_retry" }, 409, headers);
+    if (!response.ok) throw new Error("friend_request_delete_failed");
+    return json({ deleted: true }, 200, headers);
+  } catch (_) {
+    return json({ error: "friend_relationship_service_unavailable" }, 503, headers);
+  }
+}
