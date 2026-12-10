@@ -287,7 +287,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF079FE8), Color(0xFF16B9F2), Color(0xFF0789D8)],
               ),
-              border: Border(bottom: BorderSide(color: Color(0xFF65418A), width: .7)),
+              border: Border(bottom: BorderSide(color: Color(0xFF7DDCF8), width: .7)),
             ),
             child: Column(
               children: [
@@ -370,7 +370,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                             const SizedBox(width: 4),
                             Text('${wallet['goldBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
                             Container(width: 1, height: 17, margin: const EdgeInsets.symmetric(horizontal: 11), color: const Color(0xFF69C6E9)),
-                            const Icon(Icons.diamond_rounded, color: Color(0xFFB98BFF), size: 17),
+                            const Icon(Icons.diamond_rounded, color: Color(0xFFFF35B8), size: 17),
                             const SizedBox(width: 4),
                             Text('${wallet['crystalBalance'] ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
                           ],
@@ -396,7 +396,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: roomStream,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: Color(0xFF63CBEA), size: 42), const SizedBox(height: 12), const Text('Odalar şu an yüklenemiyor', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 6), Text('Bağlantını kontrol edip tekrar dene.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .62))), const SizedBox(height: 12), OutlinedButton.icon(onPressed: _ensureRooms, icon: const Icon(Icons.refresh), label: const Text('Tekrar dene'))])));
+                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: Color(0xFF079FE8), size: 42), const SizedBox(height: 12), const Text('Odalar şu an yüklenemiyor', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 6), Text('Bağlantını kontrol edip tekrar dene.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .62))), const SizedBox(height: 12), OutlinedButton.icon(onPressed: _ensureRooms, icon: const Icon(Icons.refresh), label: const Text('Tekrar dene'))])));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final rooms = snapshot.data!.docs.where((doc) {
                   final data = doc.data();
@@ -442,7 +442,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                                     : 'ALPHA Odaları şu an yüklenemiyor. Sunucu bağlantısı kontrol edilmeli.')
                                 : 'Henüz aktif oda yok.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFB6C7D4), fontWeight: FontWeight.w600),
+                            style: const TextStyle(color: Color(0xFF607D91), fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -499,10 +499,10 @@ class _RoomPreviewCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(base, const Color(0xFF28113F), .35)!, const Color(0xFF087DBD), const Color(0xFF100A1B)],
+          colors: [Color.lerp(base, const Color(0xFF057DBD), .35)!, const Color(0xFF087DBD), const Color(0xFF056EAA)],
         ),
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF51336F), width: boosted ? 1.7 : 1),
+        border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF65CFF2), width: boosted ? 1.7 : 1),
         boxShadow: [BoxShadow(color: base.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 7))],
       ),
       child: ClipRRect(
@@ -522,15 +522,15 @@ class _RoomPreviewCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(colors: boosted
                           ? const [Color(0xFFFFD76A), Color(0xFFB879F5)]
-                          : const [Color(0xFF6533A0), Color(0xFF351A59)]),
+                          : const [Color(0xFFFF35B8), Color(0xFF0789D8)]),
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(boosted ? Icons.auto_awesome : Icons.workspace_premium_rounded,
-                          color: boosted ? const Color(0xFF321A42) : Colors.white, size: 13),
+                          color: boosted ? const Color(0xFF8A145D) : Colors.white, size: 13),
                       const SizedBox(width: 5),
                       Text(boosted ? '${boostCount > 0 ? boostCount : 1} BOOST' : 'ALPHA ODASI',
-                          style: TextStyle(color: boosted ? const Color(0xFF321A42) : Colors.white,
+                          style: TextStyle(color: boosted ? const Color(0xFF8A145D) : Colors.white,
                               fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .5)),
                     ]),
                   ),
@@ -551,7 +551,7 @@ class _RoomPreviewCard extends StatelessWidget {
               if ((data['description'] as String? ?? '').isNotEmpty) ...[
                 const SizedBox(height: 3),
                 Text(data['description'] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFD4C5E5), fontSize: 11.5)),
+                    style: const TextStyle(color: Color(0xFFEAF8FF), fontSize: 11.5)),
               ],
               const SizedBox(height: 12),
               Row(children: [
@@ -570,7 +570,7 @@ class _RoomPreviewCard extends StatelessWidget {
                               final url = user?['profileImageUrl'] as String? ?? user?['photoUrl'] as String?;
                               return CircleAvatar(
                                 radius: 16,
-                                backgroundColor: const Color(0xFF3C2854),
+                                backgroundColor: const Color(0xFF087DBD),
                                 backgroundImage: url == null || url.isEmpty ? null : NetworkImage(url),
                                 child: url == null || url.isEmpty
                                     ? const Icon(Icons.person_rounded, color: Colors.white70, size: 16) : null,
@@ -579,7 +579,7 @@ class _RoomPreviewCard extends StatelessWidget {
                           ),
                         ),
                       if (members.length > 4)
-                        CircleAvatar(radius: 16, backgroundColor: const Color(0xFF4B3066),
+                        CircleAvatar(radius: 16, backgroundColor: const Color(0xFF086DA6),
                             child: Text('+${members.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
                     ]);
                   },
@@ -592,10 +592,10 @@ class _RoomPreviewCard extends StatelessWidget {
                     final active = camera.data?.docs.isNotEmpty == true;
                     return Row(children: [
                       Icon(active ? Icons.videocam_rounded : Icons.mic_none_rounded,
-                          color: active ? const Color(0xFFFF607A) : const Color(0xFFC7B4DA), size: 16),
+                          color: active ? const Color(0xFFFF35B8) : const Color(0xFFEAF8FF), size: 16),
                       const SizedBox(width: 5),
                       Text(isAlpha ? '24/7 AÇIK' : (data['category'] as String? ?? 'ÖZEL ODA').toUpperCase(),
-                          style: const TextStyle(color: Color(0xFFD7C6E9), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                          style: const TextStyle(color: Color(0xFFEAF8FF), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .4)),
                     ]);
                   },
                 ),
@@ -605,7 +605,7 @@ class _RoomPreviewCard extends StatelessWidget {
                   child: FilledButton(
                     onPressed: count >= capacity || data['isLocked'] == true ? null : onJoin,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF8D43E8),
+                      backgroundColor: const Color(0xFFFF35B8),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 17),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
