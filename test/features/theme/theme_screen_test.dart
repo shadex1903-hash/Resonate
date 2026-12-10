@@ -43,8 +43,8 @@ void main() {
   testAppWidget('the ALPHA tile displays its three brand colours', (tester) async {
     await pumpThemes(tester);
     final title = tester.widget<TileTitle>(find.byType(TileTitle));
-    expect(title.theme.primaryColor, const Color(0xFF13A9E8));
-    expect(title.theme.secondaryColor, const Color(0xFFEAF7FC));
+    expect(title.theme.primaryColor, const Color(0xFF079FE8));
+    expect(title.theme.secondaryColor, const Color(0xFFFFEAF6));
     expect(title.theme.onPrimaryColor, Colors.white);
   });
 
