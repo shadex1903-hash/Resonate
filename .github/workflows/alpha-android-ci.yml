@@ -66,17 +66,17 @@ jobs:
 
       - name: Build debug APK
         env:
-          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL || 'https://alpha-api.alphapp.workers.dev' }}
         run: flutter build apk --debug --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Build release QA APK
         env:
-          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL || 'https://alpha-api.alphapp.workers.dev' }}
         run: flutter build apk --release --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Build Android App Bundle (QA signing)
         env:
-          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL || 'https://alpha-api.alphapp.workers.dev' }}
         run: flutter build appbundle --release --dart-define=ALPHA_API_BASE_URL="$ALPHA_API_BASE_URL"
 
       - name: Upload Android App Bundle (QA signing)
