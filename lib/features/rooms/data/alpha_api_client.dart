@@ -6,18 +6,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// Client for the Cloudflare-hosted ALPHA API. Configure ALPHA_API_BASE_URL
 /// at build time after the Worker is deployed. Server secrets never ship in the app.
 class AlphaApiClient {
-  AlphaApiClient({required FirebaseAuth auth, String? baseUrl})
+  AlphaApiClient({FirebaseAuth? auth, String? baseUrl})
     : _auth = auth,
       _baseUrl = (baseUrl ?? const String.fromEnvironment('ALPHA_API_BASE_URL')).trim();
 
-  final FirebaseAuth _auth;
+  final FirebaseAuth? _auth;
   final String _baseUrl;
 
   bool get isConfigured => _baseUrl.isNotEmpty;
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     if (!isConfigured) throw StateError('ALPHA API adresi yapılandırılmamış.');
-    final user = _auth.currentUser;
+    final auth = _auth;
+    if (auth == null) throw StateError('Firebase oturumu yapılandırılmamış.');
+    final user = auth.currentUser;
     if (user == null) throw StateError('Devam etmek için giriş yapmalısın.');
     final idToken = await user.getIdToken();
     if (idToken == null || idToken.isEmpty) {
