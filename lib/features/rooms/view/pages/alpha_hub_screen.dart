@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/data/current_user.dart';
 import 'package:resonate/features/friends/view/pages/pair_chat_hub_page.dart';
+import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/view/pages/room_page.dart';
@@ -48,7 +49,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     if (_seeding) return;
     setState(() { _seeding = true; _seedError = null; });
     try {
-      await ref.read(firebaseFunctionsProvider).httpsCallable('ensureAlphaRooms').call();
+      final api = AlphaApiClient(auth: ref.read(firebaseAuthProvider));
+      if (api.isConfigured) {
+        await api.ensureAlphaRooms();
+      } else {
+        await ref.read(firebaseFunctionsProvider).httpsCallable('ensureAlphaRooms').call();
+      }
     } catch (error) {
       if (mounted) setState(() => _seedError = error.toString());
     } finally {
