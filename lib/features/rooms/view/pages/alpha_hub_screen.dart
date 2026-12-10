@@ -374,7 +374,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
                     if (_mainTab == 0 && _groupTab == 0) ...[
-                      const _MiniGameStrip(),
+                      _MiniGameStrip(apiClient: AlphaApiClient(auth: ref.read(firebaseAuthProvider))),
                       const SizedBox(height: 14),
                     ],
                     if (rooms.isEmpty)
@@ -569,7 +569,8 @@ class _RoomPreviewCard extends StatelessWidget {
 }
 
 class _MiniGameStrip extends StatelessWidget {
-  const _MiniGameStrip();
+  const _MiniGameStrip({required this.apiClient});
+  final AlphaApiClient apiClient;
 
   @override
   Widget build(BuildContext context) => Row(children: [
@@ -582,7 +583,7 @@ class _MiniGameStrip extends StatelessWidget {
         isScrollControlled: true,
         backgroundColor: const Color(0xFF1B1230),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (_) => const _WheelGameSheet(),
+        builder: (_) => _WheelGameSheet(apiClient: apiClient),
       ),
     )),
     const SizedBox(width: 10),
@@ -595,7 +596,7 @@ class _MiniGameStrip extends StatelessWidget {
         isScrollControlled: true,
         backgroundColor: const Color(0xFF101D30),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (_) => const _MinesGameSheet(),
+        builder: (_) => _MinesGameSheet(apiClient: apiClient),
       ),
     )),
   ]);
@@ -648,7 +649,8 @@ class _MiniGameButton extends StatelessWidget {
 }
 
 class _WheelGameSheet extends StatefulWidget {
-  const _WheelGameSheet();
+  const _WheelGameSheet({required this.apiClient});
+  final AlphaApiClient apiClient;
 
   @override
   State<_WheelGameSheet> createState() => _WheelGameSheetState();
@@ -657,32 +659,24 @@ class _WheelGameSheet extends StatefulWidget {
 class _WheelGameSheetState extends State<_WheelGameSheet> {
   bool _busy = false;
   int? _reward;
-  int? _multiplier;
-  bool? _won;
-  int _selectedColor = 0;
-  int _betAmount = 1;
+  int? _balanceAfter;
   String? _error;
-
-  static const _wheelColors = [
-    Color(0xFFFF0B62), Color(0xFF8B16E8), Color(0xFFFF7900),
-    Color(0xFF176BEA), Color(0xFF9B5A16), Color(0xFFE5169A),
-    Color(0xFF20D94B), Color(0xFF858585), Color(0xFF13A9D8),
-  ];
 
   Future<void> _spin() async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; _reward = null; _won = null; });
+    setState(() { _busy = true; _error = null; _reward = null; });
     try {
-      final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call({
-        'betColor': _selectedColor,
-        'betAmount': _betAmount,
-      });
-      final data = Map<String, dynamic>.from(result.data as Map);
+      final Map<String, dynamic> data;
+      if (widget.apiClient.isConfigured) {
+        data = await widget.apiClient.playGoldWheel();
+      } else {
+        final result = await FirebaseFunctions.instance.httpsCallable('playGoldWheel').call();
+        data = Map<String, dynamic>.from(result.data as Map);
+      }
       if (!mounted) return;
       setState(() {
         _reward = (data['rewardGold'] as num?)?.toInt() ?? 0;
-        _multiplier = (data['multiplier'] as num?)?.toInt() ?? 0;
-        _won = data['won'] == true;
+        _balanceAfter = (data['balanceAfter'] as num?)?.toInt();
       });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -698,52 +692,32 @@ class _WheelGameSheetState extends State<_WheelGameSheet> {
       const Text('Altın Çarkı', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       const SizedBox(height: 230, width: 230, child: CustomPaint(painter: _AlphaWheelPainter())),
-      const Text('Çarktaki bir rengi seç, Altın miktarını belirle. Sonuç ve çarpan sunucuda rastgele belirlenir.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
-      const SizedBox(height: 12),
-      Wrap(spacing: 9, runSpacing: 9, alignment: WrapAlignment.center, children: [
-        for (var i = 0; i < _wheelColors.length; i++)
-          GestureDetector(
-            onTap: _busy ? null : () => setState(() { _selectedColor = i; _reward = null; }),
-            child: Container(
-              width: 31, height: 31,
-              decoration: BoxDecoration(
-                color: _wheelColors[i], shape: BoxShape.circle,
-                border: Border.all(color: _selectedColor == i ? Colors.white : Colors.white38, width: _selectedColor == i ? 3 : 1),
-                boxShadow: _selectedColor == i ? const [BoxShadow(color: Colors.white54, blurRadius: 8)] : null,
-              ),
-              child: _selectedColor == i ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
-            ),
-          ),
-      ]),
-      const SizedBox(height: 12),
-      Wrap(spacing: 8, children: [
-        for (final amount in const [1, 5, 10, 25, 50])
-          ChoiceChip(
-            label: Text('$amount Altın'),
-            selected: _betAmount == amount,
-            onSelected: _busy ? null : (_) => setState(() { _betAmount = amount; _reward = null; }),
-          ),
-      ]),
+      const Text('Her dönüş 1 Altın. Sunucu tarafından belirlenen ödül 0–3 Altın arasındadır.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
       if (_reward != null) Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Text(
-          _won == true ? 'Kazandın! $_reward Altın · x$_multiplier' : 'Bu tur seçtiğin renk gelmedi. Çarpan x$_multiplier',
+          _reward! > 0 ? 'Kazandın! +$_reward Altın' : 'Bu tur ödül çıkmadı.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: _won == true ? Colors.amber : Colors.white70, fontSize: 17, fontWeight: FontWeight.bold),
+          style: TextStyle(color: _reward! > 0 ? Colors.amber : Colors.white70, fontSize: 17, fontWeight: FontWeight.bold),
         ),
+      ),
+      if (_balanceAfter != null) Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Text('Yeni Altın bakiyen: $_balanceAfter', style: const TextStyle(color: Colors.white70)),
       ),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       const SizedBox(height: 18),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: _busy ? null : _spin,
-        child: _busy ? const CircularProgressIndicator() : Text('$_betAmount Altın ile oyna'),
+        child: _busy ? const CircularProgressIndicator() : const Text('1 Altın ile çevir'),
       )),
     ]),
   );
 }
 
 class _MinesGameSheet extends StatefulWidget {
-  const _MinesGameSheet();
+  const _MinesGameSheet({required this.apiClient});
+  final AlphaApiClient apiClient;
 
   @override
   State<_MinesGameSheet> createState() => _MinesGameSheetState();
@@ -761,8 +735,9 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
   Future<void> _start() async {
     setState(() { _busy = true; _error = null; });
     try {
-      final result = await FirebaseFunctions.instance.httpsCallable('startGoldMinesGame').call();
-      final data = Map<String, dynamic>.from(result.data as Map);
+      final data = widget.apiClient.isConfigured
+          ? await widget.apiClient.startGoldMinesGame()
+          : Map<String, dynamic>.from((await FirebaseFunctions.instance.httpsCallable('startGoldMinesGame').call()).data as Map);
       if (!mounted) return;
       setState(() {
         _sessionId = data['sessionId'] as String;
@@ -780,8 +755,9 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
     if (session == null || _busy || _lost || _finished || _opened.contains(index)) return;
     setState(() { _busy = true; _error = null; });
     try {
-      final result = await FirebaseFunctions.instance.httpsCallable('revealGoldMinesCell').call({'sessionId': session, 'index': index});
-      final data = Map<String, dynamic>.from(result.data as Map);
+      final data = widget.apiClient.isConfigured
+          ? await widget.apiClient.revealGoldMinesCell(sessionId: session, index: index)
+          : Map<String, dynamic>.from((await FirebaseFunctions.instance.httpsCallable('revealGoldMinesCell').call({'sessionId': session, 'index': index})).data as Map);
       if (!mounted) return;
       setState(() {
         _opened.add(index);
@@ -799,8 +775,9 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
     if (session == null || _busy || _lost || _finished || _opened.isEmpty) return;
     setState(() { _busy = true; _error = null; });
     try {
-      final result = await FirebaseFunctions.instance.httpsCallable('cashOutGoldMinesGame').call({'sessionId': session});
-      final data = Map<String, dynamic>.from(result.data as Map);
+      final data = widget.apiClient.isConfigured
+          ? await widget.apiClient.cashOutGoldMinesGame(session)
+          : Map<String, dynamic>.from((await FirebaseFunctions.instance.httpsCallable('cashOutGoldMinesGame').call({'sessionId': session})).data as Map);
       if (!mounted) return;
       setState(() { _reward = (data['rewardGold'] as num?)?.toInt() ?? 0; _finished = true; });
     } catch (error) {
@@ -851,7 +828,6 @@ class _MinesGameSheetState extends State<_MinesGameSheet> {
     );
   }
 }
-
 
 class _AlphaWheelPainter extends CustomPainter {
   const _AlphaWheelPainter();
