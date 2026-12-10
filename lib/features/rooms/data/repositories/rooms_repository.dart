@@ -276,6 +276,10 @@ class RoomsRepository {
   }
 
   Future<bool> leaveRoom({required String roomId, required String userId}) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.leaveRoom(roomId);
+      return true;
+    }
     final roomRef = _rooms.doc(roomId);
     final participantRef = roomRef.collection('participants').doc(userId);
     await _firestore.runTransaction((transaction) async {
