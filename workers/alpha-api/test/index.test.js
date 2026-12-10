@@ -215,3 +215,12 @@ test("room extension rewards preserve daily and Gold durations", () => {
     extensionSeconds("gold", true),
   ], [250, 500, 200, 400]);
 });
+
+test("friend request endpoint requires Firebase authentication", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/friends/request", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ receiverUid: "friend_123" }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
