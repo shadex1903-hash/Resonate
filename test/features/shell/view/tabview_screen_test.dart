@@ -144,12 +144,16 @@ void main() {
     await pumpTabView(tester, bottomTab: 3);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(find.text('Hızlı oda oluştur'), findsOneWidget);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('3 veya 4 kişilik hızlı oda oluştur'), findsOneWidget);
   });
 
   testWidgets('quick room action skips the manual room form', (tester) async {
     await pumpTabView(tester, bottomTab: 3);
-    await tester.tap(find.text('Hızlı oda oluştur'));
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 veya 4 kişilik hızlı oda oluştur'));
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(tabView.setIndexCalls, isNot(contains(2)));
