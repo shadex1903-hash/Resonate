@@ -262,3 +262,86 @@ export async function handleRoomEconomyRequest(request, env, headers, pathname, 
     return json({ error: "room_economy_service_unavailable" }, 503, headers);
   }
 }
+
+
+export async function handleFriendRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
+  if (pathname !== "/v1/friends/request" || request.method !== "POST") return null;
+  const auth = await authenticate(request, headers, verifyFirebaseIdToken);
+  if (auth.response) return auth.response;
+  let body;
+  try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+  const uid = auth.user.uid;
+  const receiverUid = typeof body?.receiverUid === "string" ? body.receiverUid.trim() : "";
+  if (!receiverUid || receiverUid.length > 150 || receiverUid === uid ||
+      !/^[A-Za-z0-9_-]+$/.test(receiverUid)) {
+    return json({ error: "invalid_receiver_uid" }, 400, headers);
+  }
+  const requestId = [uid, receiverUid].sort().join("_");
+  try {
+    const googleToken = await getGoogleToken(env);
+    const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+    const requestPath = "friendRequests/" + encodeURIComponent(requestId);
+    const [existing, sender, receiver] = await Promise.all([
+      readDocument(base, requestPath, googleToken),
+      readDocument(base, "users/" + encodeURIComponent(uid), googleToken),
+      readDocument(base, "users/" + encodeURIComponent(receiverUid), googleToken),
+    ]);
+    if (existing) return json({ requestId, existing: true }, 200, headers);
+    if (!sender || !receiver) return json({ error: "profile_not_found" }, 404, headers);
+    const nowMs = Date.now(), now = new Date(nowMs).toISOString();
+    const senderFields = sender.fields || {}, receiverFields = receiver.fields || {};
+    const plus = isPlus(senderFields, nowMs);
+    const usageFields = mapFields(senderFields, "dailyUsage");
+    const usage = usageFields.date?.stringValue === now.slice(0, 10) ? { ...usageFields } : {};
+    const used = Number(usage.friendAdds?.integerValue || usage.friendAdds?.doubleValue || 0);
+    const limit = dailyLimitFor("friendAdds", plus);
+    if (!Number.isSafeInteger(used) || used < 0) return json({ error: "invalid_daily_usage" }, 409, headers);
+    if (used >= limit) return json({ error: "daily_limit_reached", used, limit }, 429, headers);
+    const stringValue = (fields, ...names) => {
+      for (const name of names) {
+        const value = fields?.[name]?.stringValue;
+        if (typeof value === "string" && value) return value;
+      }
+      return "";
+    };
+    const rating = (fields) => {
+      const count = numberField(fields, "ratingCount", 0);
+      const total = numberField(fields, "ratingTotal", 0);
+      return Number.isFinite(count) && Number.isFinite(total) && count > 0 ? total / count : 0;
+    };
+    usage.date = { stringValue: now.slice(0, 10) };
+    usage.friendAdds = { integerValue: String(used + 1) };
+    const writes = [
+      {
+        update: { name: base + "/users/" + encodeURIComponent(uid), fields: {
+          dailyUsage: { mapValue: { fields: usage } }, updatedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["dailyUsage", "updatedAt"] },
+        currentDocument: { updateTime: sender.updateTime },
+      },
+      {
+        update: { name: base + "/" + requestPath, fields: {
+          senderId: { stringValue: uid }, recieverId: { stringValue: receiverUid },
+          senderProfileImgUrl: { stringValue: stringValue(senderFields, "profileImageUrl", "photoUrl") },
+          recieverProfileImgUrl: { stringValue: stringValue(receiverFields, "profileImageUrl", "photoUrl") },
+          senderUsername: { stringValue: stringValue(senderFields, "username", "userName") },
+          recieverUsername: { stringValue: stringValue(receiverFields, "username", "userName") },
+          senderName: { stringValue: stringValue(senderFields, "displayName", "name") },
+          recieverName: { stringValue: stringValue(receiverFields, "displayName", "name") },
+          requestStatus: { stringValue: "sent" }, requestSentByUserId: { stringValue: uid },
+          docId: { stringValue: requestId },
+          users: { arrayValue: { values: [{ stringValue: uid }, { stringValue: receiverUid }] } },
+          senderRating: { doubleValue: rating(senderFields) },
+          recieverRating: { doubleValue: rating(receiverFields) },
+          fromUid: { stringValue: uid }, toUid: { stringValue: receiverUid },
+          status: { stringValue: "sent" },
+          createdAt: { timestampValue: now }, updatedAt: { timestampValue: now },
+        } }, currentDocument: { exists: false },
+      },
+    ];
+    const ok = await commitWrites(base, googleToken, writes);
+    if (!ok) return json({ error: "friend_request_changed_retry" }, 409, headers);
+    return json({ requestId, used: used + 1, limit }, 200, headers);
+  } catch (_) {
+    return json({ error: "friend_request_service_unavailable" }, 503, headers);
+  }
+}
