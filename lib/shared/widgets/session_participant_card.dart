@@ -173,9 +173,16 @@ class SessionParticipantCard extends ConsumerWidget {
           Positioned(left: 9, top: 9, child: BadgeMark(uid: uid, size: 25)),
           if (speakerExpiresAt != null)
             Positioned(right: 9, top: 43, child: _CountdownBadge(expiresAt: speakerExpiresAt!)),
-          if (isMicOn == false)
-            const Positioned(left: 9, bottom: 58, child: CircleAvatar(radius: 13, backgroundColor: Colors.red,
-              child: Icon(Icons.mic_off, size: 15, color: Colors.white))),
+          if (isMicOn != null)
+            Positioned(
+              left: 9,
+              bottom: 58,
+              child: CircleAvatar(
+                radius: 13,
+                backgroundColor: isMicOn! ? ActivityStatusColors.of(context).online : Theme.of(context).colorScheme.error,
+                child: Icon(isMicOn! ? Icons.mic : Icons.mic_off, size: 15, color: Colors.white),
+              ),
+            ),
         ],
       ),
     );
