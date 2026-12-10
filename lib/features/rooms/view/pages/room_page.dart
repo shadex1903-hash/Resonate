@@ -94,36 +94,36 @@ class _RoomPageState extends ConsumerState<RoomPage> {
   Future<void> _editPrivateRoom(Map<String, dynamic> data) async {
     final name = TextEditingController(text: data['name'] as String? ?? '');
     final description = TextEditingController(text: data['description'] as String? ?? '');
-    var color = data['roomColor'] as String? ?? '6B35F5';
+    var color = data['roomColor'] as String? ?? '079FE8';
     var videoChat = data['videoChat'] == true;
     final settings = await showModalBottomSheet<({String name, String description, String color, bool videoChat})>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF14243D),
+      backgroundColor: const Color(0xFFFFFFFF),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Özel Oda Ayarları', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+            const Text('Özel Oda Ayarları', style: TextStyle(color: Color(0xFF17324A), fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 16),
-            TextField(controller: name, maxLength: 50, style: const TextStyle(color: Colors.white),
+            TextField(controller: name, maxLength: 50, style: const TextStyle(color: Color(0xFF17324A)),
               decoration: const InputDecoration(labelText: 'Oda adı', labelStyle: TextStyle(color: Colors.white70))),
             TextField(controller: description, maxLength: 240, style: const TextStyle(color: Colors.white),
               decoration: const InputDecoration(labelText: 'Açıklama', labelStyle: TextStyle(color: Colors.white70))),
             const SizedBox(height: 12),
-            const Text('Oda teması', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            const Text('Oda teması', style: TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             Wrap(spacing: 12, runSpacing: 12, children: [
-              for (final entry in const {'Mor':'6B35F5','Pembe':'E91E63','Turuncu':'F59E0B','Mavi':'1688E8','Turkuaz':'16B8B0','Gece':'25334F'}.entries)
+              for (final entry in const {'Mavi':'079FE8','Pembe':'FF35B8','Turkuaz':'16B8B0','Sarı':'F5B82E','Turuncu':'F59E0B','Gece':'25334F'}.entries)
                 GestureDetector(onTap: () => setSheetState(() => color = entry.value),
                   child: CircleAvatar(radius: 20, backgroundColor: Color(int.parse('FF${entry.value}', radix: 16)),
                     child: color == entry.value ? const Icon(Icons.check, color: Colors.white) : null)),
             ]),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Görüntülü sohbet', style: TextStyle(color: Colors.white)),
+              title: const Text('Görüntülü sohbet', style: TextStyle(color: Color(0xFF17324A))),
               value: videoChat, onChanged: (value) => setSheetState(() => videoChat = value),
             ),
             const SizedBox(height: 12),
@@ -208,7 +208,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     final asyncState = ref.watch(roomSessionProvider(room));
 
     return Scaffold(
-      backgroundColor: const Color(0xFF10091D),
+      backgroundColor: const Color(0xFFF4F8FC),
       body: Stack(
         children: [
           Column(
