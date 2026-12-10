@@ -159,7 +159,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "alpha-api", status: "ok", migration: "room-moderation-stage" }, 200, headers);
+      return json({ service: "alpha-api", status: "ok", migration: "private-room-management-stage" }, 200, headers);
     }
 
 
