@@ -85,7 +85,7 @@ async function commitWrites(base, googleToken, writes) {
   return true;
 }
 
-async function getGoogleToken(env) {
+export async function getGoogleToken(env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("firebase_admin_not_configured");
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if (!account.client_email || !account.private_key || account.project_id !== PROJECT_ID) throw new Error("invalid_service_account");
