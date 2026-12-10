@@ -168,6 +168,98 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/settings") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, name, description = "", roomColor, videoChat } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
+          typeof name !== "string" || !name.trim() || name.trim().length > 50 ||
+          typeof description !== "string" || description.length > 240 ||
+          typeof roomColor !== "string" || !/^[0-9A-Fa-f]{6}$/.test(roomColor) ||
+          typeof videoChat !== "boolean") return json({ error: "invalid_private_room_settings" }, 400, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const response = await fetch(roomUrl, { headers: authHeader });
+        if (response.status === 404) return json({ error: "room_unavailable" }, 404, headers);
+        if (!response.ok) throw new Error("firestore_read_failed");
+        const room = await response.json();
+        const fields = room.fields || {};
+        if (fields.status?.stringValue !== "live" || fields.roomType?.stringValue !== "private" ||
+            fields.isSystemRoom?.booleanValue === true) return json({ error: "private_room_unavailable" }, 404, headers);
+        if (fields.ownerUid?.stringValue !== user.uid) return json({ error: "permission_denied" }, 403, headers);
+        const now = new Date().toISOString();
+        const params = new URLSearchParams();
+        for (const field of ["name", "description", "roomColor", "videoChat", "updatedAt"]) params.append("updateMask.fieldPaths", field);
+        params.set("currentDocument.updateTime", room.updateTime);
+        const update = await fetch(roomUrl + "?" + params.toString(), {
+          method: "PATCH", headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ fields: {
+            name: { stringValue: name.trim() }, description: { stringValue: description.trim() },
+            roomColor: { stringValue: roomColor.toUpperCase() }, videoChat: { booleanValue: videoChat },
+            updatedAt: { timestampValue: now },
+          } }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("private_room_settings_update_failed");
+        if (fields.videoChat?.booleanValue === true && !videoChat) {
+          let pageToken = "";
+          do {
+            const listUrl = roomUrl + "/participants?pageSize=100" + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
+            const listed = await fetch(listUrl, { headers: authHeader });
+            if (!listed.ok) throw new Error("participant_list_failed");
+            const data = await listed.json();
+            for (const member of data.documents || []) {
+              const memberFields = member.fields || {};
+              if (memberFields.cameraEnabled?.booleanValue === true) {
+                const memberUrl = base + "/" + member.name;
+                const patch = await fetch(memberUrl + "?updateMask.fieldPaths=cameraEnabled&updateMask.fieldPaths=cameraUpdatedAt", {
+                  method: "PATCH", headers: { ...authHeader, "content-type": "application/json" },
+                  body: JSON.stringify({ fields: {
+                    cameraEnabled: { booleanValue: false }, cameraUpdatedAt: { timestampValue: now },
+                  } }),
+                });
+                if (!patch.ok) throw new Error("camera_disable_failed");
+              }
+            }
+            pageToken = data.nextPageToken || "";
+          } while (pageToken);
+        }
+        if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+          try {
+            const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListParticipants", { room: roomId });
+            for (const participant of listed.participants || []) {
+              const memberResponse = await fetch(roomUrl + "/participants/" + encodeURIComponent(participant.identity), { headers: authHeader });
+              if (!memberResponse.ok) continue;
+              const member = await memberResponse.json();
+              const canPublish = member.fields?.isSpeaker?.booleanValue === true;
+              const sources = canPublish
+                ? ["MICROPHONE", ...(videoChat && member.fields?.cameraAllowed?.booleanValue === true ? ["CAMERA"] : [])]
+                : [];
+              await liveKitAdminRequest(env, "/twirp/livekit.RoomService/UpdateParticipant", {
+                room: roomId, identity: participant.identity,
+                permission: { can_subscribe: true, can_publish: canPublish, can_publish_data: canPublish, can_publish_sources: sources },
+              });
+            }
+          } catch (_) { return json({ error: "settings_saved_livekit_sync_failed" }, 502, headers); }
+        }
+        return json({ updated: true }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "private_room_settings_update_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/lock") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
