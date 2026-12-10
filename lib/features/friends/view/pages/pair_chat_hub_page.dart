@@ -57,11 +57,11 @@ class PairChatHubPage extends ConsumerWidget {
               const SizedBox(height: 12),
               const Text('Yeni biriyle tanışmaya hazır mısın?',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                style: TextStyle(color: Color(0xFF17324A), fontSize: 23, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
               const Text('Ortadaki telefona dokun ve rastgele bir kullanıcıyla eşleş.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFFB4CBD8), fontSize: 15)),
+                style: TextStyle(color: Color(0xFF64798B), fontSize: 15)),
               const SizedBox(height: 22),
               Center(
                 child: InkWell(
@@ -79,23 +79,23 @@ class PairChatHubPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Eşleşmek için dokun', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
+              const Text('Eşleşmek için dokun', style: TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700, fontSize: 17)),
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDCEAF3))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Sohbette nasıl görünmek istersin?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  const Text('Sohbette nasıl görünmek istersin?', style: TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Anonim eşleş', style: TextStyle(color: Colors.white)),
+                    title: const Text('Anonim eşleş', style: TextStyle(color: Color(0xFF17324A))),
                     subtitle: Text(anonymous ? 'Kimliğin gizli tutulur' : 'Profilin görünür', style: const TextStyle(color: Color(0xFF718397))),
                     value: anonymous,
                     onChanged: (value) => ref.read(pairChatProvider.notifier).setAnonymous(value),
                   ),
                   if (!anonymous)
-                    Text(user.displayName, style: const TextStyle(color: Color(0xFFB4CBD8))),
+                    Text(user.displayName, style: const TextStyle(color: Color(0xFF64798B))),
                 ]),
               ),
               const SizedBox(height: 18),
@@ -109,7 +109,7 @@ class PairChatHubPage extends ConsumerWidget {
               TextButton.icon(
                 onPressed: () => _chooseUser(context, ref),
                 icon: const Icon(Icons.person_search, color: const Color(0xFF718397)),
-                label: const Text('Kullanıcı seçerek sohbet et', style: TextStyle(color: Colors.white70)),
+                label: const Text('Kullanıcı seçerek sohbet et', style: TextStyle(color: Color(0xFF64798B))),
               ),
               const SizedBox(height: 12),
             ],
