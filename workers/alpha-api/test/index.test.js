@@ -8,7 +8,7 @@ test("health endpoint reports migration foundation without requiring secrets", a
   assert.deepEqual(await response.json(), {
     service: "alpha-api",
     status: "ok",
-    migration: "alpha-room-provisioning-stage",
+    migration: "room-create-stage",
   });
 });
 
@@ -69,6 +69,16 @@ test("room join endpoint rejects unauthenticated callers", async () => {
 
 test("fixed ALPHA room provisioning requires an authenticated user", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/v1/rooms/ensure-alpha", { method: "POST" }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
+
+
+test("room creation endpoint requires Firebase authentication", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/rooms/create", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Test", roomType: "private", capacity: 4 }),
+  }), {});
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "unauthenticated" });
 });
