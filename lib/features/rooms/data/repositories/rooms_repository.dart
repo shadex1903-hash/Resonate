@@ -127,7 +127,18 @@ class RoomsRepository {
     // room metadata and participants; token issuance stays server-side.
     final capacity = requestedCapacity ?? (3 + math.Random().nextInt(2));
     final Map<String, dynamic> response;
-    if (_firebaseFunctions != null) {
+    if (_alphaApi?.isConfigured == true) {
+      response = await _alphaApi!.createRoom(
+        name: name,
+        description: description,
+        tags: tags,
+        capacity: capacity,
+        roomType: roomType,
+        category: category,
+        videoChat: videoChat,
+        roomColor: roomColor,
+      );
+    } else if (_firebaseFunctions != null) {
       final result = await _firebaseFunctions
           .httpsCallable('createLiveKitRoom')
           .call(<String, dynamic>{
