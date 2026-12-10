@@ -15,23 +15,23 @@ class AlphaApiClient {
 
   bool get isConfigured => _baseUrl.isNotEmpty;
 
-  Future<Map<String, dynamic>> joinRoom(String roomId) async {
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     if (!isConfigured) throw StateError('ALPHA API adresi yapılandırılmamış.');
     final user = _auth.currentUser;
-    if (user == null) throw StateError('Odaya katılmak için giriş yapmalısın.');
+    if (user == null) throw StateError('Devam etmek için giriş yapmalısın.');
     final idToken = await user.getIdToken();
     if (idToken == null || idToken.isEmpty) {
       throw StateError('Oturum doğrulanamadı. Tekrar giriş yap.');
     }
     final client = HttpClient();
     try {
-      final request = await client.postUrl(Uri.parse('$_baseUrl/v1/rooms/join'));
+      final request = await client.postUrl(Uri.parse('$_baseUrl$path'));
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $idToken');
       request.headers.contentType = ContentType.json;
-      request.write(jsonEncode({'roomId': roomId}));
+      request.write(jsonEncode(body));
       final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      final decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body);
+      final responseBody = await response.transform(utf8.decoder).join();
+      final decoded = responseBody.isEmpty ? <String, dynamic>{} : jsonDecode(responseBody);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final error = decoded is Map ? decoded['error'] : null;
         throw HttpException('ALPHA API (${response.statusCode}): ${error ?? 'İstek başarısız.'}');
@@ -43,5 +43,15 @@ class AlphaApiClient {
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<Map<String, dynamic>> joinRoom(String roomId) =>
+      _post('/v1/rooms/join', {'roomId': roomId});
+
+  Future<List<Map<String, dynamic>>> ensureAlphaRooms() async {
+    final result = await _post('/v1/rooms/ensure-alpha', const {});
+    final rooms = result['rooms'];
+    if (rooms is! List) throw const FormatException('ALPHA oda listesi geçersiz.');
+    return rooms.whereType<Map>().map((room) => Map<String, dynamic>.from(room)).toList();
   }
 }
