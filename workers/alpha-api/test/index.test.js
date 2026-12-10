@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { getAllowedPublishSources } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions } from "../src/games.js";
+import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
 
 test("health endpoint reports migration foundation without requiring secrets", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/health"), {});
@@ -180,4 +181,37 @@ test("mines cashout rewards match the existing payout table", () => {
 test("mine positions are two distinct valid cells and are not client supplied", () => {
   assert.deepEqual(selectMinePositions(new Uint8Array([2, 2, 5, 8, 1, 3, 4, 6, 7])).sort(), [2, 5]);
   assert.throws(() => wheelRewardForRoll(100), RangeError);
+});
+
+for (const [path, body] of [
+  ["/v1/users/daily-action", { action: "micEntries", roomId: "alpha_public_1" }],
+  ["/v1/rooms/extend", { roomId: "alpha_public_1" }],
+]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
+
+test("daily limits preserve free and Plus quotas", () => {
+  assert.deepEqual(
+    ["extensions", "friendAdds", "micEntries"].map((action) => dailyLimitFor(action, false)),
+    [15, 5, 15],
+  );
+  assert.deepEqual(
+    ["extensions", "friendAdds", "micEntries"].map((action) => dailyLimitFor(action, true)),
+    [30, 10, 30],
+  );
+});
+
+test("room extension rewards preserve daily and Gold durations", () => {
+  assert.deepEqual([
+    extensionSeconds("daily", false),
+    extensionSeconds("daily", true),
+    extensionSeconds("gold", false),
+    extensionSeconds("gold", true),
+  ], [250, 500, 200, 400]);
 });
