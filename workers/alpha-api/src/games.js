@@ -1,0 +1,253 @@
+const PROJECT_ID = "alpha-86532";
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...headers },
+  });
+}
+
+function integerField(fields, name) {
+  const value = fields?.[name]?.integerValue ?? fields?.[name]?.doubleValue ?? 0;
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : NaN;
+}
+
+function integerArrayField(fields, name) {
+  const values = fields?.[name]?.arrayValue?.values || [];
+  return values.map((value) => Number(value.integerValue ?? value.doubleValue)).filter(Number.isInteger);
+}
+
+export function wheelRewardForRoll(roll) {
+  if (!Number.isInteger(roll) || roll < 0 || roll > 99) throw new RangeError("roll_must_be_0_to_99");
+  if (roll < 35) return 0;
+  if (roll < 75) return 1;
+  if (roll < 95) return 2;
+  return 3;
+}
+
+export function minesCashoutReward(safeCount) {
+  return [0, 1, 1, 2, 3, 5, 8, 12][safeCount] ?? 0;
+}
+
+export function selectMinePositions(randomBytes = crypto.getRandomValues(new Uint8Array(9))) {
+  if (!(randomBytes instanceof Uint8Array) || randomBytes.length < 9) throw new TypeError("nine_random_bytes_required");
+  const selected = new Set();
+  for (let i = 0; i < randomBytes.length && selected.size < 2; i += 1) selected.add(randomBytes[i] % 9);
+  if (selected.size < 2) {
+    for (let i = 0; selected.size < 2; i += 1) selected.add(i % 9);
+  }
+  return [...selected];
+}
+
+async function authenticate(request, headers, verifyFirebaseIdToken) {
+  const authorization = request.headers.get("authorization") || "";
+  const match = authorization.match(/^Bearer (.+)$/i);
+  if (!match) return { response: json({ error: "unauthenticated" }, 401, headers) };
+  try {
+    return { user: await verifyFirebaseIdToken(match[1]) };
+  } catch (_) {
+    return { response: json({ error: "unauthenticated" }, 401, headers) };
+  }
+}
+
+async function readDocument(base, path, googleToken) {
+  const response = await fetch(base + "/" + path, {
+    headers: { authorization: "Bearer " + googleToken },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("firestore_read_failed");
+  return response.json();
+}
+
+async function commitWrites(base, googleToken, writes) {
+  const response = await fetch(base + ":commit", {
+    method: "POST",
+    headers: { authorization: "Bearer " + googleToken, "content-type": "application/json" },
+    body: JSON.stringify({ writes }),
+  });
+  if (response.status === 409 || response.status === 400) return false;
+  if (!response.ok) throw new Error("firestore_commit_failed");
+  return true;
+}
+
+async function getGoogleToken(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("firebase_admin_not_configured");
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key || account.project_id !== PROJECT_ID) throw new Error("invalid_service_account");
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
+  };
+  const header = encode({ alg: "RS256", typ: "JWT", kid: account.private_key_id });
+  const payload = encode({
+    iss: account.client_email,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  });
+  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const binary = atob(pem);
+  const keyBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const input = header + "." + payload;
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input));
+  const encodedSignature = btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
+  const assertion = input + "." + encodedSignature;
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  if (!response.ok) throw new Error("google_oauth_failed");
+  const data = await response.json();
+  if (!data.access_token) throw new Error("google_oauth_missing_token");
+  return data.access_token;
+}
+
+export async function handleGameRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
+  const routes = new Set([
+    "/v1/games/wheel/play",
+    "/v1/games/mines/start",
+    "/v1/games/mines/reveal",
+    "/v1/games/mines/cashout",
+  ]);
+  if (!routes.has(pathname) || request.method !== "POST") return null;
+  const auth = await authenticate(request, headers, verifyFirebaseIdToken);
+  if (auth.response) return auth.response;
+  let body;
+  try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+  if (pathname !== "/v1/games/wheel/play" &&
+      pathname !== "/v1/games/mines/start" &&
+      (typeof body?.sessionId !== "string" || !/^[A-Za-z0-9_-]{1,150}$/.test(body.sessionId))) {
+    return json({ error: "invalid_session_id" }, 400, headers);
+  }
+  if (pathname === "/v1/games/mines/reveal" &&
+      (!Number.isInteger(body?.index) || body.index < 0 || body.index > 8)) {
+    return json({ error: "invalid_cell" }, 400, headers);
+  }
+
+  try {
+    const googleToken = await getGoogleToken(env);
+    const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+    const uid = auth.user.uid;
+    const profileUrl = base + "/users/" + encodeURIComponent(uid);
+    const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
+    if (!profile) return json({ error: "profile_not_found" }, 404, headers);
+    const balance = integerField(profile.fields, "goldBalance");
+    if (!Number.isSafeInteger(balance) || balance < 0) return json({ error: "invalid_gold_balance" }, 409, headers);
+    const now = new Date().toISOString();
+
+    if (pathname === "/v1/games/wheel/play") {
+      if (balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
+      const roll = crypto.getRandomValues(new Uint32Array(1))[0] % 100;
+      const rewardGold = wheelRewardForRoll(roll);
+      const balanceAfter = balance - 1 + rewardGold;
+      const transactionId = crypto.randomUUID().replaceAll("-", "");
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: profileUrl, fields: {
+          goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+        { update: { name: base + "/miniGameTransactions/" + transactionId, fields: {
+          uid: { stringValue: uid }, game: { stringValue: "wheel" },
+          entryGold: { integerValue: "1" }, rewardGold: { integerValue: String(rewardGold) },
+          createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+      ]);
+      if (!ok) return json({ error: "balance_changed_retry" }, 409, headers);
+      return json({ rewardGold, balanceAfter }, 200, headers);
+    }
+
+    if (pathname === "/v1/games/mines/start") {
+      if (balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
+      const sessionId = crypto.randomUUID().replaceAll("-", "");
+      const transactionId = crypto.randomUUID().replaceAll("-", "");
+      const mines = selectMinePositions();
+      const balanceAfter = balance - 1;
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: profileUrl, fields: {
+          goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+        { update: { name: base + "/miniGameSessions/" + sessionId, fields: {
+          uid: { stringValue: uid }, game: { stringValue: "mines" },
+          mines: { arrayValue: { values: mines.map((value) => ({ integerValue: String(value) })) } },
+          revealed: { arrayValue: { values: [] } }, status: { stringValue: "active" },
+          entryGold: { integerValue: "1" }, createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+        { update: { name: base + "/miniGameTransactions/" + transactionId, fields: {
+          uid: { stringValue: uid }, game: { stringValue: "mines" },
+          sessionId: { stringValue: sessionId }, entryGold: { integerValue: "1" },
+          rewardGold: { integerValue: "0" }, status: { stringValue: "started" },
+          createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+      ]);
+      if (!ok) return json({ error: "balance_changed_retry" }, 409, headers);
+      return json({ sessionId, cellCount: 9, mineCount: 2, balanceAfter }, 200, headers);
+    }
+
+    const sessionId = body.sessionId;
+    const gameUrl = base + "/miniGameSessions/" + encodeURIComponent(sessionId);
+    const game = await readDocument(base, "miniGameSessions/" + encodeURIComponent(sessionId), googleToken);
+    if (!game || game.fields?.uid?.stringValue !== uid || game.fields?.game?.stringValue !== "mines" ||
+        game.fields?.status?.stringValue !== "active") {
+      return json({ error: "game_not_active" }, 409, headers);
+    }
+    const revealed = integerArrayField(game.fields, "revealed");
+    const mines = integerArrayField(game.fields, "mines");
+
+    if (pathname === "/v1/games/mines/reveal") {
+      const index = body.index;
+      if (revealed.includes(index)) return json({ error: "cell_already_opened" }, 409, headers);
+      const next = [...revealed, index];
+      const isMine = mines.includes(index);
+      const fields = {
+        revealed: { arrayValue: { values: next.map((value) => ({ integerValue: String(value) })) } },
+        updatedAt: { timestampValue: now },
+      };
+      const mask = ["revealed", "updatedAt"];
+      if (isMine) {
+        fields.status = { stringValue: "lost" };
+        fields.endedAt = { timestampValue: now };
+        mask.push("status", "endedAt");
+      }
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: gameUrl, fields }, updateMask: { fieldPaths: mask }, currentDocument: { updateTime: game.updateTime } },
+      ]);
+      if (!ok) return json({ error: "game_changed_retry" }, 409, headers);
+      return json({ mine: isMine, safeCount: isMine ? revealed.length : next.length, lost: isMine }, 200, headers);
+    }
+
+    if (pathname === "/v1/games/mines/cashout") {
+      const safeCount = revealed.length;
+      if (safeCount < 1 || safeCount > 7) return json({ error: "open_safe_cell_first" }, 409, headers);
+      const rewardGold = minesCashoutReward(safeCount);
+      const balanceAfter = balance + rewardGold;
+      if (!Number.isSafeInteger(balanceAfter)) return json({ error: "balance_overflow" }, 409, headers);
+      const transactionId = crypto.randomUUID().replaceAll("-", "");
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: profileUrl, fields: {
+          goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+        { update: { name: gameUrl, fields: {
+          status: { stringValue: "cashed_out" }, rewardGold: { integerValue: String(rewardGold) },
+          endedAt: { timestampValue: now },
+        } }, updateMask: { fieldPaths: ["status", "rewardGold", "endedAt"] }, currentDocument: { updateTime: game.updateTime } },
+        { update: { name: base + "/miniGameTransactions/" + transactionId, fields: {
+          uid: { stringValue: uid }, game: { stringValue: "mines" },
+          sessionId: { stringValue: sessionId }, entryGold: { integerValue: "0" },
+          rewardGold: { integerValue: String(rewardGold) }, safeCount: { integerValue: String(safeCount) },
+          status: { stringValue: "cashed_out" }, createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+      ]);
+      if (!ok) return json({ error: "game_or_balance_changed_retry" }, 409, headers);
+      return json({ rewardGold, balanceAfter, safeCount }, 200, headers);
+    }
+    return null;
+  } catch (_) {
+    return json({ error: "game_service_unavailable" }, 503, headers);
+  }
+}
