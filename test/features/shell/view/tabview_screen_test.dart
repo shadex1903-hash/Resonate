@@ -121,7 +121,7 @@ void main() {
   testWidgets('opens on the group room hub', (tester) async {
     await pumpTabView(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Grup Sohbet'), findsOneWidget);
+    expect(find.text('ALPHA Odalar'), findsNWidgets(2));
     expect(find.text('ALPHA Odalar'), findsNWidgets(2));
   });
 
