@@ -494,6 +494,13 @@ class RoomsRepository {
     required String roomColor,
     required bool videoChat,
   }) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.updatePrivateRoomSettings(
+        roomId: roomId, name: name, description: description,
+        roomColor: roomColor, videoChat: videoChat,
+      );
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions == null) throw StateError('Firebase Functions is required to edit a private room.');
     await functions.httpsCallable('updatePrivateRoomSettings').call({
@@ -527,6 +534,9 @@ class RoomsRepository {
   }
 
   Future<Map<String, dynamic>> boostPrivateRoom({required String roomId}) async {
+    if (_alphaApi?.isConfigured == true) {
+      return _alphaApi!.boostPrivateRoom(roomId);
+    }
     final functions = _firebaseFunctions;
     if (functions == null) throw StateError('Firebase Functions is required to boost a private room.');
     final result = await functions.httpsCallable('boostPrivateRoom').call({'roomId': roomId});
