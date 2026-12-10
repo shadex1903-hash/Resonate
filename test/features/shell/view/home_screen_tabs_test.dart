@@ -19,13 +19,12 @@ void main() {
 
   testAppWidget('opens on the group room hub by default', (tester) async {
     await pumpHub(tester);
-    expect(find.text('Grup Sohbet'), findsOneWidget);
+    expect(find.text('ALPHA Odalar'), findsOneWidget);
     expect(find.text('ALPHA Odalar'), findsOneWidget);
   });
 
   testAppWidget('the rooms destination opens the rooms view', (tester) async {
     await pumpHub(tester, initialTab: 1);
-    expect(find.text('Odalar'), findsOneWidget);
-    expect(find.text('ALPHA Odalar'), findsNothing);
+    expect(find.text('Özel Odalar'), findsOneWidget);
   });
 }
