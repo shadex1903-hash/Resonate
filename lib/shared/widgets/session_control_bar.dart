@@ -34,7 +34,7 @@ class SessionControlBar extends StatelessWidget {
           vertical: UiSizes.height_10,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFF21132F),
+          color: const Color(0xFFFFFFFF),
           borderRadius: BorderRadius.circular(UiSizes.width_56),
           boxShadow: [
             BoxShadow(
@@ -81,10 +81,10 @@ class _ControlDisc extends StatelessWidget {
       background = scheme.primary;
       foreground = scheme.onPrimary;
     } else {
-      background = const Color(0xFF39264D);
+      background = const Color(0xFFE8F4FB);
       foreground = enabled
-          ? Colors.white
-          : Colors.white.withValues(alpha: 0.4);
+          ? const Color(0xFF17324A)
+          : const Color(0xFF8A9BA8);
     }
 
     final diameter = kind == SessionControlKind.leave
