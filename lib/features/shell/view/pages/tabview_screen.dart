@@ -88,7 +88,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         requestedCapacity: capacity,
         roomType: 'standard',
         category: 'Hızlı Sohbet',
-        roomColor: '8B43E8',
+        roomColor: '079FE8',
       );
       if (!mounted) return;
       await openRoomSheet(context, room);
@@ -140,7 +140,7 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
         setState(() => _selectedBottomTab = 0);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF10091D),
+        backgroundColor: const Color(0xFFF4F8FC),
         body: internalIndex == 2
             ? CreateRoomPage()
             : switch (_selectedBottomTab) {
@@ -176,9 +176,9 @@ class _TabViewScreenState extends ConsumerState<TabViewScreen> {
           type: BottomNavigationBarType.fixed,
           currentIndex: selected,
           onTap: _selectTab,
-          backgroundColor: const Color(0xFF130B20),
-          selectedItemColor: const Color(0xFFC18AFF),
-          unselectedItemColor: const Color(0xFF9585A8),
+          backgroundColor: Colors.white,
+          selectedItemColor: const Color(0xFF078FE0),
+          unselectedItemColor: const Color(0xFF7B8997),
           elevation: 0,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
