@@ -61,7 +61,7 @@ async function signJwt(payload, privateKeyPem, keyId) {
 async function getGoogleAccessToken(env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("firebase_admin_not_configured");
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
-  if (!account.client_email || !account.private_key) throw new Error("invalid_service_account");
+  if (!account.client_email || !account.private_key || account.project_id !== PROJECT_ID) throw new Error("invalid_service_account");
   const now = Math.floor(Date.now() / 1000);
   const assertion = await signJwt({
     iss: account.client_email,
@@ -159,7 +159,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "alpha-api", status: "ok", migration: "alpha-room-provisioning-stage" }, 200, headers);
+      return json({ service: "alpha-api", status: "ok", migration: "room-create-stage" }, 200, headers);
     }
 
 
