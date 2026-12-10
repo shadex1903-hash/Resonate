@@ -391,7 +391,8 @@ class ParticipantBlock extends ConsumerWidget {
     role: _userRole(context),
     avatarUrl: participant.dpUrl,
     featured: featured,
-    privateRoomDesign: privateRoomDesign,
+    // Speakers always use the large BlindID-inspired stage card; listeners stay compact.
+    privateRoomDesign: participant.isSpeaker,
     isMicOn: participant.isSpeaker ? participant.isMicOn : null,
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
