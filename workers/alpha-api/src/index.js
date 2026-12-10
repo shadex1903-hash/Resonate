@@ -357,13 +357,13 @@ export default {
         });
         if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
         if (!update.ok) throw new Error("mute_state_update_failed");
-        if (muted && env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+        if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
           try {
             const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListParticipants", { room: roomId });
             const participant = (listed.participants || []).find((p) => p.identity === targetUid);
             const microphone = participant?.tracks?.find((track) => track.source === "MICROPHONE" || track.type === "AUDIO");
             if (microphone?.sid) await liveKitAdminRequest(env, "/twirp/livekit.RoomService/MutePublishedTrack", {
-              room: roomId, identity: targetUid, track_sid: microphone.sid, muted: true,
+              room: roomId, identity: targetUid, track_sid: microphone.sid, muted,
             });
           } catch (_) { return json({ error: "mute_saved_livekit_sync_failed" }, 502, headers); }
         }
