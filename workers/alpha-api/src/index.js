@@ -1,4 +1,5 @@
 const PROJECT_ID = "alpha-86532";
+import { handleGameRequest } from "./games.js";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
@@ -1182,6 +1183,9 @@ export default {
       const token = await mintLiveKitToken(env, user.uid, roomId, roomDocument.fields || {}, memberDocument.fields || {});
       return json(token, 200, headers);
     }
+
+    const gameResponse = await handleGameRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
+    if (gameResponse) return gameResponse;
 
     if (request.method === "POST" && url.pathname === "/v1/session") {
       const authorization = request.headers.get("authorization") || "";
