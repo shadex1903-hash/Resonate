@@ -5,13 +5,13 @@ class ThemeList {
   // BlindID referansli ALPHA renkleri: mavi/turkuaz, beyaz ve lacivert.
   static const ThemeModel alphaTheme = ThemeModel(
     name: "ALPHA",
-    primaryColor: Color(0xFF13A9E8),
+    primaryColor: Color(0xFF079FE8),
     onPrimaryColor: Colors.white,
-    secondaryColor: Color(0xFFEAF7FC),
+    secondaryColor: Color(0xFFFFEAF6),
     onSecondaryColor: Color(0xFF52677A),
     surfaceColor: Colors.white,
     onSurfaceColor: Color(0xFF17243A),
-    themeMode: ThemeMode.dark,
+    themeMode: ThemeMode.light,
   );
 
   static const List<ThemeModel> themesList = [alphaTheme];
