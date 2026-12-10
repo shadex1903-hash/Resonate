@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: alpha-android-ci
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
