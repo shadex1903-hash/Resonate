@@ -167,6 +167,214 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/lock") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, locked } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) || typeof locked !== "boolean") {
+        return json({ error: "invalid_room_lock_request" }, 400, headers);
+      }
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const response = await fetch(roomUrl, { headers: { authorization: "Bearer " + googleToken } });
+        if (response.status === 404) return json({ error: "room_unavailable" }, 404, headers);
+        if (!response.ok) throw new Error("firestore_read_failed");
+        const room = await response.json();
+        if (room.fields?.status?.stringValue !== "live" || room.fields?.ownerUid?.stringValue !== user.uid) {
+          return json({ error: "permission_denied" }, 403, headers);
+        }
+        const params = new URLSearchParams();
+        params.append("updateMask.fieldPaths", "isLocked");
+        params.append("updateMask.fieldPaths", "updatedAt");
+        params.set("currentDocument.updateTime", room.updateTime);
+        const update = await fetch(roomUrl + "?" + params.toString(), {
+          method: "PATCH", headers: { authorization: "Bearer " + googleToken, "content-type": "application/json" },
+          body: JSON.stringify({ fields: { isLocked: { booleanValue: locked }, updatedAt: { timestampValue: new Date().toISOString() } } }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("room_lock_update_failed");
+        return json({ roomId, locked }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_lock_update_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/moderate") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, targetUid, action } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
+          typeof targetUid !== "string" || !targetUid || targetUid.length > 128 ||
+          !["listener", "speaker", "moderator", "kick"].includes(action) || targetUid === user.uid) {
+        return json({ error: "invalid_moderation_request" }, 400, headers);
+      }
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const actorUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
+        const targetUrl = roomUrl + "/participants/" + encodeURIComponent(targetUid);
+        const profileUrl = base + "/users/" + encodeURIComponent(targetUid);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const [roomResponse, actorResponse, targetResponse] = await Promise.all([
+          fetch(roomUrl, { headers: authHeader }), fetch(actorUrl, { headers: authHeader }),
+          fetch(targetUrl, { headers: authHeader }),
+        ]);
+        if ([roomResponse, actorResponse, targetResponse].some((r) => r.status === 404)) {
+          return json({ error: "room_or_participant_not_found" }, 404, headers);
+        }
+        if (!roomResponse.ok || !actorResponse.ok || !targetResponse.ok) throw new Error("firestore_read_failed");
+        const [room, actor, target] = await Promise.all([roomResponse.json(), actorResponse.json(), targetResponse.json()]);
+        const rf = room.fields || {}, af = actor.fields || {}, tf = target.fields || {};
+        if (rf.status?.stringValue !== "live") return json({ error: "room_unavailable" }, 404, headers);
+        const isOwner = rf.ownerUid?.stringValue === user.uid;
+        const isModerator = af.isModerator?.booleanValue === true || af.isAdmin?.booleanValue === true;
+        if (!isOwner && !isModerator) return json({ error: "permission_denied" }, 403, headers);
+        if (tf.isAdmin?.booleanValue === true || (tf.isModerator?.booleanValue === true && !isOwner)) {
+          return json({ error: "target_protected" }, 403, headers);
+        }
+        if (!isOwner && action === "moderator") return json({ error: "only_owner_can_appoint_moderator" }, 403, headers);
+        const now = new Date().toISOString();
+        if (action === "kick") {
+          const count = Number(rf.participantCount?.integerValue || 1);
+          const markerUrl = roomUrl + "/kickedUsers/" + encodeURIComponent(targetUid);
+          const commit = await fetch(base + ":commit", {
+            method: "POST", headers: { ...authHeader, "content-type": "application/json" },
+            body: JSON.stringify({ writes: [
+              { update: { name: markerUrl, fields: {
+                uid: { stringValue: targetUid }, kickedBy: { stringValue: user.uid }, createdAt: { timestampValue: now },
+              } }, currentDocument: { exists: false } },
+              { delete: targetUrl, currentDocument: { updateTime: target.updateTime } },
+              { update: { name: roomUrl, fields: {
+                participantCount: { integerValue: String(Math.max(1, count - 1)) },
+                updatedAt: { timestampValue: now },
+              } }, updateMask: { fieldPaths: ["participantCount", "updatedAt"] }, currentDocument: { updateTime: room.updateTime } },
+            ] }),
+          });
+          if (commit.status === 409 || commit.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+          if (!commit.ok) throw new Error("moderation_commit_failed");
+          if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+            try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/RemoveParticipant", { room: roomId, identity: targetUid }); } catch (_) {}
+          }
+          return json({ kicked: true, targetUid }, 200, headers);
+        }
+        const profileResponse = await fetch(profileUrl, { headers: authHeader });
+        if (!profileResponse.ok && profileResponse.status !== 404) throw new Error("profile_read_failed");
+        const profile = profileResponse.ok ? await profileResponse.json() : { fields: {} };
+        const expiresAt = profile.fields?.plusExpiresAt?.timestampValue ? Date.parse(profile.fields.plusExpiresAt.timestampValue) : 0;
+        const plus = profile.fields?.plusActive?.booleanValue === true && expiresAt > Date.now();
+        const seconds = plus ? 500 : 300;
+        const speaker = action !== "listener";
+        const fields = {
+          isModerator: { booleanValue: action === "moderator" },
+          isSpeaker: { booleanValue: speaker },
+          isMicOn: { booleanValue: false },
+          isRoomMuted: { booleanValue: false },
+          hasRequestedToBeSpeaker: { booleanValue: false },
+          timeRemainingSeconds: { integerValue: String(speaker ? seconds : 0) },
+          updatedAt: { timestampValue: now },
+        };
+        const masks = Object.keys(fields);
+        if (speaker && tf.isAdmin?.booleanValue !== true) fields.speakerExpiresAt = { timestampValue: new Date(Date.now() + seconds * 1000).toISOString() };
+        else masks.push("speakerExpiresAt");
+        const params = new URLSearchParams();
+        for (const mask of masks) params.append("updateMask.fieldPaths", mask);
+        params.set("currentDocument.updateTime", target.updateTime);
+        const update = await fetch(targetUrl + "?" + params.toString(), {
+          method: "PATCH", headers: { ...authHeader, "content-type": "application/json" }, body: JSON.stringify({ fields }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("moderation_update_failed");
+        if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+          const sources = speaker ? ["MICROPHONE", ...(rf.videoChat?.booleanValue === true && tf.cameraAllowed?.booleanValue === true ? ["CAMERA"] : [])] : [];
+          try {
+            await liveKitAdminRequest(env, "/twirp/livekit.RoomService/UpdateParticipant", {
+              room: roomId, identity: targetUid,
+              permission: { can_subscribe: true, can_publish: speaker, can_publish_data: speaker, can_publish_sources: sources },
+            });
+          } catch (_) { return json({ error: "moderation_saved_livekit_sync_failed" }, 502, headers); }
+        }
+        return json({ kicked: false, role: action, speakerExpiresInSeconds: speaker ? seconds : 0 }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_moderation_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/mute") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { roomId, targetUid, muted } = body || {};
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
+          typeof targetUid !== "string" || !targetUid || targetUid.length > 128 ||
+          typeof muted !== "boolean" || targetUid === user.uid) return json({ error: "invalid_mute_request" }, 400, headers);
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+        const actorUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
+        const targetUrl = roomUrl + "/participants/" + encodeURIComponent(targetUid);
+        const authHeader = { authorization: "Bearer " + googleToken };
+        const [roomResponse, actorResponse, targetResponse] = await Promise.all([
+          fetch(roomUrl, { headers: authHeader }), fetch(actorUrl, { headers: authHeader }), fetch(targetUrl, { headers: authHeader }),
+        ]);
+        if ([roomResponse, actorResponse, targetResponse].some((r) => r.status === 404)) return json({ error: "room_or_participant_not_found" }, 404, headers);
+        if (!roomResponse.ok || !actorResponse.ok || !targetResponse.ok) throw new Error("firestore_read_failed");
+        const [room, actor, target] = await Promise.all([roomResponse.json(), actorResponse.json(), targetResponse.json()]);
+        if (room.fields?.status?.stringValue !== "live" ||
+            room.fields?.roomControllerUid?.stringValue !== user.uid ||
+            target.fields?.isAdmin?.booleanValue === true) return json({ error: "permission_denied" }, 403, headers);
+        const update = await fetch(targetUrl + "?updateMask.fieldPaths=isMicOn&updateMask.fieldPaths=isRoomMuted&updateMask.fieldPaths=updatedAt&currentDocument.updateTime=" + encodeURIComponent(target.updateTime), {
+          method: "PATCH", headers: { ...authHeader, "content-type": "application/json" },
+          body: JSON.stringify({ fields: {
+            isMicOn: { booleanValue: muted ? false : target.fields?.isMicOn?.booleanValue === true },
+            isRoomMuted: { booleanValue: muted }, updatedAt: { timestampValue: new Date().toISOString() },
+          } }),
+        });
+        if (update.status === 409 || update.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
+        if (!update.ok) throw new Error("mute_state_update_failed");
+        if (muted && env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+          try {
+            const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListParticipants", { room: roomId });
+            const participant = (listed.participants || []).find((p) => p.identity === targetUid);
+            const microphone = participant?.tracks?.find((track) => track.source === "MICROPHONE" || track.type === "AUDIO");
+            if (microphone?.sid) await liveKitAdminRequest(env, "/twirp/livekit.RoomService/MutePublishedTrack", {
+              room: roomId, identity: targetUid, track_sid: microphone.sid, muted: true,
+            });
+          } catch (_) { return json({ error: "mute_saved_livekit_sync_failed" }, 502, headers); }
+        }
+        return json({ muted, targetUid }, 200, headers);
+      } catch (error) {
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_mute_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/camera-permission") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
