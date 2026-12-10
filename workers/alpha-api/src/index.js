@@ -152,6 +152,128 @@ async function verifyFirebaseIdToken(token) {
   return { uid: claims.sub, email: claims.email || null, emailVerified: claims.email_verified === true };
 }
 
+
+async function runExpirySweep(env) {
+  const googleToken = await getGoogleAccessToken(env);
+  const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+  const headers = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
+  const now = new Date().toISOString();
+  const speakerQuery = await fetch(base + ":runQuery", {
+    method: "POST", headers,
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: "participants", allDescendants: true }],
+      where: { fieldFilter: {
+        field: { fieldPath: "speakerExpiresAt" }, op: "LESS_THAN_OR_EQUAL",
+        value: { timestampValue: now },
+      } },
+      limit: 200,
+    } }),
+  });
+  if (!speakerQuery.ok) throw new Error("expired_speaker_query_failed");
+  const speakerRows = await speakerQuery.json();
+  for (const row of speakerRows) {
+    const doc = row.document;
+    if (!doc?.name) continue;
+    const match = doc.name.match(/\/documents\/rooms\/([^/]+)\/participants\/([^/]+)$/);
+    if (!match) continue;
+    const roomId = match[1], uid = match[2];
+    const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+    const memberUrl = roomUrl + "/participants/" + encodeURIComponent(uid);
+    const [roomResponse, memberResponse] = await Promise.all([
+      fetch(roomUrl, { headers }), fetch(memberUrl, { headers }),
+    ]);
+    if (roomResponse.status === 404 || memberResponse.status === 404) continue;
+    if (!roomResponse.ok || !memberResponse.ok) throw new Error("expired_speaker_read_failed");
+    const [room, member] = await Promise.all([roomResponse.json(), memberResponse.json()]);
+    const rf = room.fields || {}, mf = member.fields || {};
+    const expiry = mf.speakerExpiresAt?.timestampValue ? Date.parse(mf.speakerExpiresAt.timestampValue) : Infinity;
+    if (!Number.isFinite(expiry) || expiry > Date.now()) continue;
+    if (mf.isAdmin?.booleanValue === true || mf.isSpeaker?.booleanValue !== true) {
+      const patch = await fetch(memberUrl + "?updateMask.fieldPaths=speakerExpiresAt&updateMask.fieldPaths=updatedAt", {
+        method: "PATCH", headers,
+        body: JSON.stringify({ fields: { updatedAt: { timestampValue: now } } }),
+      });
+      if (!patch.ok && patch.status !== 404) throw new Error("expired_speaker_timer_clear_failed");
+      continue;
+    }
+    const kickOnExpiry = rf.expiryMode?.stringValue === "kick" ||
+      rf.roomType?.stringValue === "alpha" || rf.roomType?.stringValue === "private" ||
+      rf.isPrivate?.booleanValue === true || rf.isSystemRoom?.booleanValue === true;
+    if (kickOnExpiry) {
+      const count = Number(rf.participantCount?.integerValue || 0);
+      const permanentAlpha = rf.roomType?.stringValue === "alpha" || rf.isSystemRoom?.booleanValue === true;
+      const commit = await fetch(base + ":commit", {
+        method: "POST", headers,
+        body: JSON.stringify({ writes: [
+          { delete: memberUrl, currentDocument: { updateTime: member.updateTime } },
+          { update: { name: roomUrl, fields: {
+            participantCount: { integerValue: String(permanentAlpha ? Math.max(0, count - 1) : Math.max(1, count - 1)) },
+            updatedAt: { timestampValue: now },
+          } }, updateMask: { fieldPaths: ["participantCount", "updatedAt"] }, currentDocument: { updateTime: room.updateTime } },
+        ] }),
+      });
+      if (commit.status === 409 || commit.status === 400) continue;
+      if (!commit.ok) throw new Error("expired_speaker_kick_commit_failed");
+      if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+        try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/RemoveParticipant", { room: roomId, identity: uid }); } catch (_) {}
+      }
+    } else {
+      const patch = await fetch(memberUrl + "?updateMask.fieldPaths=isSpeaker&updateMask.fieldPaths=isMicOn&updateMask.fieldPaths=hasRequestedToBeSpeaker&updateMask.fieldPaths=speakerExpiresAt&updateMask.fieldPaths=activeGift&updateMask.fieldPaths=updatedAt", {
+        method: "PATCH", headers,
+        body: JSON.stringify({ fields: {
+          isSpeaker: { booleanValue: false }, isMicOn: { booleanValue: false },
+          hasRequestedToBeSpeaker: { booleanValue: false }, updatedAt: { timestampValue: now },
+        } }),
+      });
+      if (!patch.ok) throw new Error("expired_speaker_demotion_failed");
+      if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+        try {
+          await liveKitAdminRequest(env, "/twirp/livekit.RoomService/UpdateParticipant", {
+            room: roomId, identity: uid,
+            permission: { can_subscribe: true, can_publish: false, can_publish_data: false, can_publish_sources: [] },
+          });
+        } catch (_) {}
+      }
+    }
+  }
+
+  const roomQuery = await fetch(base + ":runQuery", {
+    method: "POST", headers,
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: "rooms" }],
+      where: { fieldFilter: {
+        field: { fieldPath: "hostExpiresAt" }, op: "LESS_THAN_OR_EQUAL",
+        value: { timestampValue: now },
+      } },
+      limit: 50,
+    } }),
+  });
+  if (!roomQuery.ok) throw new Error("expired_room_query_failed");
+  const roomRows = await roomQuery.json();
+  for (const row of roomRows) {
+    const room = row.document;
+    if (!room?.name || room.fields?.status?.stringValue !== "live") continue;
+    const roomId = room.name.split("/").pop();
+    const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
+    const list = await fetch(roomUrl + "/participants?pageSize=100", { headers });
+    if (!list.ok) throw new Error("expired_room_participants_failed");
+    const participants = (await list.json()).documents || [];
+    const writes = participants.map((member) => ({ delete: "https://firestore.googleapis.com/v1/" + member.name }));
+    writes.push({ update: { name: roomUrl, fields: {
+      status: { stringValue: "ended" }, endedAt: { timestampValue: now },
+      participantCount: { integerValue: "0" }, updatedAt: { timestampValue: now },
+    } }, updateMask: { fieldPaths: ["status", "endedAt", "hostExpiresAt", "participantCount", "updatedAt"] }, currentDocument: { updateTime: room.updateTime } });
+    const commit = await fetch(base + ":commit", {
+      method: "POST", headers, body: JSON.stringify({ writes }),
+    });
+    if (commit.status === 409 || commit.status === 400) continue;
+    if (!commit.ok) throw new Error("expired_room_end_commit_failed");
+    if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+      try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/DeleteRoom", { room: roomId }); } catch (_) {}
+    }
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
@@ -1073,6 +1195,9 @@ export default {
       }
     }
     return json({ error: "not_found" }, 404, headers);
+  },
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runExpirySweep(env));
   },
 };
 
