@@ -122,7 +122,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(SliverGrid), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNWidgets(2));
       // The admin gets the featured card, the listener a grid tile.
       final blocks = tester
           .widgetList<ParticipantBlock>(find.byType(ParticipantBlock))
