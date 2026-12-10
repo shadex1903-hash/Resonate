@@ -78,7 +78,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
         requestedCapacity: capacity,
         roomType: 'standard',
         category: 'Hızlı Sohbet',
-        roomColor: '8B43E8',
+        roomColor: '079FE8',
       );
       if (mounted) await openRoomSheet(context, room);
     } catch (error) {
@@ -121,7 +121,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
     })>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF087DBD),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -148,10 +148,10 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 TextField(
                   controller: name,
                   maxLength: 50,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF17324A)),
                   decoration: const InputDecoration(
                     labelText: 'Oda adı',
-                    labelStyle: TextStyle(color: Colors.white70),
+                    labelStyle: TextStyle(color: Color(0xFF64798B)),
                     prefixIcon: Icon(Icons.meeting_room_outlined),
                   ),
                 ),
@@ -161,15 +161,15 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   maxLength: 240,
                   minLines: 2,
                   maxLines: 3,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF17324A)),
                   decoration: const InputDecoration(
                     labelText: 'Oda açıklaması',
-                    labelStyle: TextStyle(color: Colors.white70),
+                    labelStyle: TextStyle(color: Color(0xFF64798B)),
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Koltuk sayısı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const Text('Koltuk sayısı', style: TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -183,7 +183,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text('Oda teması', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const Text('Oda teması', style: TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 12,
@@ -191,7 +191,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   children: [
                     for (final entry in const {
                       'Mavi': '16A8D8',
-                      'Mor': '6B35F5',
+                      'Açık Mavi': '079FE8',
                       'Pembe': 'E91E63',
                       'Turuncu': 'F59E0B',
                       'Turkuaz': '16B8B0',
@@ -212,8 +212,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Görüntülü sohbet', style: TextStyle(color: Colors.white)),
-                  subtitle: const Text('Odaya kamera ile katılıma izin ver', style: TextStyle(color: Colors.white60)),
+                  title: const Text('Görüntülü sohbet', style: TextStyle(color: Color(0xFF17324A))),
+                  subtitle: const Text('Odaya kamera ile katılıma izin ver', style: TextStyle(color: Color(0xFF64798B))),
                   value: videoChat,
                   onChanged: (value) => setSheetState(() => videoChat = value),
                 ),
@@ -221,6 +221,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF35B8), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                     onPressed: () {
                       final roomName = name.text.trim();
                       if (roomName.isEmpty) return;
@@ -396,7 +397,7 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: roomStream,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: Color(0xFF079FE8), size: 42), const SizedBox(height: 12), const Text('Odalar şu an yüklenemiyor', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 6), Text('Bağlantını kontrol edip tekrar dene.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .62))), const SizedBox(height: 12), OutlinedButton.icon(onPressed: _ensureRooms, icon: const Icon(Icons.refresh), label: const Text('Tekrar dene'))])));
+                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, color: Color(0xFF079FE8), size: 42), const SizedBox(height: 12), const Text('Odalar şu an yüklenemiyor', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)), const SizedBox(height: 6), Text('Bağlantını kontrol edip tekrar dene.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64798B))), const SizedBox(height: 12), OutlinedButton.icon(onPressed: _ensureRooms, icon: const Icon(Icons.refresh), label: const Text('Tekrar dene'))])));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final rooms = snapshot.data!.docs.where((doc) {
                   final data = doc.data();
