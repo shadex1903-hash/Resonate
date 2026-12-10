@@ -1,6 +1,6 @@
 const PROJECT_ID = "alpha-86532";
 import { handleGameRequest } from "./games.js";
-import { handleRoomEconomyRequest } from "./room_economy.js";
+import { handleFriendRequest, handleRoomEconomyRequest } from "./room_economy.js";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
@@ -1216,6 +1216,9 @@ export default {
       const token = await mintLiveKitToken(env, user.uid, roomId, roomDocument.fields || {}, memberDocument.fields || {});
       return json(token, 200, headers);
     }
+
+    const friendResponse = await handleFriendRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
+    if (friendResponse) return friendResponse;
 
     const economyResponse = await handleRoomEconomyRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
     if (economyResponse) return economyResponse;
