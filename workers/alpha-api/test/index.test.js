@@ -102,3 +102,18 @@ test("camera permission endpoint requires Firebase authentication", async () => 
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "unauthenticated" });
 });
+
+
+for (const [path, body] of [
+  ["/v1/rooms/lock", { roomId: "private_room_1", locked: true }],
+  ["/v1/rooms/moderate", { roomId: "private_room_1", targetUid: "member_1", action: "kick" }],
+  ["/v1/rooms/mute", { roomId: "private_room_1", targetUid: "member_1", muted: true }],
+]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
