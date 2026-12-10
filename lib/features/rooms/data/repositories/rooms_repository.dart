@@ -503,6 +503,14 @@ class RoomsRepository {
     required String targetUid,
     required bool allowed,
   }) async {
+    if (_alphaApi?.isConfigured == true) {
+      await _alphaApi!.setCameraPermission(
+        roomId: roomId,
+        targetUid: targetUid,
+        allowed: allowed,
+      );
+      return;
+    }
     final functions = _firebaseFunctions;
     if (functions == null) {
       throw StateError('Firebase Functions is required to manage room camera permissions.');
