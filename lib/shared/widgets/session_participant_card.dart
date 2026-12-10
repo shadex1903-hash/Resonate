@@ -101,9 +101,9 @@ class SessionParticipantCard extends ConsumerWidget {
             videoView!
           else if (avatarId != null)
             Container(
-              color: const Color(0xFF21152F),
+              color: const Color(0xFF0A8FD8),
               alignment: Alignment.center,
-              child: AlphaAvatar(avatarId: avatarId, size: 116),
+              child: AlphaAvatar(avatarId: avatarId, size: 150),
             )
           else
             Image.network(
@@ -163,7 +163,7 @@ class SessionParticipantCard extends ConsumerWidget {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                  decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: const Color(0xFFE91E78).withValues(alpha: 0.92), borderRadius: BorderRadius.circular(18)),
                   child: Text(role, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 12)),
                 ),
