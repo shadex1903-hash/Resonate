@@ -594,7 +594,7 @@ class _RoomPreviewCard extends StatelessWidget {
                       Icon(active ? Icons.videocam_rounded : Icons.mic_none_rounded,
                           color: active ? const Color(0xFFFF607A) : const Color(0xFFC7B4DA), size: 16),
                       const SizedBox(width: 5),
-                      Text(isAlpha ? '7/24 AÇIK' : (data['category'] as String? ?? 'ÖZEL ODA').toUpperCase(),
+                      Text(isAlpha ? '24/7 AÇIK' : (data['category'] as String? ?? 'ÖZEL ODA').toUpperCase(),
                           style: const TextStyle(color: Color(0xFFD7C6E9), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .4)),
                     ]);
                   },
