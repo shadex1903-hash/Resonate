@@ -24,7 +24,9 @@ RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
   firestore: ref.watch(firestoreProvider),
   firebaseFunctions: ref.watch(firebaseFunctionsProvider),
   roomJoin: ref.watch(roomJoinServiceProvider),
-  alphaApi: AlphaApiClient(auth: ref.watch(firebaseAuthProvider)),
+  alphaApi: const String.fromEnvironment('ALPHA_API_BASE_URL').isEmpty
+      ? null
+      : AlphaApiClient(auth: ref.watch(firebaseAuthProvider)),
 );
 
 class RoomsRepository {
