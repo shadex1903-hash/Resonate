@@ -263,10 +263,11 @@ export default {
       const roomUrl = base + "/rooms/" + encodeURIComponent(roomId);
       const memberUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
       const profileUrl = base + "/users/" + encodeURIComponent(user.uid);
+      const kickedUrl = roomUrl + "/kickedUsers/" + encodeURIComponent(user.uid);
       const authHeader = { authorization: "Bearer " + match[1] };
-      const [roomResponse, memberResponse, profileResponse] = await Promise.all([
+      const [roomResponse, memberResponse, profileResponse, kickedResponse] = await Promise.all([
         fetch(roomUrl, { headers: authHeader }), fetch(memberUrl, { headers: authHeader }),
-        fetch(profileUrl, { headers: authHeader }),
+        fetch(profileUrl, { headers: authHeader }), fetch(kickedUrl, { headers: authHeader }),
       ]);
       if (roomResponse.status === 404) return json({ error: "room_unavailable" }, 404, headers);
       if (!roomResponse.ok) return json({ error: "firestore_unavailable" }, 502, headers);
@@ -278,8 +279,12 @@ export default {
         return json(await mintLiveKitToken(env, user.uid, roomId, roomFields, member.fields || {}), 200, headers);
       }
       if (memberResponse.status !== 404) return json({ error: "firestore_unavailable" }, 502, headers);
+      if (kickedResponse.ok) return json({ error: "room_access_revoked" }, 403, headers);
+      if (kickedResponse.status !== 404) return json({ error: "firestore_unavailable" }, 502, headers);
       if (!profileResponse.ok) return json({ error: "profile_unavailable" }, 412, headers);
-      if (roomFields.isLocked?.booleanValue === true) return json({ error: "room_locked" }, 403, headers);
+      if (roomFields.isLocked?.booleanValue === true && roomFields.ownerUid?.stringValue !== user.uid) {
+        return json({ error: "room_locked" }, 403, headers);
+      }
       const count = Number(roomFields.participantCount?.integerValue || roomFields.participantCount?.doubleValue || 0);
       const capacity = Number(roomFields.capacity?.integerValue || roomFields.capacity?.doubleValue || 4);
       if (!Number.isSafeInteger(count) || !Number.isSafeInteger(capacity) || count < 0 || count >= capacity) {
@@ -304,6 +309,12 @@ export default {
       const nextRoomFields = {
         participantCount: { integerValue: String(count + 1) }, updatedAt: { timestampValue: joinedAt },
       };
+      let token;
+      try {
+        token = await mintLiveKitToken(env, user.uid, roomId, roomFields, memberFields);
+      } catch (_) {
+        return json({ error: "token_issue_failed_retry" }, 502, headers);
+      }
       const commit = await fetch(base + ":commit", {
         method: "POST", headers: { ...authHeader, "content-type": "application/json" },
         body: JSON.stringify({ writes: [
@@ -313,11 +324,7 @@ export default {
       });
       if (commit.status === 409 || commit.status === 400) return json({ error: "room_changed_retry" }, 409, headers);
       if (!commit.ok) return json({ error: "room_join_denied" }, 403, headers);
-      try {
-        return json(await mintLiveKitToken(env, user.uid, roomId, roomFields, memberFields), 200, headers);
-      } catch (_) {
-        return json({ error: "token_issue_failed_retry" }, 502, headers);
-      }
+      return json(token, 200, headers);
     }
     if (request.method === "POST" && url.pathname === "/v1/livekit/token") {
       const authorization = request.headers.get("authorization") || "";
