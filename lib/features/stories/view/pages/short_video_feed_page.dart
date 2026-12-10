@@ -12,9 +12,9 @@ import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const _navy = Color(0xFF0B1724);
+const _navy = Color(0xFF087DBD);
 const _gold = Color(0xFFFFC24A);
-const _cyan = Color(0xFF31B8EC);
+const _cyan = Color(0xFF16B9F2);
 
 class ShortVideoFeedPage extends ConsumerStatefulWidget {
   const ShortVideoFeedPage({super.key});
@@ -81,13 +81,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     if (picked == null || !mounted) return;
     final caption = TextEditingController();
     final shouldPublish = await showModalBottomSheet<bool>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF122638),
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
       builder: (context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Yeni video paylaş', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const Text('Yeni video paylaş', style: TextStyle(color: Color(0xFF17324A), fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
-          TextField(controller: caption, maxLength: 500, maxLines: 3, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(hintText: 'Açıklama ekle...', hintStyle: TextStyle(color: Colors.white54), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)))),
+          TextField(controller: caption, maxLength: 500, maxLines: 3, style: const TextStyle(color: Color(0xFF17324A)), decoration: const InputDecoration(hintText: 'Açıklama ekle...', hintStyle: TextStyle(color: Color(0xFF8A9AAA)), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFDCEAF3))))),
           const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Videoyu paylaş'))),
         ]),
@@ -149,13 +149,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Text('Videoyu şikâyet et', style: TextStyle(
-                color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800,
+                color: Color(0xFF17324A), fontSize: 18, fontWeight: FontWeight.w800,
               )),
             ),
             for (final entry in reasons.entries)
               ListTile(
                 leading: const Icon(Icons.flag_outlined, color: _gold),
-                title: Text(entry.value, style: const TextStyle(color: Colors.white)),
+                title: Text(entry.value, style: const TextStyle(color: Color(0xFF17324A))),
                 onTap: () => Navigator.pop(sheetContext, entry.key),
               ),
             const SizedBox(height: 8),
@@ -202,25 +202,25 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
         child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .62,
           child: Column(children: [
-            const Text('Yorumlar', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('Yorumlar', style: TextStyle(color: Color(0xFF17324A), fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: ref.read(firestoreProvider).collection('videoPosts').doc(postId)
                 .collection('comments').orderBy('createdAt', descending: true).limit(100).snapshots(),
               builder: (context, snapshot) {
-                if (snapshot.hasError) return const Center(child: Text('Yorumlar yüklenemedi.', style: TextStyle(color: Colors.white70)));
+                if (snapshot.hasError) return const Center(child: Text('Yorumlar yüklenemedi.', style: TextStyle(color: Color(0xFF718397))));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _cyan));
                 if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Henüz yorum yok. İlk yorumu sen yaz!', style: TextStyle(color: Colors.white70)));
                 return ListView(children: [for (final doc in snapshot.data!.docs) ListTile(
                   contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                  title: Text(doc.data()['authorName'] as String? ?? 'Kullanıcı', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  title: Text(doc.data()['authorName'] as String? ?? 'Kullanıcı', style: const TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w700)),
                   subtitle: Text(doc.data()['text'] as String? ?? '', style: const TextStyle(color: Colors.white70)),
                 )]);
               },
             )),
             Row(children: [
-              Expanded(child: TextField(controller: controller, maxLength: 300, style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(hintText: 'Yorumunu yaz...', hintStyle: TextStyle(color: Colors.white54)))),
+              Expanded(child: TextField(controller: controller, maxLength: 300, style: const TextStyle(color: Color(0xFF17324A)),
+                decoration: const InputDecoration(hintText: 'Yorumunu yaz...', hintStyle: TextStyle(color: Color(0xFF8A9AAA))))),
               IconButton(tooltip: 'Yorumu gönder', onPressed: () async {
                 final value = controller.text.trim();
                 if (value.isEmpty) return;
@@ -251,8 +251,8 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     final choice = await showModalBottomSheet<String>(
       context: context, backgroundColor: const Color(0xFF122638),
       builder: (context) => SafeArea(child: Wrap(children: [
-        ListTile(leading: const Icon(Icons.photo, color: Colors.white), title: const Text('Fotoğraf hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'image')),
-        ListTile(leading: const Icon(Icons.videocam, color: Colors.white), title: const Text('Video hikâyesi', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'video')),
+        ListTile(leading: const Icon(Icons.photo, color: Color(0xFF079FE8)), title: const Text('Fotoğraf hikâyesi', style: TextStyle(color: Color(0xFF17324A))), onTap: () => Navigator.pop(context, 'image')),
+        ListTile(leading: const Icon(Icons.videocam, color: Color(0xFFFF35B8)), title: const Text('Video hikâyesi', style: TextStyle(color: Color(0xFF17324A))), onTap: () => Navigator.pop(context, 'video')),
       ])),
     );
     if (choice == null) return;
@@ -416,7 +416,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         const SizedBox(height: 14),
         const Text('Video akışı seni bekliyor', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('İlk kısa videonu paylaş; topluluk akışında yerini alsın.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        const Text('İlk kısa videonu paylaş; topluluk akışında yerini alsın.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF718397))),
         const SizedBox(height: 18),
         FilledButton.icon(onPressed: _pickAndPublishVideo, icon: const Icon(Icons.add), label: const Text('İlk videonu paylaş')),
       ]),
@@ -445,7 +445,7 @@ class _StoryBubble extends StatelessWidget {
     child: SizedBox(width: 76, child: Column(children: [
       Container(
         width: 64, height: 64, padding: const EdgeInsets.all(2.5),
-        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF8B5CF6), const Color(0xFFFF4D8D), _gold])),
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF079FE8), const Color(0xFFFF35B8), _gold])),
         child: Container(
           padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: _navy, shape: BoxShape.circle),
           child: ClipOval(child: imageUrl != null && imageUrl!.isNotEmpty
@@ -712,7 +712,7 @@ class _SavedVideosPage extends ConsumerWidget {
                         ),
                       )),
                       leading: const CircleAvatar(
-                        backgroundColor: Color(0xFF24465C),
+                        backgroundColor: Color(0xFFEAF5FB),
                         child: Icon(Icons.play_arrow_rounded, color: _cyan),
                       ),
                       title: Text(
