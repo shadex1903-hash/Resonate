@@ -30,14 +30,28 @@ export function minesCashoutReward(safeCount) {
   return [0, 1, 1, 2, 3, 5, 8, 12][safeCount] ?? 0;
 }
 
-export function selectMinePositions(randomBytes = crypto.getRandomValues(new Uint8Array(9))) {
-  if (!(randomBytes instanceof Uint8Array) || randomBytes.length < 9) throw new TypeError("nine_random_bytes_required");
-  const selected = new Set();
-  for (let i = 0; i < randomBytes.length && selected.size < 2; i += 1) selected.add(randomBytes[i] % 9);
-  if (selected.size < 2) {
-    for (let i = 0; selected.size < 2; i += 1) selected.add(i % 9);
+export function selectMinePositions(randomBytes) {
+  if (randomBytes !== undefined) {
+    if (!(randomBytes instanceof Uint8Array) || randomBytes.length < 2) throw new TypeError("at_least_two_random_bytes_required");
+    const selected = new Set();
+    for (const byte of randomBytes) {
+      if (byte < 252) selected.add(byte % 9);
+      if (selected.size === 2) break;
+    }
+    if (selected.size !== 2) throw new RangeError("not_enough_unique_random_values");
+    return [...selected];
   }
-  return [...selected];
+
+  const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  for (let i = cells.length - 1; i > 0; i -= 1) {
+    const range = i + 1;
+    const limit = Math.floor(256 / range) * range;
+    let byte;
+    do { byte = crypto.getRandomValues(new Uint8Array(1))[0]; } while (byte >= limit);
+    const j = byte % range;
+    [cells[i], cells[j]] = [cells[j], cells[i]];
+  }
+  return cells.slice(0, 2);
 }
 
 async function authenticate(request, headers, verifyFirebaseIdToken) {
