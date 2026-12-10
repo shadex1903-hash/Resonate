@@ -45,6 +45,26 @@ class AlphaApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> createRoom({
+    required String name,
+    required String description,
+    required List<String> tags,
+    required int capacity,
+    required String roomType,
+    required String category,
+    required bool videoChat,
+    required String roomColor,
+  }) => _post('/v1/rooms/create', {
+    'name': name,
+    'description': description,
+    'tags': tags,
+    'capacity': capacity,
+    'roomType': roomType,
+    'category': category,
+    'videoChat': videoChat,
+    'roomColor': roomColor,
+  });
+
   Future<Map<String, dynamic>> joinRoom(String roomId) =>
       _post('/v1/rooms/join', {'roomId': roomId});
 
