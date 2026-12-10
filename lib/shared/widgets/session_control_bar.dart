@@ -107,7 +107,7 @@ class _ControlDisc extends StatelessWidget {
               child: Icon(
                 _iconFor(kind, control.active),
                 size: UiSizes.size_26,
-                color: foreground,
+                color: enabled ? foreground : foreground.withValues(alpha: 0.42),
               ),
             ),
           ),
