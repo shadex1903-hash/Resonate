@@ -60,7 +60,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final profileData = profileAsync?.value;
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FC),
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF17324A),
+        elevation: 0,
         title: Text(l10n.profile),
         actions: !_isCreator
             ? [
