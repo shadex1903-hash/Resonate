@@ -131,3 +131,13 @@ for (const [path, body] of [
     assert.deepEqual(await response.json(), { error: "unauthenticated" });
   });
 }
+
+
+test("room leave endpoint requires Firebase authentication", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/rooms/leave", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ roomId: "alpha_public_1" }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
