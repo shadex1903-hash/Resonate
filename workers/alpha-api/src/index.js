@@ -164,6 +164,124 @@ export default {
 
 
 
+
+    if (request.method === "POST" && url.pathname === "/v1/rooms/create") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let user;
+      try { user = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) {
+        return json({ error: "livekit_not_configured" }, 503, headers);
+      }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return json({ error: "firebase_admin_not_configured" }, 503, headers);
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const {
+        name, description = "", tags = [], capacity = 4, roomType = "standard",
+        category = "Sohbet", videoChat = false, roomColor = "6B35F5",
+      } = body || {};
+      const allowedCapacity = roomType === "private" ? [4, 6, 8, 10, 12] : [3, 4, 100];
+      if (typeof name !== "string" || !name.trim() || name.length > 80 ||
+          typeof description !== "string" || description.length > 500 ||
+          !Array.isArray(tags) || tags.length > 10 ||
+          !allowedCapacity.includes(capacity) ||
+          !["standard", "private"].includes(roomType) ||
+          typeof category !== "string" || category.length > 40 ||
+          typeof videoChat !== "boolean" ||
+          typeof roomColor !== "string" || !/^[0-9A-Fa-f]{6}$/.test(roomColor)) {
+        return json({ error: "invalid_room_details" }, 400, headers);
+      }
+      let roomId;
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const firestoreHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
+        const profileUrl = base + "/users/" + encodeURIComponent(user.uid);
+        const profileResponse = await fetch(profileUrl, { headers: firestoreHeaders });
+        if (profileResponse.status === 404) return json({ error: "profile_unavailable" }, 412, headers);
+        if (!profileResponse.ok) throw new Error("profile_read_failed");
+        const profile = await profileResponse.json();
+        const fields = profile.fields || {};
+        const expiresAt = fields.plusExpiresAt?.timestampValue ? Date.parse(fields.plusExpiresAt.timestampValue) : 0;
+        const plus = fields.plusActive?.booleanValue === true && expiresAt > Date.now();
+        const fee = roomType === "private" ? (plus ? 15 : 25) : 0;
+        const balance = Number(fields.goldBalance?.integerValue || fields.goldBalance?.doubleValue || 0);
+        if (!Number.isSafeInteger(balance) || balance < fee) {
+          return json({ error: "insufficient_gold", required: fee }, 409, headers);
+        }
+        roomId = "alpha_" + crypto.randomUUID().replaceAll("-", "").slice(0, 24);
+        await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
+          name: roomId, empty_timeout: 300, max_participants: 12,
+        });
+        const now = new Date().toISOString();
+        const hostSeconds = plus ? 500 : 300;
+        const hostExpires = new Date(Date.now() + hostSeconds * 1000).toISOString();
+        const roomUrl = base + "/rooms/" + roomId;
+        const participantUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
+        const writes = [
+          { update: { name: roomUrl, fields: {
+            name: { stringValue: name.trim() },
+            description: { stringValue: description.trim() },
+            ownerUid: { stringValue: user.uid },
+            capacity: { integerValue: String(capacity) },
+            participantCount: { integerValue: "1" },
+            isPrivate: { booleanValue: roomType === "private" },
+            roomType: { stringValue: roomType },
+            category: { stringValue: category.trim() },
+            videoChat: { booleanValue: videoChat },
+            roomColor: { stringValue: roomColor },
+            isSystemRoom: { booleanValue: false },
+            isLocked: { booleanValue: false },
+            expiryMode: { stringValue: "kick" },
+            hostExpiresAt: { timestampValue: hostExpires },
+            createdAt: { timestampValue: now },
+            updatedAt: { timestampValue: now },
+            status: { stringValue: "live" },
+            tags: { arrayValue: { values: tags.filter((tag) => typeof tag === "string").slice(0, 10).map((tag) => ({ stringValue: tag })) } },
+            reportedUsers: { arrayValue: { values: [] } },
+          } }, currentDocument: { exists: false } },
+          { update: { name: participantUrl, fields: {
+            uid: { stringValue: user.uid }, isAdmin: { booleanValue: true },
+            isModerator: { booleanValue: true }, isSpeaker: { booleanValue: true },
+            isMicOn: { booleanValue: false }, hasRequestedToBeSpeaker: { booleanValue: false },
+            cameraAllowed: { booleanValue: true }, cameraEnabled: { booleanValue: false },
+            timeRemainingSeconds: { integerValue: String(hostSeconds) },
+            speakerExpiresAt: { timestampValue: hostExpires }, joinedAt: { timestampValue: now },
+          } }, currentDocument: { exists: false } },
+        ];
+        if (fee > 0) {
+          writes.push({ update: { name: profileUrl, fields: {
+            goldBalance: { integerValue: String(balance - fee) },
+            updatedAt: { timestampValue: now },
+          } }, updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } });
+          const transactionId = crypto.randomUUID().replaceAll("-", "");
+          writes.push({ update: { name: base + "/goldTransactions/" + transactionId, fields: {
+            uid: { stringValue: user.uid }, type: { stringValue: "private_room_creation" },
+            amount: { integerValue: String(-fee) }, balanceAfter: { integerValue: String(balance - fee) },
+            roomId: { stringValue: roomId }, roomName: { stringValue: name.trim() },
+            createdAt: { timestampValue: now },
+          } }, currentDocument: { exists: false } });
+        }
+        const commit = await fetch(base + ":commit", {
+          method: "POST", headers: firestoreHeaders, body: JSON.stringify({ writes }),
+        });
+        if (!commit.ok) throw new Error("room_firestore_commit_failed");
+        const token = await mintLiveKitToken(env, user.uid, roomId,
+          { videoChat: { booleanValue: videoChat } },
+          { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } });
+        return json({ livekit_room: { name: roomId }, ...token }, 200, headers);
+      } catch (error) {
+        if (roomId) {
+          try { await liveKitAdminRequest(env, "/twirp/livekit.RoomService/DeleteRoom", { room: roomId }); } catch (_) {}
+        }
+        const reason = String(error?.message || error);
+        return json({ error: reason.includes("not_configured") ? reason : "room_creation_failed" },
+          reason.includes("not_configured") ? 503 : 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/ensure-alpha") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
