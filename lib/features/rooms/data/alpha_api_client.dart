@@ -36,7 +36,16 @@ class AlphaApiClient {
       final decoded = responseBody.isEmpty ? <String, dynamic>{} : jsonDecode(responseBody);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final error = decoded is Map ? decoded['error'] : null;
-        throw HttpException('ALPHA API (${response.statusCode}): ${error ?? 'İstek başarısız.'}');
+        final stage = decoded is Map ? decoded['stage'] : null;
+        final cause = decoded is Map ? decoded['cause'] : null;
+        final diagnostic = [
+          if (error != null) error,
+          if (stage != null) 'aşama=$stage',
+          if (cause != null) 'neden=$cause',
+        ].join(' | ');
+        throw HttpException(
+          'ALPHA API (${response.statusCode}): ${diagnostic.isEmpty ? 'İstek başarısız.' : diagnostic}',
+        );
       }
       if (decoded is! Map<String, dynamic>) {
         throw const FormatException('ALPHA API geçersiz yanıt döndürdü.');
