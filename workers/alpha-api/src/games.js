@@ -90,7 +90,7 @@ async function getGoogleToken(env) {
     iat: now,
     exp: now + 3600,
   });
-  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const binary = atob(pem);
   const keyBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
@@ -144,7 +144,9 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
 
     if (pathname === "/v1/games/wheel/play") {
       if (balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
-      const roll = crypto.getRandomValues(new Uint32Array(1))[0] % 100;
+      let randomWord;
+      do { randomWord = crypto.getRandomValues(new Uint32Array(1))[0]; } while (randomWord >= 4294967200);
+      const roll = randomWord % 100;
       const rewardGold = wheelRewardForRoll(roll);
       const balanceAfter = balance - 1 + rewardGold;
       const transactionId = crypto.randomUUID().replaceAll("-", "");
