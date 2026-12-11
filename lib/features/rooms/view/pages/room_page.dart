@@ -22,6 +22,7 @@ import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 import 'package:resonate/features/rooms/view/widgets/space_game_entry.dart';
 import 'package:resonate/features/rooms/view/widgets/shared_room_wheel.dart';
+import 'package:resonate/features/rooms/view/widgets/shared_room_mines.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/rooms/data/services/room_gift_sound_service.dart';
