@@ -29,13 +29,25 @@ const _marketItems = <AvatarMarketItem>[
   AvatarMarketItem('alpha_shadow', 'Gölge', 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&auto=format&fit=crop&q=85', gold: 100),
 ];
 
-class AvatarMarketPage extends ConsumerWidget {
+class AvatarMarketPage extends ConsumerStatefulWidget {
   const AvatarMarketPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AvatarMarketPage> createState() => _AvatarMarketPageState();
+}
+
+class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
+  String _filter = 'Tümü';
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
-    if (user == null) return const Scaffold(body: Center(child: Text('Oturum açmanız gerekiyor.')));
+    if (user == null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF3F7FB),
+        body: Center(child: Text('Oturum açmanız gerekiyor.')),
+      );
+    }
     final userDoc = FirebaseFirestore.instance.collection('users').doc(user.uid);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: userDoc.snapshots(),
@@ -45,85 +57,199 @@ class AvatarMarketPage extends ConsumerWidget {
         final gold = (data['goldBalance'] as num?)?.toInt() ?? (data['gold'] as num?)?.toInt() ?? 0;
         final crystals = (data['crystalBalance'] as num?)?.toInt() ?? (data['crystals'] as num?)?.toInt() ?? 0;
         final plus = data['isPlus'] == true || data['isPremium'] == true;
+        final owned = data['ownedAvatars'] is List ? (data['ownedAvatars'] as List).whereType<String>().toSet() : <String>{};
+        final active = _marketItems.where((item) => _matchesFilter(item, _filter)).toList();
+        final selectedItem = _marketItems.where((item) => item.id == selected).firstOrNull;
+
         return Scaffold(
-          backgroundColor: const Color(0xFFF2F7FA),
+          backgroundColor: const Color(0xFFF3F7FB),
           appBar: AppBar(
             backgroundColor: const Color(0xFF102B43),
             foregroundColor: Colors.white,
-            centerTitle: true,
-            title: const Text('Avatar Stüdyosu', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.3)),
+            centerTitle: false,
+            titleSpacing: 18,
+            title: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Avatar Stüdyosu', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: -.4)),
+                Text('Tarzını seç, ALPHA’da kendini göster', style: TextStyle(color: Color(0xFFB8D2E4), fontSize: 10, fontWeight: FontWeight.w500)),
+              ],
+            ),
             actions: [
               Padding(
-                padding: const EdgeInsets.only(right: 10, top: 8, bottom: 8),
+                padding: const EdgeInsets.only(right: 12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFEAF7FC), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFB8E1ED))),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    _balance('🪙', gold), _balance('💎', crystals),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: const Color(0xFF1B405A), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF47718C))),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _balance('🪙', gold), const SizedBox(height: 2), _balance('💎', crystals),
                   ]),
                 ),
               ),
             ],
           ),
-          body: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
-            itemCount: _marketItems.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 16, childAspectRatio: .82),
-            itemBuilder: (context, index) {
-              final item = _marketItems[index];
-              final isSelected = selected == item.id;
-              final unlocked = item.free || (data['ownedAvatars'] is List && (data['ownedAvatars'] as List).contains(item.id));
-              final canUse = unlocked || (item.plus && plus);
-              return GestureDetector(
-                onTap: () async {
-                  if (!canUse) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu avatar henüz hesabında açık değil. Satın alma ve Plus doğrulaması sunucuya bağlandığında kullanılabilecek.')));
-                    return;
-                  }
-                  await userDoc.set({'avatarId': item.id, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
-                },
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Stack(fit: StackFit.expand, children: [
-                    Image.network(item.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF17364B), child: const Icon(Icons.person, color: Colors.white, size: 48))),
-                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xD9000000)], stops: [0.48, 1]))),
-                    if (isSelected)
-                      Positioned(left: 9, right: 9, bottom: 9, child: Container(padding: const EdgeInsets.symmetric(vertical: 9), decoration: BoxDecoration(color: const Color(0xFF13A8C7), borderRadius: BorderRadius.circular(14)), child: const Text('KULLANILIYOR', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: .7, fontWeight: FontWeight.w900))))
-                    else
-                      Positioned(left: 2, right: 2, bottom: 8, child: _price(item, canUse)),
-                    if (item.plus)
-                      const Positioned(top: 7, right: 7, child: _PlusBadge()),
-                  ]),
+          body: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF153B59), Color(0xFF087D9C), Color(0xFF12A6B5)]),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: const [BoxShadow(color: Color(0x22102B43), blurRadius: 16, offset: Offset(0, 7))],
+                    ),
+                    child: Row(children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: SizedBox(
+                          width: 82, height: 94,
+                          child: selectedItem == null
+                              ? const ColoredBox(color: Color(0xFF244A63), child: Icon(Icons.person_rounded, color: Colors.white, size: 42))
+                              : Image.network(selectedItem.imageUrl, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF244A63), child: Icon(Icons.person_rounded, color: Colors.white, size: 42))),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('AVATARIN', style: TextStyle(color: Color(0xFFB9F2F4), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                        const SizedBox(height: 4),
+                        Text(selectedItem?.title ?? 'Varsayılan', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 5),
+                        const Text('Profilinde şu anda görünen görünüm.', style: TextStyle(color: Color(0xFFD9F2F5), fontSize: 11)),
+                        const SizedBox(height: 9),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(20)),
+                          child: const Text('SEÇİLİ AVATAR', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                        ),
+                      ])),
+                    ]),
+                  ),
                 ),
-              );
-            },
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 48,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final filter in const ['Tümü', 'Ücretsiz', 'Altın', 'Kristal', 'Plus'])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(filter),
+                            selected: _filter == filter,
+                            onSelected: (_) => setState(() => _filter = filter),
+                            selectedColor: const Color(0xFF0C8CA8),
+                            backgroundColor: Colors.white,
+                            labelStyle: TextStyle(color: _filter == filter ? Colors.white : const Color(0xFF36536A), fontWeight: FontWeight.w800, fontSize: 12),
+                            side: BorderSide(color: _filter == filter ? const Color(0xFF0C8CA8) : const Color(0xFFDCE7EF)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 13, mainAxisSpacing: 14, childAspectRatio: .76),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final item = active[index];
+                      final isSelected = selected == item.id;
+                      final unlocked = item.free || owned.contains(item.id);
+                      final canUse = unlocked || (item.plus && plus);
+                      return _AvatarMarketCard(
+                        item: item, selected: isSelected, canUse: canUse,
+                        onTap: () async {
+                          if (!canUse) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Bu avatar henüz hesabında açık değil. Güvenli satın alma henüz etkinleştirilmedi.')),
+                            );
+                            return;
+                          }
+                          try {
+                            await userDoc.set({'avatarId': item.id, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Avatar seçilemedi. Bağlantını kontrol edip tekrar dene.')));
+                            }
+                          }
+                        },
+                      );
+                    },
+                    childCount: active.length,
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _balance(String icon, int value) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Text(icon, style: const TextStyle(fontSize: 16)), const SizedBox(width: 7),
-    Text(value.toString(), style: const TextStyle(color: Color(0xFF151515), fontSize: 15, fontWeight: FontWeight.w800)),
-  ]);
-
-  Widget _price(AvatarMarketItem item, bool canUse) {
-    if (canUse) return const SizedBox.shrink();
-    final label = item.plus ? 'Plus' : item.crystal > 0 ? item.crystal.toString() : item.gold.toString();
-    return Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-      Text(label, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, shadows: [Shadow(color: Colors.black, blurRadius: 5)])),
-      if (!item.plus) ...[const SizedBox(width: 4), Text(item.crystal > 0 ? '💎' : '🪙', style: const TextStyle(fontSize: 16))],
-    ]);
+  bool _matchesFilter(AvatarMarketItem item, String filter) {
+    switch (filter) {
+      case 'Ücretsiz': return item.free;
+      case 'Altın': return item.gold > 0;
+      case 'Kristal': return item.crystal > 0;
+      case 'Plus': return item.plus;
+      default: return true;
+    }
   }
+
+  Widget _balance(String icon, int value) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Text(icon, style: const TextStyle(fontSize: 12)),
+    const SizedBox(width: 5),
+    Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+  ]);
 }
 
-class _PlusBadge extends StatelessWidget {
-  const _PlusBadge();
+class _AvatarMarketCard extends StatelessWidget {
+  const _AvatarMarketCard({required this.item, required this.selected, required this.canUse, required this.onTap});
+  final AvatarMarketItem item;
+  final bool selected, canUse;
+  final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD76A), Color(0xFFE5A52B)]), borderRadius: BorderRadius.circular(12)),
-    child: const Text('Plus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Stack(fit: StackFit.expand, children: [
+        Image.network(item.imageUrl, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFD9E5ED), child: Icon(Icons.person_rounded, color: Color(0xFF54748A), size: 52))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Colors.transparent, Color(0xE8001728)], stops: [0, .35, 1]))),
+        if (!canUse) const Center(child: Icon(Icons.lock_rounded, color: Colors.white, size: 27)),
+        Positioned(left: 11, right: 11, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black54, blurRadius: 5)])),
+          const SizedBox(height: 5),
+          if (selected)
+            Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: const Color(0xFF0BA7B5), borderRadius: BorderRadius.circular(11)), child: const Text('KULLANILIYOR', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)))
+          else if (canUse)
+            const Text('KULLANMAK İÇİN DOKUN', style: TextStyle(color: Color(0xFFB9F7F0), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5))
+          else
+            Row(children: [
+              Text(item.plus ? 'Plus üyelerine özel' : item.crystal > 0 ? item.crystal.toString() : item.gold.toString(),
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+              if (!item.plus) ...[const SizedBox(width: 5), Text(item.crystal > 0 ? '💎' : '🪙', style: const TextStyle(fontSize: 13))],
+            ]),
+        ])),
+        if (item.plus)
+          Positioned(top: 10, right: 10, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD76A), Color(0xFFE5A52B)]), borderRadius: BorderRadius.circular(12)),
+            child: const Text('PLUS', style: TextStyle(color: Color(0xFF49310A), fontWeight: FontWeight.w900, fontSize: 9, letterSpacing: .6)),
+          )),
+      ]),
+    ),
   );
 }
