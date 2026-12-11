@@ -66,7 +66,7 @@ function shuffle(values) {
 const TASKS = ["engine_fuel", "navigation", "shield_calibration", "oxygen_filter", "reactor_alignment", "comms_repair"];
 export async function handleSpaceGameRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
   const actions = new Set(["join", "start", "role", "task", "sabotage", "repair", "kill", "report", "meeting", "vote", "state", "reset"]);
-  const match = pathname.match(/^\/v1\/space-game\/(join|start|role|task|sabotage|report|meeting|vote|state|reset)$/);
+  const match = pathname.match(/^\/v1\/space-game\/(join|start|role|task|sabotage|repair|kill|report|meeting|vote|state|reset)$/);
   if (!match || request.method !== "POST") return null;
   const auth = (request.headers.get("authorization") || "").match(/^Bearer (.+)$/i);
   if (!auth) return response({ error: "unauthenticated" }, 401, headers);
