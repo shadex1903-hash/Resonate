@@ -67,3 +67,35 @@ class AlphaAuthBrand extends StatelessWidget {
     );
   }
 }
+
+/// Consistent high-contrast input treatment for ALPHA authentication flows.
+InputDecoration alphaAuthInputDecoration({
+  required String hintText,
+  Widget? suffixIcon,
+  int? errorMaxLines,
+}) {
+  const outline = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+    borderSide: BorderSide(color: Color(0x3D9BB9D8)),
+  );
+  return InputDecoration(
+    hintText: hintText,
+    hintStyle: const TextStyle(color: Color(0xFF9EACC0)),
+    errorMaxLines: errorMaxLines,
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: const Color(0xFF10233D),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+    border: outline,
+    enabledBorder: outline,
+    focusedBorder: outline.copyWith(
+      borderSide: const BorderSide(color: Color(0xFF6CEBFF), width: 1.5),
+    ),
+    errorBorder: outline.copyWith(
+      borderSide: const BorderSide(color: Color(0xFFFF7B86)),
+    ),
+    focusedErrorBorder: outline.copyWith(
+      borderSide: const BorderSide(color: Color(0xFFFF7B86), width: 1.5),
+    ),
+  );
+}
