@@ -10,6 +10,11 @@ export function isValidPrivateRoomCapacity(capacity) {
   return Number.isInteger(capacity) && capacity >= 1 && capacity <= 12;
 }
 
+export function isValidRoomCreationCapacity(roomType, capacity) {
+  if (!Number.isInteger(capacity)) return false;
+  return roomType === "private" ? capacity >= 1 && capacity <= 12 : [3, 4, 100].includes(capacity);
+}
+
 export function getAllowedPublishSources(roomFields = {}, memberFields = {}) {
   const sources = [];
   if (memberFields.isSpeaker?.booleanValue === true) sources.push("microphone");
@@ -1023,11 +1028,11 @@ export default {
         name, description = "", tags = [], capacity = 4, roomType = "standard",
         category = "Sohbet", videoChat = false, roomColor = "6B35F5",
       } = body || {};
-      const allowedCapacity = roomType === "private" ? [4, 6, 8, 10, 12] : [3, 4, 100];
+      
       if (typeof name !== "string" || !name.trim() || name.length > 80 ||
           typeof description !== "string" || description.length > 500 ||
           !Array.isArray(tags) || tags.length > 10 ||
-          !allowedCapacity.includes(capacity) ||
+          !isValidRoomCreationCapacity(roomType, capacity) ||
           !["standard", "private"].includes(roomType) ||
           typeof category !== "string" || category.length > 40 ||
           typeof videoChat !== "boolean" ||
