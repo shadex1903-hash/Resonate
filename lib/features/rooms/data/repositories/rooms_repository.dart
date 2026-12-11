@@ -437,7 +437,7 @@ class RoomsRepository {
     required String roomId,
     required int capacity,
   }) async {
-    if (capacity < 2 || capacity > 12) {
+    if (capacity < 1 || capacity > 12) {
       throw ArgumentError.value(capacity, 'capacity', 'Must be between 2 and 12.');
     }
     if (_alphaApi?.isConfigured == true) {
