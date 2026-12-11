@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:resonate/features/auth/view/widgets/alpha_auth_brand.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,9 +55,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return PopScope(
       onPopInvokedWithResult: (didPop, result) => _clearAndReset(),
       child: Scaffold(
+        backgroundColor: const Color(0xFF071326),
         resizeToAvoidBottomInset: false,
-        appBar: AppBar(),
+        appBar: AppBar(backgroundColor: const Color(0xFF071326), elevation: 0, foregroundColor: Colors.white),
         body: Container(
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
           padding: EdgeInsets.symmetric(
             horizontal: UiSizes.width_20,
             vertical: UiSizes.height_20,
@@ -69,7 +72,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               children: [
                 Column(
                   children: [
-                    SizedBox(height: UiSizes.height_60),
+                    const AlphaAuthBrand(),
                     Text(
                       l10n.login,
                       style: Theme.of(context).textTheme.headlineMedium,
