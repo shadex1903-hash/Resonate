@@ -56,7 +56,6 @@ function shuffle(items) {
 }
 function roleSet(count) {
   const roles = ["vampire", "doctor", "seer"];
-  if (count >= 8) roles.push("hunter");
   while (roles.length < count) roles.push("villager");
   return roles;
 }
@@ -138,8 +137,12 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
     if (pathname === "/v1/vampire/night-action") {
       if (phase !== "night") return reply({ error: "not_night_phase" }, 409, headers);
       if (!["vampire", "doctor", "seer"].includes(role)) return reply({ error: "role_has_no_night_action" }, 403, headers);
+      const actor = await read(gamePath + "/players/" + uid, token);
+      if (!actor || actor.fields?.alive?.booleanValue !== true) return reply({ error: "eliminated_player" }, 403, headers);
+      const targetRole = await read(gamePath + "/privateRoles/" + targetUid, token);
+      if (role === "vampire" && fieldString(targetRole?.fields, "role") === "vampire") return reply({ error: "cannot_attack_teammate" }, 409, headers);
       const actionPath = ROOT + "/" + gamePath + "/nightActions/" + uid;
-      const action = role === "vampire" ? "attack" : role === "doctor" ? "protect" : role === "seer" ? "inspect" : "watch";
+      const action = role === "vampire" ? "attack" : role === "doctor" ? "protect" : "inspect";
       const target = await read(gamePath + "/players/" + targetUid, token);
       if (!target || target.fields?.alive?.booleanValue !== true) return reply({ error: "target_not_alive" }, 409, headers);
       const ok = await write(token, [{ update: { name: actionPath, fields: { actorUid: s(uid), targetUid: s(targetUid), action: s(action), createdAt: { timestampValue: now } } } }]);
@@ -174,7 +177,7 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
           if (eliminated) writes.push({ update: { name: ROOT + "/" + gamePath + "/players/" + eliminatedUid, fields: { alive: b(false) } },
             updateMask: { fieldPaths: ["alive"] }, currentDocument: { updateTime: eliminated.updateTime } });
         }
-        const nextAlive = alivePlayers.length - (eliminatedUid ? 1 : 0);
+        for (const vote of voteDocs) writes.push({ delete: vote.name });
         const aliveUids = new Set(alivePlayers.filter(p => p.fields?.uid?.stringValue !== eliminatedUid).map(p => p.fields.uid.stringValue));
         const roles = [];
         for (const aliveUid of aliveUids) {
