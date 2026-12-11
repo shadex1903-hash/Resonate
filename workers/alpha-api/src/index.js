@@ -1195,58 +1195,80 @@ export default {
         const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListRooms", { names: ALPHA_ROOM_DEFINITIONS.map((room) => room.id) });
         const liveRooms = new Set((listed.rooms || []).map((room) => room.name));
         for (const room of ALPHA_ROOM_DEFINITIONS) {
-          const liveRoomMissing = !liveRooms.has(room.id);
+          let liveRoomMissing = !liveRooms.has(room.id);
           if (liveRoomMissing) {
-            await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
-              name: room.id, empty_timeout: 31536000, max_participants: room.capacity,
-            });
+            try {
+              await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
+                name: room.id, empty_timeout: 31536000, max_participants: room.capacity,
+              });
+            } catch (createError) {
+              // Another app instance may have created the room after ListRooms.
+              const refreshed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListRooms", { names: [room.id] });
+              if (!(refreshed.rooms || []).some((item) => item.name === room.id)) throw createError;
+            }
           }
+
           const docUrl = base + "/rooms/" + room.id;
-          const existing = await fetch(docUrl, { headers: firestoreHeaders });
-          if (existing.status === 404) {
-            const fields = {
-              name: { stringValue: room.name },
-              description: { stringValue: "Herkese açık, sürekli aktif ALPHA odası" },
-              ownerUid: { stringValue: "__alpha_system__" },
-              roomType: { stringValue: "alpha" },
-              isSystemRoom: { booleanValue: true },
-              category: { stringValue: "Sohbet" },
-              roomColor: { stringValue: room.color },
-              capacity: { integerValue: String(room.capacity) },
-              participantCount: { integerValue: "0" },
-              isPrivate: { booleanValue: false },
-              isLocked: { booleanValue: false },
-              expiryMode: { stringValue: "kick" },
-              status: { stringValue: "live" },
-              tags: { arrayValue: { values: [{ stringValue: "ALPHA" }, { stringValue: "Herkese Açık" }] } },
-              reportedUsers: { arrayValue: { values: [] } },
-              createdAt: { timestampValue: new Date().toISOString() },
-              updatedAt: { timestampValue: new Date().toISOString() },
-            };
-            const created = await fetch(docUrl + "?currentDocument.exists=false", {
-              method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
-            });
-            if (!created.ok && created.status !== 409) throw new Error("alpha_room_document_create_failed");
-          } else if (!existing.ok) {
-            throw new Error("firestore_read_failed");
-          } else if (liveRoomMissing) {
+          let existing = await fetch(docUrl, { headers: firestoreHeaders });
+          if (!existing.ok && existing.status !== 404) throw new Error("firestore_read_failed");
+          let existingFields = {};
+          if (existing.ok) {
+            existingFields = (await existing.json()).fields || {};
+          }
+
+          // Rebuild missing/stale Firestore metadata even when the LiveKit room
+          // already exists. The app's room list filters on status=live and
+          // roomType/isSystemRoom, so these fields must always be canonical.
+          const now = new Date().toISOString();
+          const fields = {
+            name: { stringValue: room.name },
+            description: { stringValue: "Herkese açık, sürekli aktif ALPHA odası" },
+            ownerUid: { stringValue: "__alpha_system__" },
+            roomType: { stringValue: "alpha" },
+            isSystemRoom: { booleanValue: true },
+            category: { stringValue: "Sohbet" },
+            roomColor: { stringValue: room.color },
+            capacity: { integerValue: String(room.capacity) },
+            isPrivate: { booleanValue: false },
+            isLocked: { booleanValue: false },
+            expiryMode: { stringValue: "kick" },
+            status: { stringValue: "live" },
+            tags: { arrayValue: { values: [{ stringValue: "ALPHA" }, { stringValue: "Herkese Açık" }] } },
+            reportedUsers: { arrayValue: { values: [] } },
+            updatedAt: { timestampValue: now },
+          };
+
+          if (liveRoomMissing) {
             const staleMembers = await fetch(docUrl + "/participants?pageSize=100", { headers: firestoreHeaders });
-            if (!staleMembers.ok) throw new Error("firestore_participant_list_failed");
-            const staleData = await staleMembers.json();
+            if (staleMembers.status !== 404 && !staleMembers.ok) throw new Error("firestore_participant_list_failed");
+            const staleData = staleMembers.ok ? await staleMembers.json() : {};
             for (const member of staleData.documents || []) {
               const removed = await fetch("https://firestore.googleapis.com/v1/" + member.name, {
                 method: "DELETE", headers: firestoreHeaders,
               });
               if (!removed.ok && removed.status !== 404) throw new Error("stale_participant_cleanup_failed");
             }
-            const reset = await fetch(docUrl + "?updateMask.fieldPaths=participantCount&updateMask.fieldPaths=updatedAt", {
-              method: "PATCH", headers: firestoreHeaders,
-              body: JSON.stringify({ fields: {
-                participantCount: { integerValue: "0" },
-                updatedAt: { timestampValue: new Date().toISOString() },
-              } }),
+            fields.participantCount = { integerValue: "0" };
+          } else if (!existingFields.participantCount) {
+            fields.participantCount = { integerValue: "0" };
+          }
+
+          if (existing.status === 404) {
+            fields.createdAt = { timestampValue: now };
+            const created = await fetch(docUrl + "?currentDocument.exists=false", {
+              method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
             });
-            if (!reset.ok) throw new Error("alpha_room_count_reset_failed");
+            if (!created.ok && created.status !== 409) throw new Error("alpha_room_document_create_failed");
+            if (created.status === 409) {
+              const retry = await fetch(docUrl, { headers: firestoreHeaders });
+              if (!retry.ok) throw new Error("alpha_room_document_race_recovery_failed");
+            }
+          } else {
+            const updateMask = Object.keys(fields).map((field) => "updateMask.fieldPaths=" + encodeURIComponent(field)).join("&");
+            const updated = await fetch(docUrl + "?" + updateMask, {
+              method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
+            });
+            if (!updated.ok) throw new Error("alpha_room_document_repair_failed");
           }
         }
         return json({ rooms: ALPHA_ROOM_DEFINITIONS.map(({ id, name, capacity }) => ({ id, name, capacity })) }, 200, headers);
