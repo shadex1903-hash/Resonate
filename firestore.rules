@@ -565,6 +565,14 @@ service cloud.firestore {
       }
     }
 
+    // Shared room mini-game state is readable by voice-room participants only.
+    // All results and rewards are written atomically by the ALPHA API.
+    match /roomMiniGames/{roomId} {
+      allow read: if signedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
