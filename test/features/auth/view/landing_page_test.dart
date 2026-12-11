@@ -68,8 +68,8 @@ void main() {
     testWidgets('open on the welcome slide', (tester) async {
       await pumpLanding(tester);
 
-      expect(find.text('Welcome to Resonate'), findsOneWidget);
-      expect(find.textContaining('Join the conversation!'), findsOneWidget);
+      expect(find.text('ALPHA dünyasına hoş geldin'), findsOneWidget);
+      expect(find.textContaining('sohbet'), findsOneWidget);
     });
 
     testWidgets('offer a way to skip ahead', (tester) async {
@@ -82,15 +82,15 @@ void main() {
       await pumpLanding(tester);
 
       // Only the current slide is laid out, so each is checked after a swipe.
-      expect(find.text('Welcome to Resonate'), findsOneWidget);
+      expect(find.text('ALPHA dünyasına hoş geldin'), findsOneWidget);
 
       await tester.drag(find.byType(PageView).first, const Offset(-400, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Explore Diverse Conversations'), findsOneWidget);
+      expect(find.text('Keşfet ve yeni sohbetler'), findsOneWidget);
 
       await tester.drag(find.byType(PageView).first, const Offset(-400, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Your Voice Matters'), findsOneWidget);
+      expect(find.text('ALPHA’da her ses değerli.'), findsOneWidget);
     });
 
     // The finish button only appears once there is nothing left to show.
@@ -142,7 +142,7 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Your Voice Matters'), findsOneWidget);
+      expect(find.text('ALPHA’da her ses değerli.'), findsOneWidget);
     });
   });
 }
