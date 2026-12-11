@@ -103,7 +103,7 @@ class WelcomePage extends ConsumerWidget {
                                   ],
                                 ),
                                 child: SvgPicture.asset(
-                                  'assets/svg/resonate_logo_white.svg',
+                                  'assets/svg/alpha_mark.svg',
                                   semanticsLabel: 'ALPHA logosu',
                                   fit: BoxFit.contain,
                                 ),
