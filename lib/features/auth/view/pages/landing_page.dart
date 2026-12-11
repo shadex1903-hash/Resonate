@@ -21,7 +21,7 @@ class LandingPage extends ConsumerWidget {
         leading: Container(
           padding: EdgeInsets.symmetric(horizontal: UiSizes.width_10),
           child: SvgPicture.asset(
-            'assets/svg/resonate_logo_white.svg',
+            'assets/svg/alpha_mark.svg',
             height: UiSizes.height_30,
             fit: BoxFit.contain,
             colorFilter: ColorFilter.mode(
