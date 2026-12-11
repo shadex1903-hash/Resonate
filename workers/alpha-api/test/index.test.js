@@ -331,7 +331,7 @@ test("feed engagement validates bounded watch duration before database access", 
     method: "POST", headers: { authorization: "Bearer invalid", "content-type": "application/json" },
     body: JSON.stringify({ postId: "video_1", eventId: "event_12345678", type: "watch", watchSeconds: 31 }),
   }), {});
-  assert.equal(response.status, 401);
+  assert.equal(response.status, 400);
 });
 
 test("feed engagement rejects malformed event payloads", async () => {
