@@ -4,6 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _spaceGameStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('spaceGames').doc(roomId).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
+Stream<QuerySnapshot<Map<String, dynamic>>>? _spaceGamePlayersStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('spaceGames').doc(roomId)
+        .collection('players').snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
 class SpaceGameEntry extends ConsumerWidget {
   const SpaceGameEntry({super.key, required this.roomId, required this.roomName});
   final String roomId;
@@ -12,7 +29,7 @@ class SpaceGameEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('spaceGames').doc(roomId).snapshots(),
+      stream: _spaceGameStream(roomId),
       builder: (context, snapshot) {
         final game = snapshot.data?.data() ?? const <String, dynamic>{};
         final status = game['status'] as String? ?? 'waiting';
@@ -125,14 +142,13 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
             IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
         Expanded(child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('spaceGames').doc(widget.roomId).snapshots(),
+          stream: _spaceGameStream(widget.roomId),
           builder: (context, gameSnapshot) {
             final game = gameSnapshot.data?.data() ?? const <String, dynamic>{};
             final status = game['status'] as String? ?? 'waiting';
             final phase = game['phase'] as String? ?? 'waiting';
             final players = (game['playerUids'] as List?)?.whereType<String>().toList() ?? const <String>[];
-            final playerStream = FirebaseFirestore.instance.collection('spaceGames')
-              .doc(widget.roomId).collection('players').snapshots();
+            final playerStream = _spaceGamePlayersStream(widget.roomId);
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: playerStream,
               builder: (context, playerSnapshot) {
