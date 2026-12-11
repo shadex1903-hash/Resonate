@@ -4,6 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomMiniGameStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('roomMiniGames').doc(roomId).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
 /// A single room-scoped wheel. Every participant watches the same Firestore
 /// document; the Worker is the only writer and charges the spinner atomically.
 class SharedRoomWheel extends ConsumerStatefulWidget {
@@ -42,8 +50,7 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('roomMiniGames')
-          .doc(widget.roomId).snapshots(),
+      stream: _roomMiniGameStream(widget.roomId),
       builder: (context, snapshot) {
         final data = snapshot.data?.data() ?? const <String, dynamic>{};
         final round = (data['round'] as num?)?.toInt() ?? 0;
