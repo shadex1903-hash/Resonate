@@ -6,6 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 
+Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomMiniGameStream(String roomId) {
+  try {
+    return FirebaseFirestore.instance.collection('roomMiniGames').doc(roomId).snapshots();
+  } on FirebaseException {
+    return null;
+  }
+}
+
+String? _currentFirebaseUid(WidgetRef ref) {
+  try {
+    return ref.read(firebaseAuthProvider).currentUser?.uid;
+  } on FirebaseException {
+    return null;
+  }
+}
+
 /// One authoritative 3x3 mine board per voice room. Everyone watches the
 /// same public state; hidden mine positions are only held by the Worker.
 class SharedRoomMines extends ConsumerStatefulWidget {
@@ -76,7 +92,7 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('roomMiniGames').doc(widget.roomId).snapshots(),
+      stream: _roomMiniGameStream(widget.roomId),
       builder: (context, snapshot) {
         final data = snapshot.data?.data() ?? const <String, dynamic>{};
         final isMines = data['game'] == 'mines';
@@ -89,7 +105,7 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
         final mineHit = data['mineHit'] == true;
         final lastIndex = (data['lastIndex'] as num?)?.toInt();
         final ownerUid = data['ownerUid'] as String?;
-        final myUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+        final myUid = _currentFirebaseUid(ref);
         final isRoundOwner = ownerUid != null && ownerUid == myUid;
         final rawDeadline = data['votingEndsAt'];
         final voteDeadline = rawDeadline is Timestamp ? rawDeadline.toDate() : null;
