@@ -205,13 +205,14 @@ export async function handleSpaceGameRequest(request, env, headers, pathname, ve
     }
     if (action === "report" || action === "meeting") {
       const targetUid = body.targetUid || "";
+      let bodyDoc = null;
       if (action === "report") {
         if (!validId(targetUid) || !playerUids.includes(targetUid) || targetUid === uid) return response({ error: "invalid_body_report" }, 400, headers);
-        const bodyDoc = await read(gamePath + "/bodies/" + targetUid, token);
+        bodyDoc = await read(gamePath + "/bodies/" + targetUid, token);
         if (!bodyDoc || bodyDoc.fields?.reported?.booleanValue === true) return response({ error: "body_not_available" }, 409, headers);
-        if (!await commit(token, [{ update: { name: ROOT + "/" + gamePath + "/bodies/" + targetUid, fields: { reported: b(true), reportedBy: s(uid) } }, updateMask: { fieldPaths: ["reported", "reportedBy"] }, currentDocument: { updateTime: bodyDoc.updateTime } }])) return response({ error: "body_report_conflict" }, 409, headers);
       }
       if (game.fields?.meetingOpen?.booleanValue === true) return response({ error: "meeting_already_open" }, 409, headers);
+      const writes = [{ update: { name: ROOT + "/" + gamePath, fields: { phase: s("meeting"), meetingOpen: b(true),
       const writes = [{ update: { name: ROOT + "/" + gamePath, fields: { phase: s("meeting"), meetingOpen: b(true),
         meetingReason: s(action === "report" ? "body_report" : "emergency"), reportedBy: s(uid),
         reportedPlayer: s(targetUid), activeSabotage: s(""), updatedAt: { timestampValue: now } } },
