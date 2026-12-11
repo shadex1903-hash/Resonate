@@ -152,21 +152,19 @@ service cloud.firestore {
                 get(/databases/$(database)/documents/rooms/$(roomId)).data.capacity
             )
           );
-        allow update: if
-          get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid ||
+        // Participant-controlled fields only. Moderation and camera grants/revokes
+        // must go through the authenticated server API, never a client Firestore write.
+        allow update: if owns(uid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'isMicOn', 'hasRequestedToBeSpeaker',
+            'cameraEnabled', 'cameraUpdatedAt'
+          ]) &&
           (
-            owns(uid) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'isMicOn', 'hasRequestedToBeSpeaker',
-              'cameraEnabled', 'cameraUpdatedAt'
-            ]) &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cameraEnabled']) ||
             (
-              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cameraEnabled']) ||
-              (
-                get(/databases/$(database)/documents/rooms/$(roomId)).data.videoChat == true &&
-                resource.data.cameraAllowed == true &&
-                request.resource.data.cameraEnabled is bool
-              )
+              get(/databases/$(database)/documents/rooms/$(roomId)).data.videoChat == true &&
+              resource.data.cameraAllowed == true &&
+              request.resource.data.cameraEnabled is bool
             )
           );
         allow delete: if owns(uid) ||
