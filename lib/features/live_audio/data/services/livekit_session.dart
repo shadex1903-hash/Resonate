@@ -64,6 +64,8 @@ class LiveKitSession {
         );
         _room = attempt;
         _listener = attempt.createListener();
+        // Subscribe before connecting so a fast disconnect cannot be missed.
+        _setupEventListeners();
 
         await attempt.connect(
           liveKitUri,
@@ -76,7 +78,6 @@ class LiveKitSession {
         _connectionStateController.add(true);
         _reconnectAttempts = 0;
         _startBandTracker(attempt);
-        _setupEventListeners();
         if (isLiveChapter) _listenToRecordingChanges();
         return true;
       } catch (error) {
@@ -86,11 +87,14 @@ class LiveKitSession {
         );
         if (attempt != null) {
           try {
+            await _listener?.dispose();
+            _listener = null;
             await attempt.disconnect();
             await attempt.dispose();
           } catch (e) {
             log('LiveKit cleanup error: $e');
           }
+          if (identical(_room, attempt)) _room = null;
         }
         if (_reconnectAttempts < maxAttempts) {
           await Future<void>.delayed(retryInterval);
@@ -104,13 +108,19 @@ class LiveKitSession {
   }
 
   Future<void> handleDisconnection() async {
+    if (_disposed || !_isConnected && _reconnectTimer?.isActive == true) return;
     _isConnected = false;
-    _connectionStateController.add(false);
+    if (!_connectionStateController.isClosed) {
+      _connectionStateController.add(false);
+    }
 
     if (_reconnectAttempts < maxAttempts) {
       _reconnectAttempts++;
       _reconnectTimer?.cancel();
-      _reconnectTimer = Timer(retryInterval, () async {
+      final multiplier = 1 << (_reconnectAttempts - 1);
+      final delay = retryInterval * multiplier;
+      _reconnectTimer = Timer(delay, () async {
+        if (_disposed) return;
         await connect(isReconnect: true);
       });
     }
@@ -121,7 +131,7 @@ class LiveKitSession {
       ?..on<RoomDisconnectedEvent>((event) async {
         if (event.reason != null) {
           log('Room disconnected: ${event.reason}');
-          _eventsController.add(event);
+          if (!_eventsController.isClosed) _eventsController.add(event);
           await handleDisconnection();
         }
       })
