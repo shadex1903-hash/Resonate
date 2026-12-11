@@ -24,6 +24,10 @@ export function getAllowedPublishSources(roomFields = {}, memberFields = {}) {
   return sources;
 }
 
+export function canGrantRoomCameraPermission(roomFields = {}, allowed) {
+  return allowed !== true || roomFields.videoChat?.booleanValue === true;
+}
+
 
 function base64Url(bytes) {
   let binary = "";
@@ -899,6 +903,9 @@ export default {
         const isOwner = roomFields.ownerUid?.stringValue === user.uid;
         const isModerator = actorFields.isModerator?.booleanValue === true || actorFields.isAdmin?.booleanValue === true;
         if (!isOwner && !isModerator) return json({ error: "permission_denied" }, 403, headers);
+        if (!canGrantRoomCameraPermission(roomFields, allowed)) {
+          return json({ error: "room_camera_disabled" }, 409, headers);
+        }
         if (targetUid === user.uid && (!isOwner || !allowed)) {
           return json({ error: "self_camera_permission_denied" }, 403, headers);
         }
