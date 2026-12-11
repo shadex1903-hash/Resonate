@@ -134,7 +134,9 @@ export async function handleSpaceGameRequest(request, env, headers, pathname, ve
       if (getString(room.fields, "ownerUid") !== uid && getString(game.fields, "createdBy") !== uid) return response({ error: "host_only" }, 403, headers);
       const players = await collection(gamePath + "/players", token);
       const roles = await collection(gamePath + "/privateRoles", token);
-      const writes = [...players, ...roles].map(doc => ({ delete: doc.name }));
+      const votes = await collection(gamePath + "/votes", token);
+      const bodies = await collection(gamePath + "/bodies", token);
+      const writes = [...players, ...roles, ...votes, ...bodies].map(doc => ({ delete: doc.name }));
       writes.push({ update: { name: ROOT + "/" + gamePath, fields: { status: s("waiting"), phase: s("waiting"),
         playerUids: list([]), playerCount: n(0), round: n(0), meetingOpen: b(false), activeSabotage: s(""),
         crewTasksDone: n(0), crewTasksTotal: n(0), updatedAt: { timestampValue: now } } },
