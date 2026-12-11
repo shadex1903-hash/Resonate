@@ -125,6 +125,16 @@ void main() {
     expect(popped?.details, 'they kept shouting');
   });
 
+  testAppWidget('trims optional report details before returning them', (tester) async {
+    await openReport(tester);
+
+    await choose(tester, 'Harassment / Hate Speech');
+    await tester.enterText(find.byType(TextField), '  unwanted messages  ');
+    await submit(tester);
+
+    expect(popped?.details, 'unwanted messages');
+  });
+
   testAppWidget('a changed mind reports the last choice', (tester) async {
     await openReport(tester);
 
