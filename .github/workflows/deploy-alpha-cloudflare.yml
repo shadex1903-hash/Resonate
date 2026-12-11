@@ -45,6 +45,22 @@ jobs:
           printf '%s' "$LIVEKIT_URL" | npx --yes wrangler@4 secret put LIVEKIT_URL
           printf '%s' "$LIVEKIT_API_KEY" | npx --yes wrangler@4 secret put LIVEKIT_API_KEY
           printf '%s' "$LIVEKIT_API_SECRET" | npx --yes wrangler@4 secret put LIVEKIT_API_SECRET
+      - name: Smoke test deployed ALPHA API readiness
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error https://alpha-api.alphapp.workers.dev/ready)"
+          printf '%s' "$response"
+          printf '%s' "$response" | node -e '
+            let body = "";
+            process.stdin.on("data", chunk => body += chunk);
+            process.stdin.on("end", () => {
+              const result = JSON.parse(body);
+              if (result.status !== "ready" || result.checks?.firebase !== true || result.checks?.livekit !== true) {
+                console.error("ALPHA API dependencies are not ready.");
+                process.exit(1);
+              }
+            });
+          '
       - name: Deploy Firestore security rules
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ALPHA_86532 }}
