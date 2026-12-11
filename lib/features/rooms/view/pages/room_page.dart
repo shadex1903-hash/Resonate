@@ -296,6 +296,11 @@ class _RoomPageState extends ConsumerState<RoomPage> {
               },
             ),
           ),
+          SizedBox(height: UiSizes.height_10),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
+            child: _VampireGameEntry(roomId: room.id, roomName: room.name),
+          ),
           SizedBox(height: UiSizes.height_16),
           Expanded(
             child: asyncState.when(
@@ -341,6 +346,127 @@ class _RoomPageState extends ConsumerState<RoomPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _VampireGameEntry extends ConsumerWidget {
+  const _VampireGameEntry({required this.roomId, required this.roomName});
+  final String roomId;
+  final String roomName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('vampireGames').doc(roomId).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data();
+        final status = data?['status'] as String? ?? 'waiting';
+        final count = (data?['playerCount'] as num?)?.toInt() ?? 0;
+        return Material(
+          color: const Color(0xFF15243D),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => showModalBottomSheet<void>(
+              context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+              builder: (_) => _VampireGameSheet(roomId: roomId, roomName: roomName),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(children: [
+                Container(width: 44, height: 44, decoration: BoxDecoration(
+                  color: const Color(0xFF8E2449), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.nights_stay_rounded, color: Colors.white, size: 25)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('VAMPİR KÖYLÜ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const SizedBox(height: 3),
+                  Text(status == 'playing' ? 'Oyun devam ediyor · $count oyuncu' : '5–15 kişi · Gizli roller · Sesli tartışma',
+                    style: const TextStyle(color: Color(0xFFB8C7DC), fontSize: 11)),
+                ])),
+                const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF557C), size: 32),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _VampireGameSheet extends ConsumerStatefulWidget {
+  const _VampireGameSheet({required this.roomId, required this.roomName});
+  final String roomId;
+  final String roomName;
+  @override
+  ConsumerState<_VampireGameSheet> createState() => _VampireGameSheetState();
+}
+class _VampireGameSheetState extends ConsumerState<_VampireGameSheet> {
+  bool _busy = false;
+  String? _role;
+  String? _message;
+
+  AlphaApiClient _api() => AlphaApiClient(auth: ref.read(firebaseAuthProvider));
+
+  Future<void> _run(Future<Map<String, dynamic>> Function() action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final result = await action();
+      if (mounted) setState(() { _role = result['role'] as String? ?? _role; _message = 'İşlem tamamlandı.'; });
+    } catch (e) { if (mounted) setState(() => _message = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = FirebaseFirestore.instance.collection('vampireGames').doc(widget.roomId);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: game.snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? const <String, dynamic>{};
+        final status = data['status'] as String? ?? 'waiting';
+        final phase = data['phase'] as String? ?? 'waiting';
+        final count = (data['playerCount'] as num?)?.toInt() ?? 0;
+        final uid = ref.watch(firebaseAuthProvider).currentUser?.uid;
+        final players = (data['playerUids'] as List? ?? const []).cast<String>();
+        final isJoined = uid != null && players.contains(uid);
+        return Container(
+          decoration: const BoxDecoration(color: Color(0xFF101A2D), borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+          padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+          child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)))),
+            const SizedBox(height: 18),
+            Row(children: [const Icon(Icons.nights_stay_rounded, color: Color(0xFFFF557C), size: 28), const SizedBox(width: 10),
+              const Expanded(child: Text('Vampir Köylü', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900))),
+              Text('$count/15', style: const TextStyle(color: Color(0xFFB8C7DC), fontWeight: FontWeight.bold))]),
+            const SizedBox(height: 12),
+            Text(status == 'playing' ? (phase == 'night' ? 'GECE · Gizli hamle zamanı' : 'GÜNDÜZ · Tartışma ve oylama') : 'Köy meydanı · Oyuncuların katılmasını bekliyor',
+              style: const TextStyle(color: Color(0xFFFFA0B7), fontWeight: FontWeight.w800, letterSpacing: .5)),
+            const SizedBox(height: 8),
+            const Text('Vampirler gizlice avlanır. Köylüler konuşup şüphelileri oylayarak köyü kurtarmaya çalışır.',
+              style: TextStyle(color: Color(0xFFB8C7DC), height: 1.4)),
+            if (_role != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Gizli rolün: $_role',
+              style: const TextStyle(color: Color(0xFFFFD166), fontSize: 18, fontWeight: FontWeight.w900))),
+            if (_message != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_message!, style: const TextStyle(color: Color(0xFFFFA0B7), fontSize: 12))),
+            const SizedBox(height: 16),
+            if (!isJoined && status == 'waiting')
+              SizedBox(width: double.infinity, child: FilledButton(
+                onPressed: _busy ? null : () => _run(() => _api().joinVampireGame(widget.roomId)),
+                child: Text(_busy ? 'Bağlanıyor…' : 'Oyuna katıl'))),
+            if (isJoined && status == 'waiting')
+              SizedBox(width: double.infinity, child: FilledButton(
+                onPressed: _busy || count < 5 ? null : () => _run(() => _api().startVampireGame(widget.roomId)),
+                child: Text(count < 5 ? 'Başlamak için en az 5 oyuncu' : 'Oyunu başlat'))),
+            if (status == 'playing')
+              const Text('Oyun turu sunucu tarafından yönetiliyor. Gece ve oylama hamleleri oyun ekranında açılacak.',
+                style: TextStyle(color: Color(0xFFB8C7DC), fontSize: 12)),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: Center(child: CircularProgressIndicator())),
+          ])),
+        );
+      },
     );
   }
 }
