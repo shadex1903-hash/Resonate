@@ -364,6 +364,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
 }
 
 
+// ignore: unused_element
 class _VampireGameEntry extends ConsumerWidget {
   const _VampireGameEntry({required this.roomId, required this.roomName});
   final String roomId;
