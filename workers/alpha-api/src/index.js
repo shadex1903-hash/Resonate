@@ -6,7 +6,11 @@ import { handleFriendRelationship, handleFriendRequest, handleRoomEconomyRequest
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
-export function isValidPrivateRoomCapacity(capacity) {\n  return Number.isInteger(capacity) && capacity >= 1 && capacity <= 12;\n}\n\nexport function getAllowedPublishSources(roomFields = {}, memberFields = {}) {
+export function isValidPrivateRoomCapacity(capacity) {
+  return Number.isInteger(capacity) && capacity >= 1 && capacity <= 12;
+}
+
+export function getAllowedPublishSources(roomFields = {}, memberFields = {}) {
   const sources = [];
   if (memberFields.isSpeaker?.booleanValue === true) sources.push("microphone");
   if (roomFields.videoChat?.booleanValue === true && memberFields.cameraAllowed?.booleanValue === true && memberFields.isSpeaker?.booleanValue === true) {
