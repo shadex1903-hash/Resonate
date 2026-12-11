@@ -56,6 +56,20 @@ class AlphaApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> grantAdminBenefits({
+    required String targetUid,
+    required int gold,
+    required int crystal,
+    required int plusDays,
+    String reason = '',
+  }) => _post('/v1/admin/grant', {
+    'targetUid': targetUid,
+    'gold': gold,
+    'crystal': crystal,
+    'plusDays': plusDays,
+    'reason': reason,
+  });
+
   Future<Map<String, dynamic>> createRoom({
     required String name,
     required String description,
