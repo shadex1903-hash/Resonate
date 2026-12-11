@@ -516,6 +516,31 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ALPHA Vampire Villager: public lobby/seat data is visible only to
+    // current participants of the parent voice room. Secret roles and actions
+    // are server-only; the Cloudflare Worker uses the Admin service account.
+    match /vampireGames/{roomId} {
+      allow read: if signedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+      allow write: if false;
+
+      match /players/{playerUid} {
+        allow read: if signedIn() &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+        allow write: if false;
+      }
+
+      match /privateRoles/{playerUid} {
+        allow read, write: if false;
+      }
+      match /nightActions/{actionUid} {
+        allow read, write: if false;
+      }
+      match /votes/{voterUid} {
+        allow read, write: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
