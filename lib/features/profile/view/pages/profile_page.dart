@@ -30,6 +30,7 @@ import 'package:resonate/utils/ui_sizes.dart';
 import 'package:resonate/features/profile/view/pages/followers_screen.dart';
 import 'package:resonate/shared/widgets/snackbar.dart';
 import 'package:resonate/features/social/view/pages/wallet_store_page.dart';
+import 'package:resonate/features/profile/view/pages/founder_admin_page.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   final ResonateUser? creator;
@@ -68,6 +69,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         title: Text(l10n.profile),
         actions: !_isCreator
             ? [
+                if (authUser?.email.toLowerCase() == 'onurmetecaliskann@gmail.com')
+                  IconButton(
+                    tooltip: 'Kurucu yönetim paneli',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const FounderAdminPage()),
+                    ),
+                    icon: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF079FE8)),
+                  ),
                 IconButton(
                   tooltip: 'Cüzdan ve Mağaza',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletStorePage())),
