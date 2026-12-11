@@ -558,6 +558,11 @@ service cloud.firestore {
       match /votes/{voterUid} {
         allow read, write: if false;
       }
+      match /bodies/{playerUid} {
+        allow read: if signedIn() &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+        allow write: if false;
+      }
     }
 
     match /{document=**} {
