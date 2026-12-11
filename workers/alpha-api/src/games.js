@@ -344,6 +344,12 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
         const mask = Object.keys(fields);
         if (mine) { fields.status = { stringValue: "lost" }; fields.endedAt = { timestampValue: now }; mask.push("status", "endedAt"); }
         else if (safeCount === 7) { fields.status = { stringValue: "won" }; fields.endedAt = { timestampValue: now }; mask.push("status", "endedAt"); }
+        else {
+          fields.voteCounts = { arrayValue: { values: Array.from({ length: 9 }, () => ({ integerValue: "0" })) } };
+          fields.voterUids = { arrayValue: { values: [] } };
+          fields.votingEndsAt = { timestampValue: new Date(Date.now() + 5000).toISOString() };
+          mask.push("voteCounts", "voterUids", "votingEndsAt");
+        }
         const ok = await commitWrites(base, googleToken, [{
           update: { name: gameUrl, fields }, updateMask: { fieldPaths: mask },
           currentDocument: { updateTime: game.updateTime },
@@ -353,6 +359,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       }
 
       if (pathname === "/v1/room-games/mines/reveal") {
+        return json({ error: "room_mines_use_vote" }, 409, headers);
         if (game.fields?.ownerUid?.stringValue !== uid) {
           return json({ error: "only_round_owner_can_reveal" }, 403, headers);
         }
