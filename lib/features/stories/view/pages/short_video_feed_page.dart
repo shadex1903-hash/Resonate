@@ -414,6 +414,14 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
               },
             ),
           ),
+          if (_loadingVideo)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: CircularProgressIndicator(color: _cyan),
+                ),
+              ),
+            ),
           if (_uploading) const LinearProgressIndicator(color: _gold, backgroundColor: _navy, minHeight: 2),
         ]),
       ),
