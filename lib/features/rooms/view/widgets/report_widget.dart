@@ -22,6 +22,12 @@ class ReportWidget extends ConsumerStatefulWidget {
 class _ReportWidgetState extends ConsumerState<ReportWidget> {
   ReportTypeEnum? _selectedReportType;
   TextEditingController reportTextController = TextEditingController();
+  @override
+  void dispose() {
+    reportTextController.dispose();
+    super.dispose();
+  }
+
   Future<void> _handleReportSubmission() async {
     if (_selectedReportType == null) {
       customSnackbar(
@@ -34,9 +40,9 @@ class _ReportWidgetState extends ConsumerState<ReportWidget> {
 
     Navigator.of(context).pop((
       type: _selectedReportType!,
-      details: reportTextController.text.isEmpty
+      details: reportTextController.text.trim().isEmpty
           ? null
-          : reportTextController.text,
+          : reportTextController.text.trim(),
     ));
   }
 
@@ -81,7 +87,7 @@ class _ReportWidgetState extends ConsumerState<ReportWidget> {
                 TextField(
                   controller: reportTextController,
                   maxLines: 3,
-                  maxLength: 5000,
+                  maxLength: 1000,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(),
                     hintText: AppLocalizations.of(
