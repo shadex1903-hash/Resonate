@@ -46,18 +46,18 @@ class AvatarMarketPage extends ConsumerWidget {
         final crystals = (data['crystalBalance'] as num?)?.toInt() ?? (data['crystals'] as num?)?.toInt() ?? 0;
         final plus = data['isPlus'] == true || data['isPremium'] == true;
         return Scaffold(
-          backgroundColor: const Color(0xFF292929),
+          backgroundColor: const Color(0xFFF2F7FA),
           appBar: AppBar(
-            backgroundColor: const Color(0xFF0754B8),
+            backgroundColor: const Color(0xFF102B43),
             foregroundColor: Colors.white,
             centerTitle: true,
-            title: const Text('Avatar Market', style: TextStyle(fontWeight: FontWeight.w800)),
+            title: const Text('Avatar Stüdyosu', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.3)),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 10, top: 8, bottom: 8),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFEAF1FF), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: const Color(0xFFEAF7FC), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFB8E1ED))),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     _balance('🪙', gold), _balance('💎', crystals),
                   ]),
@@ -68,7 +68,7 @@ class AvatarMarketPage extends ConsumerWidget {
           body: GridView.builder(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
             itemCount: _marketItems.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 14, childAspectRatio: .78),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 16, childAspectRatio: .82),
             itemBuilder: (context, index) {
               final item = _marketItems[index];
               final isSelected = selected == item.id;
@@ -83,12 +83,12 @@ class AvatarMarketPage extends ConsumerWidget {
                   await userDoc.set({'avatarId': item.id, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
                 },
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(24),
                   child: Stack(fit: StackFit.expand, children: [
-                    Image.network(item.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF44364F), child: const Icon(Icons.person, color: Colors.white, size: 48))),
+                    Image.network(item.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF17364B), child: const Icon(Icons.person, color: Colors.white, size: 48))),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xD9000000)], stops: [0.48, 1]))),
                     if (isSelected)
-                      const Positioned(left: 0, right: 0, bottom: 0, child: ColoredBox(color: Color(0xFF0754B8), child: Padding(padding: EdgeInsets.symmetric(vertical: 9), child: Text('Seçili', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)))))
+                      Positioned(left: 9, right: 9, bottom: 9, child: Container(padding: const EdgeInsets.symmetric(vertical: 9), decoration: BoxDecoration(color: const Color(0xFF13A8C7), borderRadius: BorderRadius.circular(14)), child: const Text('KULLANILIYOR', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: .7, fontWeight: FontWeight.w900))))
                     else
                       Positioned(left: 2, right: 2, bottom: 8, child: _price(item, canUse)),
                     if (item.plus)
@@ -123,7 +123,7 @@ class _PlusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(color: const Color(0xFFFFC52D), borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD76A), Color(0xFFE5A52B)]), borderRadius: BorderRadius.circular(12)),
     child: const Text('Plus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
   );
 }
