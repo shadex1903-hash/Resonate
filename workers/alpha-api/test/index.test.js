@@ -1,8 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { getAllowedPublishSources } from "../src/index.js";
+import worker, { getAllowedPublishSources, isValidPrivateRoomCapacity } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
+
+test("private room capacity accepts every integer from one through twelve", () => {
+  for (let capacity = 1; capacity <= 12; capacity++) {
+    assert.equal(isValidPrivateRoomCapacity(capacity), true);
+  }
+});
+
+test("private room capacity rejects values outside one through twelve", () => {
+  for (const capacity of [0, 13, -1, 1.5, "4", null]) {
+    assert.equal(isValidPrivateRoomCapacity(capacity), false);
+  }
+});
 
 test("health endpoint reports migration foundation without requiring secrets", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/health"), {});
