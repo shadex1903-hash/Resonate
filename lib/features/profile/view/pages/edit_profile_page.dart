@@ -321,9 +321,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         }
       },
       child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        appBar: AppBar(title: Text(l10n.editProfile)),
+        resizeToAvoidBottomInset: true,
+        backgroundColor: const Color(0xFF071326),
+        appBar: AppBar(title: Text(l10n.editProfile), backgroundColor: const Color(0xFF071326), foregroundColor: Colors.white, elevation: 0),
         body: Container(
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
           width: double.maxFinite,
           padding: EdgeInsets.symmetric(
             vertical: UiSizes.height_20,
@@ -336,7 +338,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 children: [
                   SizedBox(height: UiSizes.height_20),
                   CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.secondary,
+                    backgroundColor: const Color(0xFF18304E),
                     backgroundImage: selectedAvatarId == null
                         ? _avatarImage(state, user?.profileImageUrl)
                         : null,
@@ -352,8 +354,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                             child: GestureDetector(
                               onTap: () => _showImageSourceSheet(l10n, user?.profileImageUrl),
                               child: CircleAvatar(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                child: Icon(Icons.edit, color: Theme.of(context).colorScheme.onPrimary),
+                                backgroundColor: const Color(0xFF6CEBFF),
+                                child: const Icon(Icons.edit, color: Color(0xFF071326)),
                               ),
                             ),
                           ),
@@ -367,8 +369,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     icon: const Icon(Icons.face_retouching_natural_rounded),
                     label: const Text('ALPHA avatarını seç'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF9B55E8),
-                      side: const BorderSide(color: Color(0xFF9B55E8)),
+                      foregroundColor: const Color(0xFF6CEBFF),
+                      side: const BorderSide(color: Color(0xFF6CEBFF)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -383,7 +385,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.text,
                     autocorrect: false,
+                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFF10233D),
+                      labelStyle: const TextStyle(color: Color(0xFFB8C7D9)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0x3D9BB9D8))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF6CEBFF), width: 1.5)),
                       labelText: l10n.name,
                       prefixIcon: const Icon(Icons.abc_rounded),
                     ),
@@ -405,7 +413,15 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     onChanged: (value) => _onUsernameChanged(value, l10n),
                     keyboardType: TextInputType.text,
                     autocorrect: false,
+                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFF10233D),
+                      labelStyle: const TextStyle(color: Color(0xFFB8C7D9)),
+                      counterStyle: const TextStyle(color: Color(0xFF9EACC0)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0x3D9BB9D8))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF6CEBFF), width: 1.5)),
+                      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFFF7B86))),
                       labelText: l10n.username,
                       prefixIcon: const Icon(Icons.person),
                       suffixIcon: state.usernameChecking
@@ -426,7 +442,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                 )
                               : Icon(
                                   Icons.close,
-                                  color: Theme.of(context).colorScheme.error,
+                                  color: const Color(0xFFFF7B86),
                                 ),
                     ),
                   ),
