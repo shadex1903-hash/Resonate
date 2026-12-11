@@ -355,7 +355,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
           currentDocument: { updateTime: game.updateTime },
         }]);
         if (!ok) return json({ error: "room_mines_changed_retry" }, 409, headers);
-        return json({ roomId, index, mine, safeCount, lost: mine, voteCounts: counts }, 200, headers);
+        return json({ roomId, index, mine, safeCount, lost: mine, noVotes: counts.every((value) => value === 0), voteCounts: counts }, 200, headers);
       }
 
       if (pathname === "/v1/room-games/mines/reveal") {
