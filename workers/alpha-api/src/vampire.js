@@ -145,8 +145,46 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
       const action = role === "vampire" ? "attack" : role === "doctor" ? "protect" : "inspect";
       const target = await read(gamePath + "/players/" + targetUid, token);
       if (!target || target.fields?.alive?.booleanValue !== true) return reply({ error: "target_not_alive" }, 409, headers);
-      const ok = await write(token, [{ update: { name: actionPath, fields: { actorUid: s(uid), targetUid: s(targetUid), action: s(action), createdAt: { timestampValue: now } } } }]);
-      return reply(ok ? { ok: true, submitted: true } : { error: "action_failed" }, ok ? 200 : 409, headers);
+      const ok = await write(token, [{ update: { name: actionPath, fields: { actorUid: s(uid), targetUid: s(targetUid), action: s(action), createdAt: { timestampValue: now } } }]);
+      if (!ok) return reply({ error: "action_failed" }, 409, headers);
+      const actionsResponse = await fetch(ROOT + "/" + gamePath + "/nightActions?pageSize=30", { headers: { authorization: "Bearer " + token } });
+      const playerResponse = await fetch(ROOT + "/" + gamePath + "/players?pageSize=30", { headers: { authorization: "Bearer " + token } });
+      if (!actionsResponse.ok || !playerResponse.ok) return reply({ error: "night_status_unavailable" }, 502, headers);
+      const actionDocs = (await actionsResponse.json()).documents || [];
+      const aliveDocs = ((await playerResponse.json()).documents || []).filter(doc => doc.fields?.alive?.booleanValue === true);
+      const submitted = new Map(actionDocs.map(doc => [doc.fields?.action?.stringValue, doc.fields?.targetUid?.stringValue]));
+      const requiredActions = [];
+      for (const aliveDoc of aliveDocs) {
+        const aliveUid = fieldString(aliveDoc.fields, "uid");
+        const aliveRoleDoc = await read(gamePath + "/privateRoles/" + aliveUid, token);
+        const aliveRole = fieldString(aliveRoleDoc?.fields, "role");
+        if (aliveRole === "vampire") requiredActions.push("attack");
+        if (aliveRole === "doctor") requiredActions.push("protect");
+        if (aliveRole === "seer") requiredActions.push("inspect");
+      }
+      if (requiredActions.every(required => submitted.has(required))) {
+        const victimUid = submitted.get("attack");
+        const protectedUid = submitted.get("protect");
+        const writes = [{
+          update: { name: ROOT + "/" + gamePath, fields: {
+            phase: s("day"), updatedAt: { timestampValue: now },
+            lastNightVictim: s(victimUid && victimUid !== protectedUid ? victimUid : ""),
+          } },
+          updateMask: { fieldPaths: ["phase", "updatedAt", "lastNightVictim"] },
+          currentDocument: { updateTime: game.updateTime },
+        }];
+        if (victimUid && victimUid !== protectedUid) {
+          const victim = await read(gamePath + "/players/" + victimUid, token);
+          if (victim?.fields?.alive?.booleanValue === true) {
+            writes.push({ update: { name: ROOT + "/" + gamePath + "/players/" + victimUid, fields: { alive: b(false) } },
+              updateMask: { fieldPaths: ["alive"] }, currentDocument: { updateTime: victim.updateTime } });
+          }
+        }
+        for (const doc of actionDocs) writes.push({ delete: doc.name });
+        if (!await write(token, writes)) return reply({ error: "night_resolution_conflict" }, 409, headers);
+        return reply({ ok: true, submitted: true, phase: "day", victimUid: victimUid && victimUid !== protectedUid ? victimUid : null }, 200, headers);
+      }
+      return reply({ ok: true, submitted: true, waitingForOtherRoles: true }, 200, headers);
     }
     if (pathname === "/v1/vampire/vote") {
       if (phase !== "day") return reply({ error: "not_voting_phase" }, 409, headers);
