@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:resonate/features/auth/view/widgets/alpha_auth_brand.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -240,8 +241,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final state = ref.watch(onboardingProvider);
 
     return Scaffold(
-      appBar: AppBar(toolbarHeight: 0),
+      backgroundColor: const Color(0xFF071326),
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(toolbarHeight: 0, backgroundColor: const Color(0xFF071326), elevation: 0),
       body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
         padding: EdgeInsets.symmetric(
           vertical: UiSizes.height_20,
           horizontal: UiSizes.width_20,
@@ -252,18 +256,19 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             key: _formKey,
             child: Column(
               children: [
-                SizedBox(height: UiSizes.height_40),
+                SizedBox(height: UiSizes.height_20),
+                const AlphaAuthBrand(compact: true),
                 Text(
                   l10n.completeYourProfile,
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                 ),
-                SizedBox(height: UiSizes.height_60),
+                SizedBox(height: UiSizes.height_30),
                 Semantics(
                   label: 'Avatar veya galeriden fotoğraf seç',
                   child: GestureDetector(
                     onTap: _showAvatarOptions,
                     child: CircleAvatar(
-                      backgroundColor: Theme.of(context).colorScheme.secondary,
+                      backgroundColor: const Color(0xFF18304E),
                       backgroundImage: state.profileImagePath != null
                           ? FileImage(File(state.profileImagePath!))
                           : state.selectedAvatarUrl != null
@@ -276,10 +281,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                         alignment: Alignment.bottomRight,
                         child: CircleAvatar(
                           radius: UiSizes.width_20,
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor: const Color(0xFF6CEBFF),
                           child: Icon(
                             Icons.edit,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            color: const Color(0xFF071326),
                             size: UiSizes.size_20,
                           ),
                         ),
@@ -303,7 +308,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   onChanged: (value) => _onUsernameChanged(value, l10n),
                   keyboardType: TextInputType.text,
                   autocorrect: false,
+                  style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFF10233D),
+                    labelStyle: const TextStyle(color: Color(0xFFB8C7D9)),
+                    counterStyle: const TextStyle(color: Color(0xFF9EACC0)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0x3D9BB9D8))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF6CEBFF), width: 1.5)),
+                    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFFF7B86))),
                     labelText: 'Kullanıcı adı',
                     prefixIcon: const Icon(Icons.person),
                     suffixText:
@@ -327,7 +340,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   controller: _dobController,
                   keyboardType: TextInputType.text,
                   autocorrect: false,
+                  style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFF10233D),
+                    labelStyle: const TextStyle(color: Color(0xFFB8C7D9)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0x3D9BB9D8))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF6CEBFF), width: 1.5)),
                     prefixIcon: const Icon(Icons.calendar_month_rounded),
                     labelText: l10n.dateOfBirth,
                   ),
@@ -341,13 +360,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                       Text(
                         l10n.interestsOptional,
                         style: Theme.of(context).textTheme.titleMedium!
-                            .copyWith(fontWeight: FontWeight.w600),
+                            .copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                       SizedBox(height: UiSizes.height_4),
                       Text(
                         l10n.interestsHint(Interest.maxSelectable),
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: Colors.white.withValues(alpha: .68),
                           fontSize: UiSizes.size_13,
                         ),
                       ),
@@ -369,7 +388,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                         ? Center(
                             child:
                                 LoadingAnimationWidget.horizontalRotatingDots(
-                              color: Theme.of(context).colorScheme.onPrimary,
+                              color: const Color(0xFF071326),
                               size: UiSizes.size_40,
                             ),
                           )
