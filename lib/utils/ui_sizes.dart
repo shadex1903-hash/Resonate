@@ -46,7 +46,9 @@ class UiSizes {
   static late double width_6;
   static late double width_8;
   static late double width_10;
+  static late double width_14;
   static late double width_16;
+  static late double width_18;
   static late double width_20;
   static late double width_25;
   static late double width_30;
@@ -138,7 +140,9 @@ class UiSizes {
     width_6 = 0.015 * screenWidth;
     width_8 = 0.02 * screenWidth;
     width_10 = 0.024 * screenWidth;
+    width_14 = 0.034 * screenWidth;
     width_16 = 0.04 * screenWidth;
+    width_18 = 0.0437 * screenWidth;
     width_20 = 0.0486 * screenWidth;
     width_25 = 0.0608 * screenWidth;
     width_30 = 0.072 * screenWidth;
