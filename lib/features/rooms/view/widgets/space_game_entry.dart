@@ -74,7 +74,10 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
     if (_busy) return;
     setState(() { _busy = true; _message = null; });
     try {
-      final result = await action();
+      var result = await action();
+      if (result['role'] is String && result['taskIds'] == null) {
+        result = await _api().getSpaceGameRole(widget.roomId);
+      }
       if (!mounted) return;
       setState(() {
         if (result['role'] is String) _role = result['role'] as String;
@@ -194,6 +197,29 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
                     ])),
                   ],
                   if (status == 'playing' && _role == 'vampire' && phase == 'tasks') ...[
+                    const SizedBox(height: 12),
+                    _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('HEDEF SEÇ', style: TextStyle(color: Color(0xFFB52D55), fontWeight: FontWeight.w900)),
+                      for (final doc in docs.where((d) => d.id != uid && d.data()['alive'] == true))
+                        ListTile(contentPadding: EdgeInsets.zero, title: Text(labels[doc.id] ?? 'Oyuncu'),
+                          trailing: const Icon(Icons.visibility_off_rounded),
+                          onTap: _busy ? null : () => _act(() => _api().eliminateSpacePlayer(roomId: widget.roomId, targetUid: doc.id))),
+                    ])),
+                  ],
+                  if (status == 'playing' && _role == 'crew' && (game['sabotage'] as String? ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _panel(child: _actionButton('Sabotajı onar', Icons.build_circle_rounded,
+                      () => _act(() => _api().repairSpaceSabotage(widget.roomId)))),
+                  ],
+                  if (status == 'playing' && docs.any((d) => d.data()['alive'] == false)) ...[
+                    const SizedBox(height: 12),
+                    _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('BULUNAN CESETLER', style: TextStyle(color: Color(0xFF10263D), fontWeight: FontWeight.w900)),
+                      for (final doc in docs.where((d) => d.data()['alive'] == false))
+                        _actionButton('${labels[doc.id] ?? 'Oyuncu'} · Cesedi bildir', Icons.report_rounded,
+                          () => _act(() => _api().reportSpaceBody(roomId: widget.roomId, targetUid: doc.id))),
+                    ])),
+                  ],
                     const SizedBox(height: 12),
                     _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('SABOTAJ', style: TextStyle(color: Color(0xFFB52D55), fontWeight: FontWeight.w900)),
