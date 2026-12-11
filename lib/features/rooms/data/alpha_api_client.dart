@@ -217,6 +217,36 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> resetVampireGame(String roomId) =>
       _post('/v1/vampire/reset', {'roomId': roomId});
 
+  Future<Map<String, dynamic>> joinSpaceGame(String roomId) =>
+      _post('/v1/space-game/join', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> startSpaceGame(String roomId) =>
+      _post('/v1/space-game/start', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> getSpaceGameRole(String roomId) =>
+      _post('/v1/space-game/role', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> getSpaceGameState(String roomId) =>
+      _post('/v1/space-game/state', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> completeSpaceTask({required String roomId, required String taskId}) =>
+      _post('/v1/space-game/task', {'roomId': roomId, 'taskId': taskId});
+
+  Future<Map<String, dynamic>> sabotageSpaceSystem({required String roomId, required String system}) =>
+      _post('/v1/space-game/sabotage', {'roomId': roomId, 'system': system});
+
+  Future<Map<String, dynamic>> reportSpaceBody({required String roomId, required String targetUid}) =>
+      _post('/v1/space-game/report', {'roomId': roomId, 'targetUid': targetUid});
+
+  Future<Map<String, dynamic>> callSpaceMeeting(String roomId) =>
+      _post('/v1/space-game/meeting', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> voteSpacePlayer({required String roomId, required String targetUid}) =>
+      _post('/v1/space-game/vote', {'roomId': roomId, 'targetUid': targetUid});
+
+  Future<Map<String, dynamic>> resetSpaceGame(String roomId) =>
+      _post('/v1/space-game/reset', {'roomId': roomId});
+
   Future<List<Map<String, dynamic>>> ensureAlphaRooms() async {
     final result = await _post('/v1/rooms/ensure-alpha', const {});
     final rooms = result['rooms'];
