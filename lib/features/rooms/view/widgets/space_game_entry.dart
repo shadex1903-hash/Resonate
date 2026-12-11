@@ -222,6 +222,7 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
                           () => _act(() => _api().reportSpaceBody(roomId: widget.roomId, targetUid: doc.id))),
                     ])),
                   ],
+                  if (status == 'playing' && _role == 'vampire' && phase == 'tasks') ...[
                     const SizedBox(height: 12),
                     _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('SABOTAJ', style: TextStyle(color: Color(0xFFB52D55), fontWeight: FontWeight.w900)),
