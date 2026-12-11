@@ -29,6 +29,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
   int _activeIndex = 0;
   String? _activePostId;
   bool _loadingVideo = false;
+  int _videoLoadGeneration = 0;
   bool _uploading = false;
   String? _videoError;
   bool _muted = false;
@@ -36,13 +37,15 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
 
   @override
   void dispose() {
+    _videoLoadGeneration++;
     _pageController.dispose();
     _videoController?.dispose();
     super.dispose();
   }
 
   Future<void> _loadVideo(String postId, String url) async {
-    if (_activePostId == postId || _loadingVideo) return;
+    if (_activePostId == postId) return;
+    final requestGeneration = ++_videoLoadGeneration;
     _loadingVideo = true;
     final old = _videoController;
     _videoController = null;
@@ -52,10 +55,14 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
     final controller = VideoPlayerController.networkUrl(Uri.parse(url));
     try {
       await controller.initialize();
+      if (!mounted || requestGeneration != _videoLoadGeneration || _activePostId != postId) {
+        await controller.dispose();
+        return;
+      }
       await controller.setLooping(true);
       await controller.setVolume(_muted ? 0 : 1);
       await controller.play();
-      if (!mounted || _activePostId != postId) {
+      if (!mounted || requestGeneration != _videoLoadGeneration || _activePostId != postId) {
         await controller.dispose();
         return;
       }
@@ -67,12 +74,14 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       }
     } catch (error) {
       await controller.dispose();
-      if (mounted && _activePostId == postId) {
+      if (mounted && requestGeneration == _videoLoadGeneration && _activePostId == postId) {
         setState(() => _videoError = 'Bu video şu anda oynatılamıyor. Daha sonra tekrar dene.');
       }
     } finally {
-      _loadingVideo = false;
-      if (mounted) setState(() {});
+      if (requestGeneration == _videoLoadGeneration) {
+        _loadingVideo = false;
+        if (mounted) setState(() {});
+      }
     }
   }
 
@@ -356,10 +365,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
                   scrollDirection: Axis.vertical,
                   itemCount: docs.length,
                   onPageChanged: (index) {
-                    setState(() { _activeIndex = index; _activePostId = null; });
-                    _videoController?.pause();
-                    _videoController?.dispose();
+                    _videoLoadGeneration++;
+                    _loadingVideo = false;
+                    final previousController = _videoController;
                     _videoController = null;
+                    setState(() { _activeIndex = index; _activePostId = null; _videoError = null; });
+                    previousController?.pause();
+                    previousController?.dispose();
                   },
                   itemBuilder: (context, index) {
                     final doc = docs[index];
