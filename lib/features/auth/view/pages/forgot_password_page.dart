@@ -62,6 +62,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       resizeToAvoidBottomInset: false,
       appBar: AppBar(backgroundColor: const Color(0xFF071326), elevation: 0, foregroundColor: Colors.white),
       body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
         padding: EdgeInsets.symmetric(
           horizontal: UiSizes.width_20,
           vertical: UiSizes.height_20,
@@ -79,13 +80,13 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.forgotPassword,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                     ),
                     SizedBox(height: UiSizes.height_40),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(l10n.forgotPasswordMessage),
+                      child: Text(l10n.forgotPasswordMessage, style: TextStyle(color: Colors.white.withValues(alpha: .72), height: 1.5)),
                     ),
                   ],
                 ),
