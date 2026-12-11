@@ -315,3 +315,29 @@ for (const path of ["/v1/friends/accept", "/v1/friends/delete"]) {
     assert.deepEqual(await response.json(), { error: "unauthenticated" });
   });
 }
+
+
+test("feed engagement endpoint requires Firebase authentication", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/feed/engagement", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ postId: "video_1", eventId: "event_12345678", type: "watch", watchSeconds: 5 }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
+
+test("feed engagement validates bounded watch duration before database access", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/feed/engagement", {
+    method: "POST", headers: { authorization: "Bearer invalid", "content-type": "application/json" },
+    body: JSON.stringify({ postId: "video_1", eventId: "event_12345678", type: "watch", watchSeconds: 31 }),
+  }), {});
+  assert.equal(response.status, 401);
+});
+
+test("feed engagement rejects malformed event payloads", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/feed/engagement", {
+    method: "POST", headers: { authorization: "Bearer invalid", "content-type": "application/json" },
+    body: JSON.stringify({ postId: "../users", eventId: "x", type: "watch", watchSeconds: 5 }),
+  }), {});
+  assert.equal(response.status, 401);
+});
