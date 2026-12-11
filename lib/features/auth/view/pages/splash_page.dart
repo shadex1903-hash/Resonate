@@ -71,7 +71,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050719),
+      backgroundColor: const Color(0xFF071326),
       body: SafeArea(
         child: Center(
           child: FadeTransition(
@@ -80,11 +80,11 @@ class _SplashPageState extends ConsumerState<SplashPage>
               mainAxisSize: MainAxisSize.min,
               children: [
                 SvgPicture.asset(
-                  'assets/svg/resonate_logo_white.svg',
-                  height: 150,
-                  width: 150,
+                  'assets/svg/alpha_mark.svg',
+                  height: 156,
+                  width: 156,
                   colorFilter: const ColorFilter.mode(
-                    Color(0xFF16B8EE),
+                    Color(0xFF6CEBFF),
                     BlendMode.srcIn,
                   ),
                 ),
@@ -94,8 +94,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
                   style: TextStyle(
                     color: Color(0xFF16B8EE),
                     fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 6,
                   ),
                 ),
               ],
