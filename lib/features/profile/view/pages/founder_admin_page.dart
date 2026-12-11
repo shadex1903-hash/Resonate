@@ -10,7 +10,7 @@ class FounderAdminPage extends StatefulWidget {
 }
 
 class _FounderAdminPageState extends State<FounderAdminPage> {
-  final _uid = TextEditingController();
+  final _username = TextEditingController();
   final _gold = TextEditingController(text: '0');
   final _crystal = TextEditingController(text: '0');
   final _reason = TextEditingController();
@@ -21,7 +21,7 @@ class _FounderAdminPageState extends State<FounderAdminPage> {
 
   @override
   void dispose() {
-    _uid.dispose();
+    _username.dispose();
     _gold.dispose();
     _crystal.dispose();
     _reason.dispose();
@@ -29,25 +29,25 @@ class _FounderAdminPageState extends State<FounderAdminPage> {
   }
 
   Future<void> _grant() async {
-    final uid = _uid.text.trim();
+    final username = _username.text.trim().replaceFirst(RegExp(r'^@'), '');
     final gold = int.tryParse(_gold.text.trim());
     final crystal = int.tryParse(_crystal.text.trim());
-    if (uid.isEmpty || gold == null || crystal == null ||
+    if (username.isEmpty || gold == null || crystal == null ||
         gold < 0 || crystal < 0 || (gold == 0 && crystal == 0 && _plusDays == 0)) {
-      setState(() { _message = 'Kullanıcı UID gir ve en az bir ödül belirle.'; _success = false; });
+      setState(() { _message = 'Kullanıcı adı gir ve en az bir ödül belirle.'; _success = false; });
       return;
     }
     setState(() { _busy = true; _message = null; });
     try {
       final result = await AlphaApiClient(auth: FirebaseAuth.instance).grantAdminBenefits(
-        targetUid: uid, gold: gold, crystal: crystal, plusDays: _plusDays,
+        targetUsername: username, gold: gold, crystal: crystal, plusDays: _plusDays,
         reason: _reason.text.trim(),
       );
       if (!mounted) return;
       setState(() {
         _success = true;
         _message = 'İşlem tamamlandı. Yeni gold: ${result['goldBalance']}, crystal: ${result['crystalBalance']}.';
-        _uid.clear(); _gold.text = '0'; _crystal.text = '0'; _reason.clear(); _plusDays = 0;
+        _username.clear(); _gold.text = '0'; _crystal.text = '0'; _reason.clear(); _plusDays = 0;
       });
     } catch (error) {
       if (!mounted) return;
@@ -87,7 +87,7 @@ class _FounderAdminPageState extends State<FounderAdminPage> {
             ]),
           ),
           const SizedBox(height: 20),
-          _field(_uid, 'Hedef kullanıcının Firebase UID bilgisi', Icons.person_search),
+          _field(_username, 'Hedef kullanıcının kullanıcı adı', Icons.person_search),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: _field(_gold, 'Gold miktarı', Icons.monetization_on, numeric: true)),
@@ -140,7 +140,7 @@ class _FounderAdminPageState extends State<FounderAdminPage> {
           ],
           const SizedBox(height: 16),
           const Text(
-            'Güvenlik: Ödül verme işlemi yalnızca sunucuda doğrulanan kurucu hesabıyla çalışır. Her işlem adminAuditLogs kaydına yazılır. Hedef kullanıcı UID bilgisini kullan.',
+            'Güvenlik: Ödül verme işlemi yalnızca sunucuda doğrulanan kurucu hesabıyla çalışır. Her işlem adminAuditLogs kaydına yazılır. Hedef kullanıcıyı kullanıcı adıyla bul; UID sunucuda çözülür.',
             style: TextStyle(color: Color(0xFF617487), fontSize: 12),
           ),
         ],
