@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:resonate/features/auth/view/widgets/alpha_auth_brand.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resonate/features/auth/view/string_validators.dart';
@@ -57,8 +58,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     });
 
     return Scaffold(
+      backgroundColor: const Color(0xFF071326),
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(),
+      appBar: AppBar(backgroundColor: const Color(0xFF071326), elevation: 0, foregroundColor: Colors.white),
       body: Container(
         padding: EdgeInsets.symmetric(
           horizontal: UiSizes.width_20,
@@ -69,7 +71,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           key: _formKey,
           child: Column(
             children: [
-              SizedBox(height: UiSizes.height_60),
+              const AlphaAuthBrand(compact: true),
               MergeSemantics(
                 child: Column(
                   children: [
