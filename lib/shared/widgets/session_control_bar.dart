@@ -34,13 +34,14 @@ class SessionControlBar extends StatelessWidget {
           vertical: UiSizes.height_10,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFFFF),
+          color: const Color(0xFF0B1C38),
+          border: Border.all(color: const Color(0xFF31516F), width: 1),
           borderRadius: BorderRadius.circular(UiSizes.width_56),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: UiSizes.width_10,
-              offset: Offset(0, UiSizes.height_2),
+              color: const Color(0xFF071326).withValues(alpha: 0.28),
+              blurRadius: UiSizes.width_18,
+              offset: Offset(0, UiSizes.height_5),
             ),
           ],
         ),
@@ -78,12 +79,12 @@ class _ControlDisc extends StatelessWidget {
       background = scheme.error;
       foreground = scheme.onError;
     } else if (control.active) {
-      background = scheme.primary;
-      foreground = scheme.onPrimary;
+      background = const Color(0xFF16B9F2);
+      foreground = const Color(0xFF061326);
     } else {
-      background = const Color(0xFFE8F4FB);
+      background = const Color(0xFF1B3552);
       foreground = enabled
-          ? const Color(0xFF17324A)
+          ? const Color(0xFFEAF7FF)
           : const Color(0xFF8A9BA8);
     }
 
