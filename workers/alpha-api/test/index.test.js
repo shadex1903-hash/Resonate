@@ -31,13 +31,38 @@ test("private room capacity rejects values outside one through twelve", () => {
   }
 });
 
-test("health endpoint reports migration foundation without requiring secrets", async () => {
+test("health endpoint stays live while reporting missing dependencies", async () => {
   const response = await worker.fetch(new Request("https://alpha-api.test/health"), {});
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     service: "alpha-api",
-    status: "ok",
-    migration: "room-timer-stage",
+    status: "degraded",
+    checks: { firebase: false, livekit: false },
+  });
+});
+
+test("readiness endpoint fails when Firebase and LiveKit secrets are missing", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/ready"), {});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    service: "alpha-api",
+    status: "degraded",
+    checks: { firebase: false, livekit: false },
+  });
+});
+
+test("readiness endpoint succeeds only when required runtime secrets exist", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/ready"), {
+    FIREBASE_SERVICE_ACCOUNT_JSON: '{"project_id":"alpha-86532"}',
+    LIVEKIT_URL: "wss://livekit.example.com",
+    LIVEKIT_API_KEY: "test-key",
+    LIVEKIT_API_SECRET: "test-secret",
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    service: "alpha-api",
+    status: "ready",
+    checks: { firebase: true, livekit: true },
   });
 });
 
