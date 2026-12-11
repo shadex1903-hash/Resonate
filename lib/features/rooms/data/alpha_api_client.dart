@@ -211,6 +211,9 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> submitVampireVote({required String roomId, required String targetUid}) =>
       _post('/v1/vampire/vote', {'roomId': roomId, 'targetUid': targetUid});
 
+  Future<Map<String, dynamic>> getMyVampireRole(String roomId) =>
+      _post('/v1/vampire/my-role', {'roomId': roomId});
+
   Future<Map<String, dynamic>> resetVampireGame(String roomId) =>
       _post('/v1/vampire/reset', {'roomId': roomId});
 
