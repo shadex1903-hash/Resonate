@@ -407,18 +407,54 @@ class _VampireGameSheetState extends ConsumerState<_VampireGameSheet> {
   bool _busy = false;
   String? _role;
   String? _message;
+  String? _selectedUid;
 
   AlphaApiClient _api() => AlphaApiClient(auth: ref.read(firebaseAuthProvider));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRole());
+  }
+
+  Future<void> _loadRole() async {
+    try {
+      final result = await _api().getMyVampireRole(widget.roomId);
+      if (mounted && (result['role'] as String? ?? '').isNotEmpty) {
+        setState(() => _role = result['role'] as String);
+      }
+    } catch (_) {}
+  }
 
   Future<void> _run(Future<Map<String, dynamic>> Function() action) async {
     if (_busy) return;
     setState(() { _busy = true; _message = null; });
     try {
       final result = await action();
-      if (mounted) setState(() { _role = result['role'] as String? ?? _role; _message = 'İşlem tamamlandı.'; });
+      if (mounted) {
+        setState(() {
+          _role = result['role'] as String? ?? _role;
+          _message = result['waitingForOtherRoles'] == true
+              ? 'Hamlen kaydedildi. Diğer rollerin hamleleri bekleniyor.'
+              : result['waitingForVotes'] == true
+                  ? 'Oyunuz kaydedildi. Diğer oyuncular bekleniyor.'
+                  : result['phase'] == 'day' ? 'Sabah oldu. Köy meydanı açıldı.'
+                      : result['phase'] == 'night' ? 'Gece başladı. Gizli hamleni seç.'
+                          : 'Hamlen kaydedildi.';
+        });
+      }
     } catch (e) { if (mounted) setState(() => _message = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
   }
+
+  String _roleLabel(String? role) => switch (role) {
+    'vampire' => 'VAMPİR',
+    'doctor' => 'DOKTOR',
+    'seer' => 'KÂHİN',
+    'hunter' => 'AVCI',
+    'villager' => 'KÖYLÜ',
+    _ => 'GİZLİ ROL',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -433,6 +469,7 @@ class _VampireGameSheetState extends ConsumerState<_VampireGameSheet> {
         final uid = ref.watch(firebaseAuthProvider).currentUser?.uid;
         final players = (data['playerUids'] as List? ?? const []).cast<String>();
         final isJoined = uid != null && players.contains(uid);
+        final isHost = data['createdBy'] == uid;
         return Container(
           decoration: const BoxDecoration(color: Color(0xFF101A2D), borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
           padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(context).viewInsets.bottom + 24),
@@ -443,26 +480,63 @@ class _VampireGameSheetState extends ConsumerState<_VampireGameSheet> {
               const Expanded(child: Text('Vampir Köylü', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900))),
               Text('$count/15', style: const TextStyle(color: Color(0xFFB8C7DC), fontWeight: FontWeight.bold))]),
             const SizedBox(height: 12),
-            Text(status == 'playing' ? (phase == 'night' ? 'GECE · Gizli hamle zamanı' : 'GÜNDÜZ · Tartışma ve oylama') : 'Köy meydanı · Oyuncuların katılmasını bekliyor',
+            Text(status == 'playing' ? (phase == 'night' ? 'GECE · Gizli hamle zamanı' : phase == 'day' ? 'GÜNDÜZ · Köy meydanı' : 'MAÇ TAMAMLANDI') : 'Köy meydanı · Oyuncuların katılmasını bekliyor',
               style: const TextStyle(color: Color(0xFFFFA0B7), fontWeight: FontWeight.w800, letterSpacing: .5)),
             const SizedBox(height: 8),
             const Text('Vampirler gizlice avlanır. Köylüler konuşup şüphelileri oylayarak köyü kurtarmaya çalışır.',
               style: TextStyle(color: Color(0xFFB8C7DC), height: 1.4)),
-            if (_role != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Gizli rolün: $_role',
-              style: const TextStyle(color: Color(0xFFFFD166), fontSize: 18, fontWeight: FontWeight.w900))),
+            if (_role != null) Padding(padding: const EdgeInsets.only(top: 12), child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFF263650), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFFF557C))),
+              child: Text('GİZLİ ROLÜN: ${_roleLabel(_role)}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w900)))),
             if (_message != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_message!, style: const TextStyle(color: Color(0xFFFFA0B7), fontSize: 12))),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            if (status == 'playing' && phase != 'finished')
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: game.collection('players').snapshots(),
+                builder: (context, playerSnapshot) {
+                  final docs = playerSnapshot.data?.docs ?? const [];
+                  final alive = docs.where((doc) => doc.data()['alive'] == true && doc.id != uid).toList();
+                  if (alive.isEmpty) return const Text('Hedef seçmek için hayatta oyuncu bekleniyor.', style: TextStyle(color: Colors.white70));
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(phase == 'night' ? 'GECE HEDEFİNİ SEÇ' : 'OY VERECEĞİN OYUNCUYU SEÇ',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                    const SizedBox(height: 7),
+                    SizedBox(height: 148, child: ListView.builder(
+                      itemCount: alive.length,
+                      itemBuilder: (context, index) {
+                        final doc = alive[index];
+                        final selected = _selectedUid == doc.id;
+                        return ListTile(
+                          dense: true,
+                          onTap: () => setState(() => _selectedUid = doc.id),
+                          leading: CircleAvatar(backgroundColor: selected ? const Color(0xFFFF557C) : const Color(0xFF344763),
+                            child: const Icon(Icons.person, color: Colors.white, size: 18)),
+                          title: Text(doc.data()['displayName'] as String? ?? 'Oyuncu', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                          trailing: Icon(selected ? Icons.check_circle : Icons.circle_outlined, color: selected ? const Color(0xFFFF557C) : Colors.white38),
+                        );
+                      },
+                    )),
+                    if (_role == 'vampire' || _role == 'doctor' || _role == 'seer' || phase == 'day')
+                      SizedBox(width: double.infinity, child: FilledButton(
+                        onPressed: _busy || _selectedUid == null ? null : () => _run(() => phase == 'night'
+                          ? _api().submitVampireNightAction(roomId: widget.roomId, targetUid: _selectedUid!)
+                          : _api().submitVampireVote(roomId: widget.roomId, targetUid: _selectedUid!)),
+                        child: Text(_busy ? 'Gönderiliyor…' : phase == 'night' ? 'Gizli hamleyi gönder' : 'Oyumu gönder'))),
+                  ]);
+                },
+              ),
             if (!isJoined && status == 'waiting')
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: _busy ? null : () => _run(() => _api().joinVampireGame(widget.roomId)),
                 child: Text(_busy ? 'Bağlanıyor…' : 'Oyuna katıl'))),
             if (isJoined && status == 'waiting')
               SizedBox(width: double.infinity, child: FilledButton(
-                onPressed: _busy || count < 5 ? null : () => _run(() => _api().startVampireGame(widget.roomId)),
-                child: Text(count < 5 ? 'Başlamak için en az 5 oyuncu' : 'Oyunu başlat'))),
-            if (status == 'playing')
-              const Text('Oyun turu sunucu tarafından yönetiliyor. Gece ve oylama hamleleri oyun ekranında açılacak.',
-                style: TextStyle(color: Color(0xFFB8C7DC), fontSize: 12)),
+                onPressed: _busy || count < 5 || !isHost ? null : () => _run(() => _api().startVampireGame(widget.roomId)),
+                child: Text(!isHost ? 'Oda kurucusu oyunu başlatır' : count < 5 ? 'Başlamak için en az 5 oyuncu' : 'Oyunu başlat'))),
+            if (status == 'finished')
+              Text('Maç sona erdi · Kazanan: ${data['winner'] == 'vampires' ? 'Vampirler' : 'Köylüler'}',
+                style: const TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900)),
             if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: Center(child: CircularProgressIndicator())),
           ])),
         );
