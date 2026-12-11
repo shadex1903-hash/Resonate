@@ -213,11 +213,11 @@ export async function handleSpaceGameRequest(request, env, headers, pathname, ve
       }
       if (game.fields?.meetingOpen?.booleanValue === true) return response({ error: "meeting_already_open" }, 409, headers);
       const writes = [{ update: { name: ROOT + "/" + gamePath, fields: { phase: s("meeting"), meetingOpen: b(true),
-      const writes = [{ update: { name: ROOT + "/" + gamePath, fields: { phase: s("meeting"), meetingOpen: b(true),
         meetingReason: s(action === "report" ? "body_report" : "emergency"), reportedBy: s(uid),
         reportedPlayer: s(targetUid), activeSabotage: s(""), updatedAt: { timestampValue: now } } },
         updateMask: { fieldPaths: ["phase", "meetingOpen", "meetingReason", "reportedBy", "reportedPlayer", "activeSabotage", "updatedAt"] },
         currentDocument: { updateTime: game.updateTime } }];
+      if (bodyDoc) writes.unshift({ update: { name: ROOT + "/" + gamePath + "/bodies/" + targetUid, fields: { reported: b(true), reportedBy: s(uid) } }, updateMask: { fieldPaths: ["reported", "reportedBy"] }, currentDocument: { updateTime: bodyDoc.updateTime } });
       if (!await commit(token, writes)) return response({ error: "meeting_conflict" }, 409, headers);
       return response({ ok: true, phase: "meeting" }, 200, headers);
     }
