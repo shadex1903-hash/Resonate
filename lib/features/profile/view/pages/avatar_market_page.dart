@@ -59,7 +59,13 @@ class _AvatarMarketPageState extends ConsumerState<AvatarMarketPage> {
         final plus = data['isPlus'] == true || data['isPremium'] == true;
         final owned = data['ownedAvatars'] is List ? (data['ownedAvatars'] as List).whereType<String>().toSet() : <String>{};
         final active = _marketItems.where((item) => _matchesFilter(item, _filter)).toList();
-        final selectedItem = _marketItems.where((item) => item.id == selected).firstOrNull;
+        AvatarMarketItem? selectedItem;
+        for (final item in _marketItems) {
+          if (item.id == selected) {
+            selectedItem = item;
+            break;
+          }
+        }
 
         return Scaffold(
           backgroundColor: const Color(0xFFF3F7FB),
