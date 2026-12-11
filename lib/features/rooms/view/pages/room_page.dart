@@ -20,6 +20,7 @@ import 'package:resonate/shared/widgets/session_header.dart';
 import 'package:resonate/features/miniplayer/data/session_presented.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
 import 'package:resonate/features/rooms/data/alpha_api_client.dart';
+import 'package:resonate/features/rooms/view/widgets/space_game_entry.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/rooms/data/services/room_gift_sound_service.dart';
@@ -301,7 +302,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
           SizedBox(height: UiSizes.height_10),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
-            child: _VampireGameEntry(roomId: room.id, roomName: room.name),
+            child: SpaceGameEntry(roomId: room.id, roomName: room.name),
           ),
           SizedBox(height: UiSizes.height_16),
           Expanded(
