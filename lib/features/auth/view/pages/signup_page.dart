@@ -61,9 +61,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFF071326),
         resizeToAvoidBottomInset: false,
-        appBar: AppBar(backgroundColor: const Color(0xFF071326), elevation: 0, foregroundColor: Colors.white),
+        appBar: AppBar(backgroundColor: const Color(0xFF071326), surfaceTintColor: Colors.transparent, elevation: 0, foregroundColor: Colors.white),
         body: Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF071326), Color(0xFF071326), Color(0xFF071326)])),
           padding: EdgeInsets.symmetric(
             horizontal: UiSizes.width_20,
             vertical: UiSizes.height_20,
