@@ -326,6 +326,106 @@ export default {
 
 
 
+    // Founder-only admin endpoints. Authorization is checked on the server from
+    // the verified Firebase ID token; never trust a client-side role flag.
+    const isAlphaFounder = (user, env) =>
+      user.emailVerified === true &&
+      (user.email || "").toLowerCase() ===
+        (env.ALPHA_SUPER_ADMIN_EMAIL || "onurmetecaliskann@gmail.com").toLowerCase();
+
+    if (request.method === "GET" && url.pathname === "/v1/admin/me") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated", isAdmin: false }, 401, headers);
+      try {
+        const user = await verifyFirebaseIdToken(match[1]);
+        const isAdmin = isAlphaFounder(user, env);
+        return json({ isAdmin, role: isAdmin ? "founder" : null }, isAdmin ? 200 : 403, headers);
+      } catch (_) {
+        return json({ error: "unauthenticated", isAdmin: false }, 401, headers);
+      }
+    }
+
+    if (request.method === "POST" && url.pathname === "/v1/admin/grant") {
+      const authorization = request.headers.get("authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return json({ error: "unauthenticated" }, 401, headers);
+      let admin;
+      try { admin = await verifyFirebaseIdToken(match[1]); }
+      catch (_) { return json({ error: "unauthenticated" }, 401, headers); }
+      if (!isAlphaFounder(admin, env)) return json({ error: "admin_required" }, 403, headers);
+
+      let body;
+      try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
+      const { targetUid, gold = 0, crystal = 0, plusDays = 0, reason = "" } = body || {};
+      if (typeof targetUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(targetUid) ||
+          !Number.isSafeInteger(gold) || gold < 0 || gold > 1000000 ||
+          !Number.isSafeInteger(crystal) || crystal < 0 || crystal > 1000000 ||
+          !Number.isSafeInteger(plusDays) || plusDays < 0 || plusDays > 3650 ||
+          (gold === 0 && crystal === 0 && plusDays === 0) ||
+          typeof reason !== "string" || reason.length > 240) {
+        return json({ error: "invalid_grant" }, 400, headers);
+      }
+
+      try {
+        const googleToken = await getGoogleAccessToken(env);
+        const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+        const profileUrl = base + "/users/" + encodeURIComponent(targetUid);
+        const authHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
+        const profileResponse = await fetch(profileUrl, { headers: authHeaders });
+        if (profileResponse.status === 404) return json({ error: "user_not_found" }, 404, headers);
+        if (!profileResponse.ok) throw new Error("admin_profile_read_failed");
+        const profile = await profileResponse.json();
+        const fields = profile.fields || {};
+        const oldGold = Number(fields.goldBalance?.integerValue || fields.goldBalance?.doubleValue || 0);
+        const oldCrystal = Number(fields.crystalBalance?.integerValue || fields.crystalBalance?.doubleValue || 0);
+        if (!Number.isSafeInteger(oldGold) || !Number.isSafeInteger(oldCrystal) ||
+            oldGold + gold > Number.MAX_SAFE_INTEGER || oldCrystal + crystal > Number.MAX_SAFE_INTEGER) {
+          return json({ error: "invalid_existing_balance" }, 409, headers);
+        }
+        const now = new Date().toISOString();
+        const writes = [];
+        const updatedFields = { updatedAt: { timestampValue: now } };
+        const masks = ["updatedAt"];
+        if (gold > 0) { updatedFields.goldBalance = { integerValue: String(oldGold + gold) }; masks.push("goldBalance"); }
+        if (crystal > 0) { updatedFields.crystalBalance = { integerValue: String(oldCrystal + crystal) }; masks.push("crystalBalance"); }
+        let plusExpiresAt = fields.plusExpiresAt?.timestampValue || null;
+        if (plusDays > 0) {
+          const oldExpiry = fields.plusActive?.booleanValue === true && plusExpiresAt && Date.parse(plusExpiresAt) > Date.now()
+            ? Date.parse(plusExpiresAt) : Date.now();
+          plusExpiresAt = new Date(oldExpiry + plusDays * 86400000).toISOString();
+          updatedFields.plusActive = { booleanValue: true };
+          updatedFields.plusExpiresAt = { timestampValue: plusExpiresAt };
+          masks.push("plusActive", "plusExpiresAt");
+        }
+        writes.push({
+          update: { name: profileUrl, fields: updatedFields },
+          updateMask: { fieldPaths: masks },
+          currentDocument: { updateTime: profile.updateTime },
+        });
+        const auditId = crypto.randomUUID().replaceAll("-", "");
+        writes.push({
+          update: { name: base + "/adminAuditLogs/" + auditId, fields: {
+            adminUid: { stringValue: admin.uid }, targetUid: { stringValue: targetUid },
+            gold: { integerValue: String(gold) }, crystal: { integerValue: String(crystal) },
+            plusDays: { integerValue: String(plusDays) }, reason: { stringValue: reason },
+            createdAt: { timestampValue: now },
+          } },
+          currentDocument: { exists: false },
+        });
+        const commit = await fetch(base + ":commit", {
+          method: "POST", headers: authHeaders, body: JSON.stringify({ writes }),
+        });
+        if (commit.status === 409 || commit.status === 400) return json({ error: "balance_changed_retry" }, 409, headers);
+        if (!commit.ok) throw new Error("admin_grant_commit_failed");
+        return json({ ok: true, targetUid, goldBalance: oldGold + gold,
+          crystalBalance: oldCrystal + crystal, plusActive: plusDays > 0 || fields.plusActive?.booleanValue === true,
+          plusExpiresAt }, 200, headers);
+      } catch (error) {
+        return json({ error: "admin_grant_failed", cause: String(error?.message || error).slice(0, 120) }, 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/rooms/boost") {
       const authorization = request.headers.get("authorization") || "";
       const match = authorization.match(/^Bearer (.+)$/i);
