@@ -79,20 +79,22 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     const AlphaAuthBrand(compact: true),
                     Text(
                       l10n.createAccount,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                     ),
                     SizedBox(height: UiSizes.height_40),
                     TextFormField(
+                      style: const TextStyle(color: Colors.white),
                       validator: (value) => value!.isValidEmail()
                           ? null
                           : l10n.enterValidEmailAddress,
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
-                      decoration: InputDecoration(hintText: l10n.email),
+                      decoration: alphaAuthInputDecoration(hintText: l10n.email),
                     ),
                     SizedBox(height: UiSizes.height_10),
                     TextFormField(
+                      style: const TextStyle(color: Colors.white),
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       controller: _passwordController,
                       validator: (value) {
@@ -109,7 +111,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           ref.read(signupFormProvider.notifier).checkPassword(v),
                       enableSuggestions: false,
                       autocorrect: false,
-                      decoration: InputDecoration(
+                      decoration: alphaAuthInputDecoration(
                         errorMaxLines: 2,
                         hintText: l10n.password,
                         suffixIcon: Semantics(
@@ -137,6 +139,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     ),
                     SizedBox(height: UiSizes.height_10),
                     TextFormField(
+                      style: const TextStyle(color: Colors.white),
                       validator: (value) =>
                           value!.isSamePassword(_passwordController.text)
                               ? null
@@ -145,7 +148,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       obscureText: !formState.confirmPasswordVisible,
                       enableSuggestions: false,
                       autocorrect: false,
-                      decoration: InputDecoration(
+                      decoration: alphaAuthInputDecoration(
                         hintText: l10n.confirmPassword,
                         suffixIcon: Semantics(
                           label: formState.confirmPasswordVisible
@@ -246,7 +249,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(l10n.alreadyHaveAccount),
+                    Text(l10n.alreadyHaveAccount, style: TextStyle(color: Colors.white.withValues(alpha: .72))),
                     GestureDetector(
                       onTap: () {
                         _clearAndReset();
