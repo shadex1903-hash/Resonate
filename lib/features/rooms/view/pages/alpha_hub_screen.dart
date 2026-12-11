@@ -137,12 +137,12 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
               children: [
                 const Text(
                   'Özel Oda Oluştur',
-                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                  style: TextStyle(color: Color(0xFF10263D), fontSize: 22, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 6),
                 const Text(
                   'Odanın adını, kapasitesini ve görünümünü belirle.',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: Color(0xFF718497)),
                 ),
                 const SizedBox(height: 18),
                 TextField(
