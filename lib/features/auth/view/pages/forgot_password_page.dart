@@ -93,12 +93,13 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               ),
               SizedBox(height: UiSizes.height_20),
               TextFormField(
+                      style: const TextStyle(color: Colors.white),
                 controller: _emailController,
                 validator: (value) =>
                     value!.isValidEmail() ? null : l10n.enterValidEmailAddress,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
-                decoration: InputDecoration(hintText: l10n.email),
+                decoration: alphaAuthInputDecoration(hintText: l10n.email),
               ),
               SizedBox(height: UiSizes.height_30),
               SizedBox(
