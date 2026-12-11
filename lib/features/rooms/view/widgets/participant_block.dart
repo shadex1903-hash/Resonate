@@ -9,6 +9,7 @@ import 'package:resonate/features/rooms/model/participant.dart' as room_model;
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/live_audio/data/services/livekit_controller.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
+import 'package:resonate/features/rooms/data/services/room_gift_sound_service.dart';
 import 'package:resonate/shared/widgets/session_participant_card.dart';
 import 'package:resonate/shared/widgets/livekit_video_renderer.dart';
 import 'package:resonate/l10n/app_localizations.dart';
@@ -38,6 +39,46 @@ Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomControlDocumentStream(Strin
   } on FirebaseException {
     return null;
   }
+}
+
+class _GiftSoundEffect extends StatefulWidget {
+  const _GiftSoundEffect({
+    required this.giftKey,
+    required this.giftCreatedAt,
+    required this.child,
+  });
+
+  final String? giftKey;
+  final DateTime? giftCreatedAt;
+  final Widget child;
+
+  @override
+  State<_GiftSoundEffect> createState() => _GiftSoundEffectState();
+}
+
+class _GiftSoundEffectState extends State<_GiftSoundEffect> {
+  late final RoomGiftSoundService _sound = RoomGiftSoundService();
+
+  @override
+  void didUpdateWidget(covariant _GiftSoundEffect oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.giftKey == null || widget.giftKey == oldWidget.giftKey) return;
+    final createdAt = widget.giftCreatedAt;
+    if (createdAt == null) return;
+    final age = DateTime.now().difference(createdAt);
+    if (!age.isNegative && age <= const Duration(seconds: 20)) {
+      _sound.playGiftChime();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sound.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class ParticipantBlock extends ConsumerWidget {
@@ -245,24 +286,37 @@ class ParticipantBlock extends ConsumerWidget {
               ? Map<String, dynamic>.from(data!['activeGift'] as Map)
               : null;
           final expiry = data?['speakerExpiresAt'];
+          final giftCreatedAtValue = gift?['createdAt'];
+          final giftCreatedAt = giftCreatedAtValue is Timestamp
+              ? giftCreatedAtValue.toDate()
+              : null;
+          final giftKey = gift == null
+              ? null
+              : '${gift['giftId'] ?? ''}:${gift['senderUid'] ?? ''}:${giftCreatedAt?.microsecondsSinceEpoch ?? ''}';
           return StreamBuilder<void>(
             stream: ref.read(liveKitControllerProvider.notifier).videoChanges,
             builder: (context, _) {
               final videoTrack = ref.read(liveKitControllerProvider.notifier)
                   .videoTrackFor(participant.uid);
-              return _card(
-                context,
-                giftEmoji: gift?['emoji'] as String?,
-                speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
-                    ? expiry.toDate()
-                    : null,
-                likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
-                onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
-                videoView: videoTrack == null ||
-                        data?['cameraAllowed'] != true ||
-                        data?['cameraEnabled'] != true
-                    ? null
-                    : LiveKitVideoRenderer(track: videoTrack),
+              return _GiftSoundEffect(
+                giftKey: giftKey,
+                giftCreatedAt: giftCreatedAt,
+                child: _card(
+                  context,
+                  giftEmoji: gift?['emoji'] as String?,
+                  giftName: gift?['name'] as String?,
+                  giftSenderName: gift?['senderName'] as String?,
+                  speakerExpiresAt: participant.isSpeaker && expiry is Timestamp
+                      ? expiry.toDate()
+                      : null,
+                  likesCount: (data?['likesCount'] as num?)?.toInt() ?? 0,
+                  onLike: participant.uid == me.uid ? null : () => _toggleLike(context, ref),
+                  videoView: videoTrack == null ||
+                          data?['cameraAllowed'] != true ||
+                          data?['cameraEnabled'] != true
+                      ? null
+                      : LiveKitVideoRenderer(track: videoTrack),
+                ),
               );
             },
           );
@@ -381,6 +435,8 @@ class ParticipantBlock extends ConsumerWidget {
   Widget _card(
     BuildContext context, {
     String? giftEmoji,
+    String? giftName,
+    String? giftSenderName,
     DateTime? speakerExpiresAt,
     int likesCount = 0,
     VoidCallback? onLike,
@@ -396,6 +452,8 @@ class ParticipantBlock extends ConsumerWidget {
     isMicOn: participant.isSpeaker ? participant.isMicOn : null,
     handRaised: participant.hasRequestedToBeSpeaker,
     giftEmoji: giftEmoji,
+    giftName: giftName,
+    giftSenderName: giftSenderName,
     speakerExpiresAt: speakerExpiresAt,
     likesCount: likesCount,
     onLike: onLike,
