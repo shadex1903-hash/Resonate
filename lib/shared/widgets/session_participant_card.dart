@@ -26,6 +26,8 @@ class SessionParticipantCard extends ConsumerWidget {
     this.isMicOn,
     this.handRaised = false,
     this.giftEmoji,
+    this.giftName,
+    this.giftSenderName,
     this.speakerExpiresAt,
     this.privateRoomDesign = false,
     this.likesCount = 0,
@@ -48,6 +50,8 @@ class SessionParticipantCard extends ConsumerWidget {
   final bool handRaised;
 
   final String? giftEmoji;
+  final String? giftName;
+  final String? giftSenderName;
 
   final DateTime? speakerExpiresAt;
   final bool privateRoomDesign;
@@ -78,10 +82,45 @@ class SessionParticipantCard extends ConsumerWidget {
               scale: CurvedAnimation(parent: animation, curve: Curves.elasticOut),
               child: child,
             ),
-            child: Text(
-              giftEmoji!,
-              key: ValueKey(giftEmoji),
-              style: const TextStyle(fontSize: 28),
+            child: DecoratedBox(
+              key: ValueKey('${giftEmoji}_${giftName}_${giftSenderName}'),
+              decoration: BoxDecoration(
+                color: const Color(0xFF21162F).withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFFFD36A), width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFC857).withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    spreadRadius: 1,
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(giftEmoji!, style: const TextStyle(fontSize: 23)),
+                    if ((giftName ?? '').isNotEmpty) ...[
+                      const SizedBox(width: 5),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 88),
+                        child: Text(
+                          giftName!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFFFE7A8),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
