@@ -301,19 +301,6 @@ class _RoomPageState extends ConsumerState<RoomPage> {
               },
             ),
           ),
-          SizedBox(height: UiSizes.height_10),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: UiSizes.width_20),
-            child: Column(
-              children: [
-                SharedRoomWheel(roomId: room.id),
-                SizedBox(height: UiSizes.height_10),
-                SharedRoomMines(roomId: room.id),
-                SizedBox(height: UiSizes.height_10),
-                SpaceGameEntry(roomId: room.id, roomName: room.name),
-              ],
-            ),
-          ),
           SizedBox(height: UiSizes.height_16),
           Expanded(
             child: asyncState.when(
