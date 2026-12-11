@@ -1278,7 +1278,12 @@ export default {
       const memberUrl = roomUrl + "/participants/" + encodeURIComponent(user.uid);
       const profileUrl = base + "/users/" + encodeURIComponent(user.uid);
       const kickedUrl = roomUrl + "/kickedUsers/" + encodeURIComponent(user.uid);
-      const authHeader = { authorization: "Bearer " + match[1] };
+      // The Firebase ID token is used only to authenticate the caller above.
+      // Room membership and kicked-user records are server-owned, so read and
+      // commit them with the service-account token instead of client Firestore
+      // rules (which intentionally deny direct access to kickedUsers).
+      const googleToken = await getGoogleAccessToken(env);
+      const authHeader = { authorization: "Bearer " + googleToken };
       const [roomResponse, memberResponse, profileResponse, kickedResponse] = await Promise.all([
         fetch(roomUrl, { headers: authHeader }), fetch(memberUrl, { headers: authHeader }),
         fetch(profileUrl, { headers: authHeader }), fetch(kickedUrl, { headers: authHeader }),
