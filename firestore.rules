@@ -541,6 +541,25 @@ service cloud.firestore {
       }
     }
 
+    // ALPHA Space Vampire Crew: public match state is readable by voice-room
+    // participants; secret roles, tasks and ballots remain server-only.
+    match /spaceGames/{roomId} {
+      allow read: if signedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+      allow write: if false;
+      match /players/{playerUid} {
+        allow read: if signedIn() &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+        allow write: if false;
+      }
+      match /privateRoles/{playerUid} {
+        allow read, write: if false;
+      }
+      match /votes/{voterUid} {
+        allow read, write: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
