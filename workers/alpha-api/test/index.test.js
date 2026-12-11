@@ -341,3 +341,13 @@ test("feed engagement rejects malformed event payloads", async () => {
   }), {});
   assert.equal(response.status, 400);
 });
+
+
+test("admin grant endpoint requires a verified founder session", async () => {
+  const response = await worker.fetch(new Request("https://alpha-api.test/v1/admin/grant", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ targetUsername: "alpha_user", gold: 100, crystal: 10, plusDays: 30 }),
+  }), {});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthenticated" });
+});
