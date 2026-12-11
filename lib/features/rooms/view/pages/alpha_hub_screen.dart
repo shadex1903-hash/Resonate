@@ -485,7 +485,7 @@ class _PremiumDiscoveryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 154,
+      height: 176,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -513,7 +513,7 @@ class _PremiumDiscoveryBanner extends StatelessWidget {
                 child: const Text('ALPHA COMMUNITY', style: TextStyle(color: Color(0xFFFFD77A), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
               ),
               const Spacer(),
-              const Text('Sesini duyur.\nYeni dünyalara katıl.', style: TextStyle(color: Colors.white, fontSize: 21, height: 1.16, fontWeight: FontWeight.w900, letterSpacing: -.45)),
+              const Text('Sesini duyur.\nYeni dünyalara katıl.', style: TextStyle(color: Colors.white, fontSize: 19, height: 1.16, fontWeight: FontWeight.w900, letterSpacing: -.45)),
               const SizedBox(height: 7),
               Text('Canlı odalar, arkadaşlar ve ortak eğlence.', style: TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w500)),
             ]),
