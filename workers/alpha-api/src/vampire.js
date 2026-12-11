@@ -61,7 +61,7 @@ function roleSet(count) {
   return roles;
 }
 export async function handleVampireRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
-  const routes = new Set(["/v1/vampire/join", "/v1/vampire/start", "/v1/vampire/night-action", "/v1/vampire/vote", "/v1/vampire/reset"]);
+  const routes = new Set(["/v1/vampire/join", "/v1/vampire/start", "/v1/vampire/night-action", "/v1/vampire/vote", "/v1/vampire/reset", "/v1/vampire/my-role"]);
   if (!routes.has(pathname) || request.method !== "POST") return null;
   const match = (request.headers.get("authorization") || "").match(/^Bearer (.+)$/i);
   if (!match) return reply({ error: "unauthenticated" }, 401, headers);
@@ -98,6 +98,10 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
       return reply({ ok: true, playerCount: next.length, status: "waiting" }, 200, headers);
     }
     if (!game) return reply({ error: "game_not_found" }, 404, headers);
+    if (pathname === "/v1/vampire/my-role") {
+      const privateRole = await read(gamePath + "/privateRoles/" + uid, token);
+      return reply({ role: fieldString(privateRole?.fields, "role"), phase: fieldString(game.fields, "phase"), status: fieldString(game.fields, "status") }, 200, headers);
+    }
     const playerUids = game.fields?.playerUids?.arrayValue?.values?.map(x => x.stringValue) || [];
     if (!playerUids.includes(uid)) return reply({ error: "game_membership_required" }, 403, headers);
     if (pathname === "/v1/vampire/start") {
@@ -133,7 +137,7 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
     if (!safeId(targetUid) || !playerUids.includes(targetUid) || targetUid === uid) return reply({ error: "invalid_target" }, 400, headers);
     if (pathname === "/v1/vampire/night-action") {
       if (phase !== "night") return reply({ error: "not_night_phase" }, 409, headers);
-      if (!["vampire", "doctor", "seer", "hunter"].includes(role)) return reply({ error: "role_has_no_night_action" }, 403, headers);
+      if (!["vampire", "doctor", "seer"].includes(role)) return reply({ error: "role_has_no_night_action" }, 403, headers);
       const actionPath = ROOT + "/" + gamePath + "/nightActions/" + uid;
       const action = role === "vampire" ? "attack" : role === "doctor" ? "protect" : role === "seer" ? "inspect" : "watch";
       const target = await read(gamePath + "/players/" + targetUid, token);
@@ -149,7 +153,47 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
       const ok = await write(token, [{ update: { name: ROOT + "/" + gamePath + "/votes/" + uid, fields: {
         voterUid: s(uid), targetUid: s(targetUid), createdAt: { timestampValue: now },
       } } }]);
-      return reply(ok ? { ok: true, submitted: true } : { error: "vote_failed" }, ok ? 200 : 409, headers);
+      if (!ok) return reply({ error: "vote_failed" }, 409, headers);
+      const voteResponse = await fetch(ROOT + "/" + gamePath + "/votes?pageSize=30", { headers: { authorization: "Bearer " + token } });
+      const playerResponse = await fetch(ROOT + "/" + gamePath + "/players?pageSize=30", { headers: { authorization: "Bearer " + token } });
+      if (!voteResponse.ok || !playerResponse.ok) return reply({ error: "vote_status_unavailable" }, 502, headers);
+      const voteDocs = (await voteResponse.json()).documents || [], playerDocs = (await playerResponse.json()).documents || [];
+      const alivePlayers = playerDocs.filter(doc => doc.fields?.alive?.booleanValue === true);
+      const validVotes = voteDocs.filter(doc => alivePlayers.some(p => p.fields?.uid?.stringValue === doc.fields?.voterUid?.stringValue));
+      if (validVotes.length >= alivePlayers.length) {
+        const tally = new Map();
+        for (const vote of validVotes) {
+          const target = vote.fields?.targetUid?.stringValue;
+          tally.set(target, (tally.get(target) || 0) + 1);
+        }
+        const top = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+        const eliminatedUid = top.length && (top.length === 1 || top[0][1] > top[1][1]) ? top[0][0] : "";
+        const writes = [];
+        if (eliminatedUid) {
+          const eliminated = await read(gamePath + "/players/" + eliminatedUid, token);
+          if (eliminated) writes.push({ update: { name: ROOT + "/" + gamePath + "/players/" + eliminatedUid, fields: { alive: b(false) } },
+            updateMask: { fieldPaths: ["alive"] }, currentDocument: { updateTime: eliminated.updateTime } });
+        }
+        const nextAlive = alivePlayers.length - (eliminatedUid ? 1 : 0);
+        const aliveUids = new Set(alivePlayers.filter(p => p.fields?.uid?.stringValue !== eliminatedUid).map(p => p.fields.uid.stringValue));
+        const roles = [];
+        for (const aliveUid of aliveUids) {
+          const privateDoc = await read(gamePath + "/privateRoles/" + aliveUid, token);
+          roles.push(fieldString(privateDoc?.fields, "role"));
+        }
+        const vampires = roles.filter(r => r === "vampire").length;
+        const villagers = roles.length - vampires;
+        const finished = vampires === 0 || vampires >= villagers;
+        writes.push({ update: { name: ROOT + "/" + gamePath, fields: {
+          phase: s(finished ? "finished" : "night"), status: s(finished ? "finished" : "playing"),
+          round: n(fieldNumber(game.fields, "round", 1) + 1), updatedAt: { timestampValue: now },
+          lastEliminatedUid: s(eliminatedUid), winner: s(finished ? (vampires === 0 ? "villagers" : "vampires") : ""),
+        } }, updateMask: { fieldPaths: ["phase", "status", "round", "updatedAt", "lastEliminatedUid", "winner"] },
+          currentDocument: { updateTime: game.updateTime } });
+        await write(token, writes);
+        return reply({ ok: true, submitted: true, phase: finished ? "finished" : "night", eliminatedUid: eliminatedUid || null, winner: finished ? (vampires === 0 ? "villagers" : "vampires") : null }, 200, headers);
+      }
+      return reply({ ok: true, submitted: true, waitingForVotes: true }, 200, headers);
     }
     return null;
   } catch (error) {
