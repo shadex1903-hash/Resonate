@@ -382,8 +382,9 @@ export default {
 
       let body;
       try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
-      const { targetUid, gold = 0, crystal = 0, plusDays = 0, reason = "" } = body || {};
-      if (typeof targetUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(targetUid) ||
+      const { targetUsername, gold = 0, crystal = 0, plusDays = 0, reason = "" } = body || {};
+      const username = typeof targetUsername === "string" ? targetUsername.trim().replace(/^@/, "") : "";
+      if (!/^[A-Za-z0-9_.]{3,24}$/.test(username) ||
           !Number.isSafeInteger(gold) || gold < 0 || gold > 1000000 ||
           !Number.isSafeInteger(crystal) || crystal < 0 || crystal > 1000000 ||
           !Number.isSafeInteger(plusDays) || plusDays < 0 || plusDays > 3650 ||
@@ -395,12 +396,32 @@ export default {
       try {
         const googleToken = await getGoogleAccessToken(env);
         const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
-        const profileUrl = base + "/users/" + encodeURIComponent(targetUid);
         const authHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
-        const profileResponse = await fetch(profileUrl, { headers: authHeaders });
-        if (profileResponse.status === 404) return json({ error: "user_not_found" }, 404, headers);
-        if (!profileResponse.ok) throw new Error("admin_profile_read_failed");
-        const profile = await profileResponse.json();
+        const lookupResponse = await fetch(base + ":runQuery", {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: "users" }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: "username" },
+                  op: "EQUAL",
+                  value: { stringValue: username },
+                },
+              },
+              limit: 2,
+            },
+          }),
+        });
+        if (!lookupResponse.ok) throw new Error("admin_username_lookup_failed");
+        const lookupRows = await lookupResponse.json();
+        const matches = lookupRows.map((row) => row.document).filter(Boolean);
+        if (matches.length === 0) return json({ error: "user_not_found" }, 404, headers);
+        if (matches.length > 1) return json({ error: "username_not_unique" }, 409, headers);
+        const profile = matches[0];
+        const targetUid = profile.name.split("/").pop();
+        const profileUrl = base + "/users/" + encodeURIComponent(targetUid);
         const fields = profile.fields || {};
         const oldGold = Number(fields.goldBalance?.integerValue || fields.goldBalance?.doubleValue || 0);
         const oldCrystal = Number(fields.crystalBalance?.integerValue || fields.crystalBalance?.doubleValue || 0);
