@@ -57,13 +57,13 @@ class AlphaApiClient {
   }
 
   Future<Map<String, dynamic>> grantAdminBenefits({
-    required String targetUid,
+    required String targetUsername,
     required int gold,
     required int crystal,
     required int plusDays,
     String reason = '',
   }) => _post('/v1/admin/grant', {
-    'targetUid': targetUid,
+    'targetUsername': targetUsername,
     'gold': gold,
     'crystal': crystal,
     'plusDays': plusDays,
