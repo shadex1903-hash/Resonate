@@ -227,7 +227,7 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
                     _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('SABOTAJ', style: TextStyle(color: Color(0xFFB52D55), fontWeight: FontWeight.w900)),
                       const SizedBox(height: 8),
-                      for (final entry in const {'oxygen':'Oksijen sistemi','reactor':'Reaktör','communications':'Haberleşme'})
+                      for (final entry in const {'oxygen':'Oksijen sistemi','reactor':'Reaktör','communications':'Haberleşme'}.entries)
                         _actionButton(entry.value, Icons.warning_amber_rounded,
                           () => _act(() => _api().sabotageSpaceSystem(roomId: widget.roomId, system: entry.key))),
                     ])),
