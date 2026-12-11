@@ -436,16 +436,45 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                     ],
                     if (rooms.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 44),
+                        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 18),
                         child: Center(
-                          child: Text(
-                            _mainTab == 0 && _groupTab == 0
-                                ? (_seedError == null
-                                    ? 'ALPHA Odaları hazırlanıyor…'
-                                    : 'ALPHA Odaları şu an yüklenemiyor. Sunucu bağlantısı kontrol edilmeli.')
-                                : 'Henüz aktif oda yok.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFF607D91), fontWeight: FontWeight.w600),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _seedError == null ? Icons.graphic_eq_rounded : Icons.cloud_off_rounded,
+                                color: const Color(0xFF079FE8),
+                                size: 38,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _mainTab == 0 && _groupTab == 0
+                                    ? (_seedError == null
+                                        ? 'ALPHA Odaları hazırlanıyor…'
+                                        : 'Sabit odalar sunucuda hazırlanamadı.')
+                                    : 'Henüz aktif oda yok.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Color(0xFF17324A), fontWeight: FontWeight.w800),
+                              ),
+                              if (_mainTab == 0 && _groupTab == 0 && _seedError != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  _seedError!,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Color(0xFF64798B), fontSize: 11),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _seeding ? null : _ensureRooms,
+                                  icon: _seeding
+                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.refresh_rounded),
+                                  label: const Text('Sabit odaları yeniden yükle'),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
