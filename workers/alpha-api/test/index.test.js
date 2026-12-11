@@ -339,5 +339,5 @@ test("feed engagement rejects malformed event payloads", async () => {
     method: "POST", headers: { authorization: "Bearer invalid", "content-type": "application/json" },
     body: JSON.stringify({ postId: "../users", eventId: "x", type: "watch", watchSeconds: 5 }),
   }), {});
-  assert.equal(response.status, 401);
+  assert.equal(response.status, 400);
 });
