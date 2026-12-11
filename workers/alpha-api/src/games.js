@@ -172,6 +172,9 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       if (!Number.isSafeInteger(balance) || balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
       const gameUrl = base + "/roomMiniGames/" + encodeURIComponent(roomId);
       const game = await readDocument(base, "roomMiniGames/" + encodeURIComponent(roomId), googleToken);
+      if (game?.fields?.game?.stringValue === "mines" && game.fields.status?.stringValue === "active") {
+        return json({ error: "room_mines_round_active" }, 409, headers);
+      }
       const previousRound = game ? integerField(game.fields, "round") : 0;
       if (!Number.isSafeInteger(previousRound) || previousRound < 0) return json({ error: "invalid_room_game_state" }, 409, headers);
       let randomWord;
@@ -268,6 +271,9 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       if (!game || game.fields?.game?.stringValue !== "mines" ||
           game.fields?.status?.stringValue !== "active") return json({ error: "room_mines_not_active" }, 409, headers);
       if (pathname === "/v1/room-games/mines/reveal") {
+        if (game.fields?.ownerUid?.stringValue !== uid) {
+          return json({ error: "only_round_owner_can_reveal" }, 403, headers);
+        }
         const privateDoc = await readDocument(base, privatePath, googleToken);
         if (!privateDoc || integerField(privateDoc.fields, "round") !== integerField(game.fields, "round")) {
           return json({ error: "room_mines_private_state_missing" }, 409, headers);
