@@ -41,7 +41,7 @@ Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomControlDocumentStream(Strin
   }
 }
 
-class _GiftSoundEffect extends StatefulWidget {
+class _GiftSoundEffect extends ConsumerStatefulWidget {
   const _GiftSoundEffect({
     required this.giftKey,
     required this.giftCreatedAt,
@@ -53,11 +53,10 @@ class _GiftSoundEffect extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_GiftSoundEffect> createState() => _GiftSoundEffectState();
+  ConsumerState<_GiftSoundEffect> createState() => _GiftSoundEffectState();
 }
 
-class _GiftSoundEffectState extends State<_GiftSoundEffect> {
-  late final RoomGiftSoundService _sound = RoomGiftSoundService();
+class _GiftSoundEffectState extends ConsumerState<_GiftSoundEffect> {
 
   @override
   void didUpdateWidget(covariant _GiftSoundEffect oldWidget) {
@@ -67,14 +66,8 @@ class _GiftSoundEffectState extends State<_GiftSoundEffect> {
     if (createdAt == null) return;
     final age = DateTime.now().difference(createdAt);
     if (!age.isNegative && age <= const Duration(seconds: 20)) {
-      _sound.playGiftChime();
+      ref.read(roomGiftSoundServiceProvider).playGiftChime();
     }
-  }
-
-  @override
-  void dispose() {
-    _sound.dispose();
-    super.dispose();
   }
 
   @override
