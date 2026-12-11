@@ -130,18 +130,25 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     "/v1/games/mines/reveal",
     "/v1/games/mines/cashout",
     "/v1/room-games/wheel/spin",
+    "/v1/room-games/mines/start",
+    "/v1/room-games/mines/reveal",
+    "/v1/room-games/mines/cashout",
   ]);
   if (!routes.has(pathname) || request.method !== "POST") return null;
   const auth = await authenticate(request, headers, verifyFirebaseIdToken);
   if (auth.response) return auth.response;
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
-  if (pathname !== "/v1/games/wheel/play" &&
+  const sharedMinesRoute = pathname.startsWith("/v1/room-games/mines/");
+  if (sharedMinesRoute && (typeof body?.roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(body.roomId))) {
+    return json({ error: "invalid_room_id" }, 400, headers);
+  }
+  if (!sharedMinesRoute && pathname !== "/v1/games/wheel/play" &&
       pathname !== "/v1/games/mines/start" &&
       (typeof body?.sessionId !== "string" || !/^[A-Za-z0-9_-]{1,150}$/.test(body.sessionId))) {
     return json({ error: "invalid_session_id" }, 400, headers);
   }
-  if (pathname === "/v1/games/mines/reveal" &&
+  if ((pathname === "/v1/games/mines/reveal" || pathname === "/v1/room-games/mines/reveal") &&
       (!Number.isInteger(body?.index) || body.index < 0 || body.index > 8)) {
     return json({ error: "invalid_cell" }, 400, headers);
   }
@@ -196,6 +203,122 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       ]);
       if (!ok) return json({ error: "room_game_changed_retry" }, 409, headers);
       return json({ roomId, game: "wheel", round, roll, rewardGold, balanceAfter }, 200, headers);
+    }
+
+    if (sharedMinesRoute) {
+      const roomId = body.roomId;
+      const member = await readDocument(base,
+        "rooms/" + encodeURIComponent(roomId) + "/participants/" + encodeURIComponent(uid), googleToken);
+      if (!member) return json({ error: "room_membership_required" }, 403, headers);
+      const gamePath = "roomMiniGames/" + encodeURIComponent(roomId);
+      const gameUrl = base + "/" + gamePath;
+      const game = await readDocument(base, gamePath, googleToken);
+      const privatePath = "roomMiniGamePrivate/" + encodeURIComponent(roomId);
+      const privateUrl = base + "/" + privatePath;
+      const now = new Date().toISOString();
+
+      if (pathname === "/v1/room-games/mines/start") {
+        if (game?.fields?.game?.stringValue === "mines" && game.fields.status?.stringValue === "active") {
+          return json({ error: "room_mines_round_active" }, 409, headers);
+        }
+        const profileUrl = base + "/users/" + encodeURIComponent(uid);
+        const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
+        if (!profile) return json({ error: "profile_not_found" }, 404, headers);
+        const balance = integerField(profile.fields, "goldBalance");
+        if (!Number.isSafeInteger(balance) || balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
+        const previousRound = game ? integerField(game.fields, "round") : 0;
+        if (!Number.isSafeInteger(previousRound) || previousRound < 0) return json({ error: "invalid_room_game_state" }, 409, headers);
+        const round = previousRound + 1;
+        const mines = selectMinePositions();
+        const publicFields = {
+          roomId: { stringValue: roomId }, game: { stringValue: "mines" },
+          round: { integerValue: String(round) }, status: { stringValue: "active" },
+          ownerUid: { stringValue: uid }, revealed: { arrayValue: { values: [] } },
+          safeCount: { integerValue: "0" }, mineHit: { booleanValue: false },
+          updatedAt: { timestampValue: now },
+        };
+        const gameWrite = game
+          ? { update: { name: gameUrl, fields: publicFields }, updateMask: { fieldPaths: Object.keys(publicFields) }, currentDocument: { updateTime: game.updateTime } }
+          : { update: { name: gameUrl, fields: publicFields }, currentDocument: { exists: false } };
+        const privateFields = {
+          roomId: { stringValue: roomId }, round: { integerValue: String(round) },
+          mines: { arrayValue: { values: mines.map((value) => ({ integerValue: String(value) })) } },
+          updatedAt: { timestampValue: now },
+        };
+        const privateDoc = await readDocument(base, privatePath, googleToken);
+        const privateWrite = privateDoc
+          ? { update: { name: privateUrl, fields: privateFields }, updateMask: { fieldPaths: Object.keys(privateFields) }, currentDocument: { updateTime: privateDoc.updateTime } }
+          : { update: { name: privateUrl, fields: privateFields }, currentDocument: { exists: false } };
+        const transactionId = crypto.randomUUID().replaceAll("-", "");
+        const ok = await commitWrites(base, googleToken, [
+          { update: { name: profileUrl, fields: { goldBalance: { integerValue: String(balance - 1) }, updatedAt: { timestampValue: now } } },
+            updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+          gameWrite, privateWrite,
+          { update: { name: base + "/miniGameTransactions/" + transactionId, fields: {
+            uid: { stringValue: uid }, roomId: { stringValue: roomId }, game: { stringValue: "shared_mines" },
+            entryGold: { integerValue: "1" }, rewardGold: { integerValue: "0" },
+            round: { integerValue: String(round) }, status: { stringValue: "started" },
+            createdAt: { timestampValue: now },
+          } }, currentDocument: { exists: false } },
+        ]);
+        if (!ok) return json({ error: "room_game_changed_retry" }, 409, headers);
+        return json({ roomId, game: "mines", round, safeCount: 0, balanceAfter: balance - 1 }, 200, headers);
+      }
+
+      if (!game || game.fields?.game?.stringValue !== "mines" ||
+          game.fields?.status?.stringValue !== "active") return json({ error: "room_mines_not_active" }, 409, headers);
+      if (pathname === "/v1/room-games/mines/reveal") {
+        const privateDoc = await readDocument(base, privatePath, googleToken);
+        if (!privateDoc || integerField(privateDoc.fields, "round") !== integerField(game.fields, "round")) {
+          return json({ error: "room_mines_private_state_missing" }, 409, headers);
+        }
+        const revealed = integerArrayField(game.fields, "revealed");
+        if (revealed.includes(body.index)) return json({ error: "cell_already_opened" }, 409, headers);
+        const mines = integerArrayField(privateDoc.fields, "mines");
+        const mine = mines.includes(body.index);
+        const next = [...revealed, body.index];
+        const safeCount = mine ? revealed.length : next.length;
+        const fields = {
+          revealed: { arrayValue: { values: next.map((value) => ({ integerValue: String(value) })) } },
+          safeCount: { integerValue: String(safeCount) }, mineHit: { booleanValue: mine },
+          updatedAt: { timestampValue: now },
+        };
+        const mask = Object.keys(fields);
+        if (mine) { fields.status = { stringValue: "lost" }; fields.endedAt = { timestampValue: now }; mask.push("status", "endedAt"); }
+        const ok = await commitWrites(base, googleToken, [
+          { update: { name: gameUrl, fields }, updateMask: { fieldPaths: mask }, currentDocument: { updateTime: game.updateTime } },
+        ]);
+        if (!ok) return json({ error: "room_mines_changed_retry" }, 409, headers);
+        return json({ roomId, mine, safeCount, lost: mine }, 200, headers);
+      }
+
+      if (pathname === "/v1/room-games/mines/cashout") {
+        if (game.fields?.ownerUid?.stringValue !== uid) return json({ error: "only_round_owner_can_cashout" }, 403, headers);
+        const safeCount = integerField(game.fields, "safeCount");
+        if (game.fields?.mineHit?.booleanValue === true || safeCount < 1 || safeCount > 7) {
+          return json({ error: "open_safe_cell_first" }, 409, headers);
+        }
+        const profileUrl = base + "/users/" + encodeURIComponent(uid);
+        const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
+        if (!profile) return json({ error: "profile_not_found" }, 404, headers);
+        const balance = integerField(profile.fields, "goldBalance");
+        const rewardGold = minesCashoutReward(safeCount);
+        const balanceAfter = balance + rewardGold;
+        const ok = await commitWrites(base, googleToken, [
+          { update: { name: profileUrl, fields: { goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: now } } },
+            updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+          { update: { name: gameUrl, fields: { status: { stringValue: "cashed_out" }, rewardGold: { integerValue: String(rewardGold) }, endedAt: { timestampValue: now }, updatedAt: { timestampValue: now } } },
+            updateMask: { fieldPaths: ["status", "rewardGold", "endedAt", "updatedAt"] }, currentDocument: { updateTime: game.updateTime } },
+          { update: { name: base + "/miniGameTransactions/" + crypto.randomUUID().replaceAll("-", ""), fields: {
+            uid: { stringValue: uid }, roomId: { stringValue: roomId }, game: { stringValue: "shared_mines" },
+            entryGold: { integerValue: "0" }, rewardGold: { integerValue: String(rewardGold) },
+            safeCount: { integerValue: String(safeCount) }, status: { stringValue: "cashed_out" },
+            createdAt: { timestampValue: now },
+          } }, currentDocument: { exists: false } },
+        ]);
+        if (!ok) return json({ error: "room_mines_changed_retry" }, 409, headers);
+        return json({ roomId, rewardGold, balanceAfter, safeCount }, 200, headers);
+      }
     }
 
     const profileUrl = base + "/users/" + encodeURIComponent(uid);
