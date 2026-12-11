@@ -425,6 +425,8 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                   children: [
                     if (_mainTab == 0 && _groupTab == 0) ...[
+                      const _PremiumDiscoveryBanner(),
+                      const SizedBox(height: 16),
                       _MiniGameStrip(apiClient: AlphaApiClient(
                         auth: const String.fromEnvironment('ALPHA_API_BASE_URL').isEmpty
                             ? null
@@ -477,6 +479,50 @@ class _AlphaHubScreenState extends ConsumerState<AlphaHubScreen> {
   }
 }
 
+class _PremiumDiscoveryBanner extends StatelessWidget {
+  const _PremiumDiscoveryBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 154,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF10283D), Color(0xFF075A79), Color(0xFF087FA6)],
+        ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Color(0xFF4AB9D1).withValues(alpha: .55)),
+        boxShadow: const [BoxShadow(color: Color(0x1C073B57), blurRadius: 22, offset: Offset(0, 10))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(25),
+        child: Stack(children: [
+          Positioned(right: -24, top: -46, child: Container(
+            width: 178, height: 178,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white10, width: 22)),
+          )),
+          Positioned(right: 22, bottom: -22, child: Icon(Icons.graphic_eq_rounded, size: 132, color: Colors.white.withValues(alpha: .10))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 18, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(color: Color(0x2EFFC247), borderRadius: BorderRadius.circular(20), border: Border.all(color: Color(0x8CFFD77A))),
+                child: const Text('ALPHA COMMUNITY', style: TextStyle(color: Color(0xFFFFD77A), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+              ),
+              const Spacer(),
+              const Text('Sesini duyur.\nYeni dünyalara katıl.', style: TextStyle(color: Colors.white, fontSize: 21, height: 1.16, fontWeight: FontWeight.w900, letterSpacing: -.45)),
+              const SizedBox(height: 7),
+              Text('Canlı odalar, arkadaşlar ve ortak eğlence.', style: TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 class _RoomPreviewCard extends StatelessWidget {
   const _RoomPreviewCard({required this.id, required this.data, required this.isTopBoosted, required this.onJoin});
   final String id;
@@ -500,10 +546,10 @@ class _RoomPreviewCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(base, const Color(0xFF057DBD), .35)!, const Color(0xFF087DBD), const Color(0xFF056EAA)],
+          colors: [const Color(0xFF102B43), const Color(0xFF123D58), Color.lerp(base, const Color(0xFF087FA6), .42)!],
         ),
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF65CFF2), width: boosted ? 1.7 : 1),
+        border: Border.all(color: boosted ? const Color(0xFFFFD76A) : const Color(0xFF315B72), width: boosted ? 1.7 : 1),
         boxShadow: [BoxShadow(color: base.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 7))],
       ),
       child: ClipRRect(
