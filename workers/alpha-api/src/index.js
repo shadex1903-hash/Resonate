@@ -3,6 +3,7 @@ import { handleGameRequest } from "./games.js";
 import { handleVampireRequest } from "./vampire.js";
 import { handleSpaceGameRequest } from "./space_game.js";
 import { handleFriendRelationship, handleFriendRequest, handleRoomEconomyRequest } from "./room_economy.js";
+import { handleFeedRequest } from "./feed.js";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
@@ -1356,6 +1357,9 @@ export default {
       const token = await mintLiveKitToken(env, user.uid, roomId, roomDocument.fields || {}, memberDocument.fields || {});
       return json(token, 200, headers);
     }
+
+    const feedResponse = await handleFeedRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
+    if (feedResponse) return feedResponse;
 
     const friendRelationshipResponse = await handleFriendRelationship(request, env, headers, url.pathname, verifyFirebaseIdToken);
     if (friendRelationshipResponse) return friendRelationshipResponse;
