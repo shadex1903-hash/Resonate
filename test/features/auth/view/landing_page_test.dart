@@ -69,7 +69,7 @@ void main() {
       await pumpLanding(tester);
 
       expect(find.text('ALPHA dünyasına hoş geldin'), findsOneWidget);
-      expect(find.textContaining('sohbet'), findsOneWidget);
+      expect(find.textContaining('Join the conversation!'), findsOneWidget);
     });
 
     testWidgets('offer a way to skip ahead', (tester) async {
@@ -86,7 +86,7 @@ void main() {
 
       await tester.drag(find.byType(PageView).first, const Offset(-400, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Keşfet ve yeni sohbetler'), findsOneWidget);
+      expect(find.text('Explore Diverse Conversations'), findsOneWidget);
 
       await tester.drag(find.byType(PageView).first, const Offset(-400, 0));
       await tester.pumpAndSettle();
