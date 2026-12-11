@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
+import worker, { canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
 
@@ -83,6 +83,13 @@ test("speakers can publish microphone but camera requires room and participant p
   assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: false } }), ["microphone"]);
   assert.deepEqual(getAllowedPublishSources(room, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone", "camera"]);
   assert.deepEqual(getAllowedPublishSources({ videoChat: { booleanValue: false } }, { isSpeaker: { booleanValue: true }, cameraAllowed: { booleanValue: true } }), ["microphone"]);
+});
+
+test("camera access cannot be granted while room video chat is disabled", () => {
+  assert.equal(canGrantRoomCameraPermission({ videoChat: { booleanValue: false } }, true), false);
+  assert.equal(canGrantRoomCameraPermission({}, true), false);
+  assert.equal(canGrantRoomCameraPermission({ videoChat: { booleanValue: true } }, true), true);
+  assert.equal(canGrantRoomCameraPermission({ videoChat: { booleanValue: false } }, false), true);
 });
 
 
