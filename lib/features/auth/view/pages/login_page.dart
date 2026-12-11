@@ -75,27 +75,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const AlphaAuthBrand(),
                     Text(
                       l10n.login,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                     ),
                     SizedBox(height: UiSizes.height_40),
                     TextFormField(
+                      style: const TextStyle(color: Colors.white),
                       validator: (value) => value!.isValidEmail()
                           ? null
                           : l10n.enterValidEmailAddress,
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
-                      decoration: InputDecoration(hintText: l10n.email),
+                      decoration: alphaAuthInputDecoration(hintText: l10n.email),
                     ),
                     SizedBox(height: UiSizes.height_10),
                     TextFormField(
+                      style: const TextStyle(color: Colors.white),
                       controller: _passwordController,
                       obscureText: !formState.passwordVisible,
                       validator: (value) =>
                           value!.isEmpty ? l10n.passwordEmpty : null,
                       enableSuggestions: false,
                       autocorrect: false,
-                      decoration: InputDecoration(
+                      decoration: alphaAuthInputDecoration(
                         hintText: l10n.password,
                         suffixIcon: Semantics(
                           label: formState.passwordVisible
@@ -164,7 +166,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(l10n.newToResonate),
+                    Text(l10n.newToResonate, style: TextStyle(color: Colors.white.withValues(alpha: .72))),
                     GestureDetector(
                       onTap: () {
                         _clearAndReset();
