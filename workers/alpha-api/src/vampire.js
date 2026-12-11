@@ -145,7 +145,7 @@ export async function handleVampireRequest(request, env, headers, pathname, veri
       const action = role === "vampire" ? "attack" : role === "doctor" ? "protect" : "inspect";
       const target = await read(gamePath + "/players/" + targetUid, token);
       if (!target || target.fields?.alive?.booleanValue !== true) return reply({ error: "target_not_alive" }, 409, headers);
-      const ok = await write(token, [{ update: { name: actionPath, fields: { actorUid: s(uid), targetUid: s(targetUid), action: s(action), createdAt: { timestampValue: now } } }]);
+      const ok = await write(token, [{ update: { name: actionPath, fields: { actorUid: s(uid), targetUid: s(targetUid), action: s(action), createdAt: { timestampValue: now } } } }]);
       if (!ok) return reply({ error: "action_failed" }, 409, headers);
       const actionsResponse = await fetch(ROOT + "/" + gamePath + "/nightActions?pageSize=30", { headers: { authorization: "Bearer " + token } });
       const playerResponse = await fetch(ROOT + "/" + gamePath + "/players?pageSize=30", { headers: { authorization: "Bearer " + token } });
