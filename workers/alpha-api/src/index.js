@@ -329,8 +329,17 @@ export default {
     const headers = corsHeaders(origin, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "alpha-api", status: "ok", migration: "room-timer-stage" }, 200, headers);
+    if (request.method === "GET" && (url.pathname === "/health" || url.pathname === "/ready")) {
+      const firebaseConfigured = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      const liveKitConfigured = Boolean(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET);
+      const ready = firebaseConfigured && liveKitConfigured;
+      const payload = {
+        service: "alpha-api",
+        status: ready ? "ready" : "degraded",
+        checks: { firebase: firebaseConfigured, livekit: liveKitConfigured },
+      };
+      // /health is a liveness probe; /ready is a dependency readiness probe.
+      return json(payload, url.pathname === "/health" ? 200 : (ready ? 200 : 503), headers);
     }
 
 
