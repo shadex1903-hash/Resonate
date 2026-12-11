@@ -83,8 +83,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               child: TextFormField(
                 controller: _passwordController,
                 obscureText: true,
-                style: TextStyle(fontSize: UiSizes.size_14),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(fontSize: UiSizes.size_14, color: Colors.white),
                 decoration: alphaAuthInputDecoration(hintText: l10n.newPassword, suffixIcon: const Icon(Icons.lock_outline, color: Color(0xFF9EACC0))),
               ),
             ),
@@ -105,6 +104,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
