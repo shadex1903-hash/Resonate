@@ -66,7 +66,7 @@ void main() {
     ]);
     expect(
       discColor(tester, SessionControlKind.raiseHand),
-      scheme(tester).primary,
+      const Color(0xFF16B9F2),
     );
   });
 
