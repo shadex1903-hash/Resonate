@@ -71,7 +71,7 @@ class LandingPage extends ConsumerWidget {
         speed: 1,
         pageBodies: [
           _Page(
-            title: AppLocalizations.of(context)!.welcomeToResonate,
+            title: 'ALPHA dünyasına hoş geldin',
             body: AppLocalizations.of(context)!.joinConversationExploreRooms,
           ),
           _Page(
@@ -80,7 +80,7 @@ class LandingPage extends ConsumerWidget {
           ),
           _Page(
             title: AppLocalizations.of(context)!.yourVoiceMatters,
-            body: AppLocalizations.of(context)!.atResonateEveryVoiceValued,
+            body: 'ALPHA’da her ses değerli.',
           ),
         ],
       ),
