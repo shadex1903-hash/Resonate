@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:resonate/features/auth/view/widgets/alpha_auth_brand.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -58,17 +59,21 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
     final resetState = ref.watch(resetPasswordProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.resetPassword)),
-      body: Center(
+      backgroundColor: const Color(0xFF071326),
+      appBar: AppBar(title: Text(l10n.resetPassword), backgroundColor: const Color(0xFF071326), foregroundColor: Colors.white, elevation: 0),
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
+        child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            const AlphaAuthBrand(compact: true),
             Padding(
               padding: EdgeInsets.all(UiSizes.width_25),
               child: Text(
                 l10n.enterNewPassword,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: UiSizes.size_20),
+                style: TextStyle(fontSize: UiSizes.size_20, color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),
             SizedBox(height: UiSizes.height_10),
@@ -79,10 +84,8 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                 controller: _passwordController,
                 obscureText: true,
                 style: TextStyle(fontSize: UiSizes.size_14),
-                decoration: InputDecoration(
-                  icon: Icon(Icons.lock, size: UiSizes.size_23),
-                  labelText: l10n.newPassword,
-                ),
+                style: const TextStyle(color: Colors.white),
+                decoration: alphaAuthInputDecoration(hintText: l10n.newPassword, suffixIcon: const Icon(Icons.lock_outline, color: Color(0xFF9EACC0))),
               ),
             ),
             SizedBox(height: UiSizes.height_10),
