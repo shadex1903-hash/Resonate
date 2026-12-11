@@ -191,10 +191,13 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> startSharedRoomMines(String roomId) =>
       _post('/v1/room-games/mines/start', {'roomId': roomId});
 
-  Future<Map<String, dynamic>> revealSharedRoomMine({
+  Future<Map<String, dynamic>> voteSharedRoomMine({
     required String roomId,
     required int index,
-  }) => _post('/v1/room-games/mines/reveal', {'roomId': roomId, 'index': index});
+  }) => _post('/v1/room-games/mines/vote', {'roomId': roomId, 'index': index});
+
+  Future<Map<String, dynamic>> resolveSharedRoomMines(String roomId) =>
+      _post('/v1/room-games/mines/resolve', {'roomId': roomId});
 
   Future<Map<String, dynamic>> cashOutSharedRoomMines(String roomId) =>
       _post('/v1/room-games/mines/cashout', {'roomId': roomId});
