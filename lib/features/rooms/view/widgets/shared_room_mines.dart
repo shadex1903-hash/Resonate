@@ -58,7 +58,8 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
         final lastIndex = (data['lastIndex'] as num?)?.toInt();
         final ownerUid = data['ownerUid'] as String?;
         final myUid = ref.read(firebaseAuthProvider).currentUser?.uid;
-        final canCashOut = active && ownerUid != null && ownerUid == myUid && safeCount > 0;
+        final isRoundOwner = ownerUid != null && ownerUid == myUid;
+        final canCashOut = active && isRoundOwner && safeCount > 0;
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -109,7 +110,7 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                 itemBuilder: (context, index) {
                   final opened = revealed.contains(index);
                   return FilledButton(
-                    onPressed: _busy || !active || opened
+                    onPressed: _busy || !active || !isRoundOwner || opened
                       ? null
                       : () => _run((api) => api.revealSharedRoomMine(roomId: widget.roomId, index: index)),
                     style: FilledButton.styleFrom(
@@ -125,6 +126,12 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                   );
                 },
               ),
+              if (active && !isRoundOwner)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Text('Bu turu başlatan oyuncu hücreleri açar; diğer oda üyeleri canlı olarak izler.',
+                    style: TextStyle(color: Color(0xFFB9D2E5), fontSize: 11)),
+                ),
               if (canCashOut) ...[
                 const SizedBox(height: 10),
                 SizedBox(width: double.infinity, child: OutlinedButton.icon(
