@@ -55,6 +55,7 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
         final revealed = (data['revealed'] as List<dynamic>? ?? const [])
             .whereType<num>().map((value) => value.toInt()).toSet();
         final mineHit = data['mineHit'] == true;
+        final lastIndex = (data['lastIndex'] as num?)?.toInt();
         final ownerUid = data['ownerUid'] as String?;
         final myUid = ref.read(firebaseAuthProvider).currentUser?.uid;
         final canCashOut = active && ownerUid != null && ownerUid == myUid && safeCount > 0;
@@ -113,14 +114,14 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                       : () => _run((api) => api.revealSharedRoomMine(roomId: widget.roomId, index: index)),
                     style: FilledButton.styleFrom(
                       backgroundColor: opened
-                        ? (mineHit ? const Color(0xFF8B3444) : const Color(0xFF1C806F))
+                        ? (mineHit && lastIndex == index ? const Color(0xFF8B3444) : const Color(0xFF1C806F))
                         : const Color(0xFF24435D),
                       disabledBackgroundColor: opened
-                        ? (mineHit ? const Color(0xFF8B3444) : const Color(0xFF1C806F))
+                        ? (mineHit && lastIndex == index ? const Color(0xFF8B3444) : const Color(0xFF1C806F))
                         : const Color(0xFF24435D),
                       foregroundColor: Colors.white,
                     ),
-                    child: Icon(opened ? (mineHit ? Icons.close_rounded : Icons.check_rounded) : Icons.question_mark_rounded),
+                    child: Icon(opened ? (mineHit && lastIndex == index ? Icons.close_rounded : Icons.check_rounded) : Icons.question_mark_rounded),
                   );
                 },
               ),
