@@ -199,6 +199,21 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> cashOutGoldMinesGame(String sessionId) =>
       _post('/v1/games/mines/cashout', {'sessionId': sessionId});
 
+  Future<Map<String, dynamic>> joinVampireGame(String roomId) =>
+      _post('/v1/vampire/join', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> startVampireGame(String roomId) =>
+      _post('/v1/vampire/start', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> submitVampireNightAction({required String roomId, required String targetUid}) =>
+      _post('/v1/vampire/night-action', {'roomId': roomId, 'targetUid': targetUid});
+
+  Future<Map<String, dynamic>> submitVampireVote({required String roomId, required String targetUid}) =>
+      _post('/v1/vampire/vote', {'roomId': roomId, 'targetUid': targetUid});
+
+  Future<Map<String, dynamic>> resetVampireGame(String roomId) =>
+      _post('/v1/vampire/reset', {'roomId': roomId});
+
   Future<List<Map<String, dynamic>>> ensureAlphaRooms() async {
     final result = await _post('/v1/rooms/ensure-alpha', const {});
     final rooms = result['rooms'];
