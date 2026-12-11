@@ -161,9 +161,11 @@ class _SpaceGameSheetState extends ConsumerState<_SpaceGameSheet> {
                           Chip(avatar: const Icon(Icons.person, size: 16), label: Text(labels[id] ?? 'Oyuncu'),
                             visualDensity: VisualDensity.compact, backgroundColor: const Color(0xFFE8F1F7)),
                       ]),
-                      if (status == 'waiting')
+                      if (status == 'waiting' && !players.contains(uid))
                         _actionButton('Oyuna katıl', Icons.login_rounded,
                           () => _act(() => _api().joinSpaceGame(widget.roomId))),
+                      if (status == 'waiting' && players.contains(uid))
+                        const Padding(padding: EdgeInsets.only(top: 10), child: Text('Lobiye katıldın. Maçın başlamasını bekle.', style: TextStyle(color: Color(0xFF0A8C84), fontWeight: FontWeight.w700))),
                       if (status == 'waiting')
                         _actionButton('Maçı başlat', Icons.rocket_launch_rounded,
                           () => _act(() => _api().startSpaceGame(widget.roomId))),
