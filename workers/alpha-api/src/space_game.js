@@ -65,7 +65,7 @@ function shuffle(values) {
 }
 const TASKS = ["engine_fuel", "navigation", "shield_calibration", "oxygen_filter", "reactor_alignment", "comms_repair"];
 export async function handleSpaceGameRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
-  const actions = new Set(["join", "start", "role", "task", "sabotage", "report", "meeting", "vote", "state", "reset"]);
+  const actions = new Set(["join", "start", "role", "task", "sabotage", "repair", "kill", "report", "meeting", "vote", "state", "reset"]);
   const match = pathname.match(/^\/v1\/space-game\/(join|start|role|task|sabotage|report|meeting|vote|state|reset)$/);
   if (!match || request.method !== "POST") return null;
   const auth = (request.headers.get("authorization") || "").match(/^Bearer (.+)$/i);
@@ -177,6 +177,29 @@ export async function handleSpaceGameRequest(request, env, headers, pathname, ve
         activeSabotage: s(body.system), sabotageBy: s(uid), sabotageDeadline: { timestampValue: sabotageEnd }, updatedAt: { timestampValue: now },
       } }, updateMask: { fieldPaths: ["activeSabotage", "sabotageBy", "sabotageDeadline", "updatedAt"] }, currentDocument: { updateTime: game.updateTime } }]);
       return response(ok ? { ok: true, sabotage: body.system } : { error: "sabotage_conflict" }, ok ? 200 : 409, headers);
+    }
+    if (action === "kill") {
+      if (role !== "vampire" || getString(game.fields, "phase") !== "tasks") return response({ error: "kill_not_allowed" }, 403, headers);
+      const targetUid = body.targetUid;
+      if (!validId(targetUid) || targetUid === uid || !playerUids.includes(targetUid)) return response({ error: "invalid_target" }, 400, headers);
+      const target = await read(gamePath + "/players/" + targetUid, token);
+      if (!target || target.fields?.alive?.booleanValue !== true) return response({ error: "target_not_alive" }, 409, headers);
+      const victimRole = await read(gamePath + "/privateRoles/" + targetUid, token);
+      if (getString(victimRole?.fields, "role") !== "crew") return response({ error: "cannot_attack_teammate" }, 403, headers);
+      const round = getNumber(game.fields, "round", 1);
+      if (getNumber(game.fields, "lastKillRound", 0) === round) return response({ error: "kill_already_used_this_round" }, 409, headers);
+      const writes = [
+        { update: { name: ROOT + "/" + gamePath + "/players/" + targetUid, fields: { alive: b(false), eliminatedAt: { timestampValue: now } } }, updateMask: { fieldPaths: ["alive", "eliminatedAt"] }, currentDocument: { updateTime: target.updateTime } },
+        { update: { name: ROOT + "/" + gamePath + "/bodies/" + targetUid, fields: { playerUid: s(targetUid), reported: b(false), createdAt: { timestampValue: now } } }, currentDocument: { exists: false } },
+        { update: { name: ROOT + "/" + gamePath, fields: { lastKillRound: n(round), updatedAt: { timestampValue: now } } }, updateMask: { fieldPaths: ["lastKillRound", "updatedAt"] }, currentDocument: { updateTime: game.updateTime } },
+      ];
+      if (!await commit(token, writes)) return response({ error: "kill_conflict" }, 409, headers);
+      return response({ ok: true, message: "target_eliminated" }, 200, headers);
+    }
+    if (action === "repair") {
+      if (role !== "crew" || !getString(game.fields, "activeSabotage")) return response({ error: "no_repairable_sabotage" }, 409, headers);
+      const ok = await commit(token, [{ update: { name: ROOT + "/" + gamePath, fields: { activeSabotage: s(""), sabotageBy: s(""), updatedAt: { timestampValue: now } } }, updateMask: { fieldPaths: ["activeSabotage", "sabotageBy", "updatedAt"] }, currentDocument: { updateTime: game.updateTime } }]);
+      return response(ok ? { ok: true, message: "sabotage_repaired" } : { error: "repair_conflict" }, ok ? 200 : 409, headers);
     }
     if (action === "report" || action === "meeting") {
       const targetUid = body.targetUid || "";
