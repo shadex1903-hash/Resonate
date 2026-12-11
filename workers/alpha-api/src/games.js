@@ -18,6 +18,26 @@ function integerArrayField(fields, name) {
   return values.map((value) => Number(value.integerValue ?? value.doubleValue)).filter(Number.isInteger);
 }
 
+function stringArrayField(fields, name) {
+  return (fields?.[name]?.arrayValue?.values || [])
+    .map((value) => value.stringValue).filter((value) => typeof value === "string");
+}
+
+export function chooseMineVoteWinner(voteCounts, randomValue = 0) {
+  if (!Array.isArray(voteCounts) || voteCounts.length !== 9 ||
+      voteCounts.some((count) => !Number.isSafeInteger(count) || count < 0)) {
+    throw new TypeError("nine_nonnegative_vote_counts_required");
+  }
+  const highest = Math.max(...voteCounts);
+  const candidates = voteCounts.map((count, index) => count === highest ? index : -1).filter((index) => index >= 0);
+  if (highest === 0) {
+    if (!Number.isSafeInteger(randomValue) || randomValue < 0) throw new TypeError("valid_random_value_required");
+    return randomValue % 9;
+  }
+  if (!Number.isSafeInteger(randomValue) || randomValue < 0) throw new TypeError("valid_random_value_required");
+  return candidates[randomValue % candidates.length];
+}
+
 export function wheelRewardForRoll(roll) {
   if (!Number.isInteger(roll) || roll < 0 || roll > 99) throw new RangeError("roll_must_be_0_to_99");
   if (roll < 35) return 0;
@@ -132,6 +152,8 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     "/v1/room-games/wheel/spin",
     "/v1/room-games/mines/start",
     "/v1/room-games/mines/reveal",
+    "/v1/room-games/mines/vote",
+    "/v1/room-games/mines/resolve",
     "/v1/room-games/mines/cashout",
   ]);
   if (!routes.has(pathname) || request.method !== "POST") return null;
@@ -148,7 +170,8 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       (typeof body?.sessionId !== "string" || !/^[A-Za-z0-9_-]{1,150}$/.test(body.sessionId))) {
     return json({ error: "invalid_session_id" }, 400, headers);
   }
-  if ((pathname === "/v1/games/mines/reveal" || pathname === "/v1/room-games/mines/reveal") &&
+  if ((pathname === "/v1/games/mines/reveal" || pathname === "/v1/room-games/mines/reveal" ||
+       pathname === "/v1/room-games/mines/vote") &&
       (!Number.isInteger(body?.index) || body.index < 0 || body.index > 8)) {
     return json({ error: "invalid_cell" }, 400, headers);
   }
@@ -238,6 +261,9 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
           round: { integerValue: String(round) }, status: { stringValue: "active" },
           ownerUid: { stringValue: uid }, revealed: { arrayValue: { values: [] } },
           safeCount: { integerValue: "0" }, mineHit: { booleanValue: false },
+          voteCounts: { arrayValue: { values: Array.from({ length: 9 }, () => ({ integerValue: "0" })) } },
+          voterUids: { arrayValue: { values: [] } },
+          votingEndsAt: { timestampValue: new Date(Date.now() + 5000).toISOString() },
           updatedAt: { timestampValue: now },
         };
         const gameWrite = game
@@ -270,6 +296,62 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
 
       if (!game || game.fields?.game?.stringValue !== "mines" ||
           game.fields?.status?.stringValue !== "active") return json({ error: "room_mines_not_active" }, 409, headers);
+      if (pathname === "/v1/room-games/mines/vote") {
+        const endsAt = Date.parse(game.fields?.votingEndsAt?.timestampValue || "");
+        if (!Number.isFinite(endsAt) || Date.now() >= endsAt) return json({ error: "voting_closed" }, 409, headers);
+        const voters = stringArrayField(game.fields, "voterUids");
+        if (voters.includes(uid)) return json({ error: "already_voted" }, 409, headers);
+        const counts = integerArrayField(game.fields, "voteCounts");
+        if (counts.length !== 9) return json({ error: "invalid_vote_state" }, 409, headers);
+        counts[body.index] += 1;
+        voters.push(uid);
+        const ok = await commitWrites(base, googleToken, [{
+          update: { name: gameUrl, fields: {
+            voteCounts: { arrayValue: { values: counts.map((value) => ({ integerValue: String(value) })) } },
+            voterUids: { arrayValue: { values: voters.map((value) => ({ stringValue: value })) } },
+            updatedAt: { timestampValue: now },
+          } },
+          updateMask: { fieldPaths: ["voteCounts", "voterUids", "updatedAt"] },
+          currentDocument: { updateTime: game.updateTime },
+        }]);
+        if (!ok) return json({ error: "vote_changed_retry" }, 409, headers);
+        return json({ roomId, accepted: true, voteCounts: counts }, 200, headers);
+      }
+
+      if (pathname === "/v1/room-games/mines/resolve") {
+        const endsAt = Date.parse(game.fields?.votingEndsAt?.timestampValue || "");
+        if (!Number.isFinite(endsAt) || Date.now() < endsAt) return json({ error: "voting_still_open" }, 409, headers);
+        const counts = integerArrayField(game.fields, "voteCounts");
+        if (counts.length !== 9) return json({ error: "invalid_vote_state" }, 409, headers);
+        const randomWord = crypto.getRandomValues(new Uint32Array(1))[0];
+        const index = chooseMineVoteWinner(counts, randomWord);
+        const privateDoc = await readDocument(base, privatePath, googleToken);
+        if (!privateDoc || integerField(privateDoc.fields, "round") !== integerField(game.fields, "round")) {
+          return json({ error: "room_mines_private_state_missing" }, 409, headers);
+        }
+        const revealed = integerArrayField(game.fields, "revealed");
+        if (revealed.includes(index)) return json({ error: "cell_already_opened" }, 409, headers);
+        const mines = integerArrayField(privateDoc.fields, "mines");
+        const mine = mines.includes(index);
+        const next = [...revealed, index];
+        const safeCount = mine ? revealed.length : next.length;
+        const fields = {
+          revealed: { arrayValue: { values: next.map((value) => ({ integerValue: String(value) })) } },
+          safeCount: { integerValue: String(safeCount) }, mineHit: { booleanValue: mine },
+          lastIndex: { integerValue: String(index) }, lastVoteCounts: { arrayValue: { values: counts.map((value) => ({ integerValue: String(value) })) } },
+          updatedAt: { timestampValue: now },
+        };
+        const mask = Object.keys(fields);
+        if (mine) { fields.status = { stringValue: "lost" }; fields.endedAt = { timestampValue: now }; mask.push("status", "endedAt"); }
+        else if (safeCount === 7) { fields.status = { stringValue: "won" }; fields.endedAt = { timestampValue: now }; mask.push("status", "endedAt"); }
+        const ok = await commitWrites(base, googleToken, [{
+          update: { name: gameUrl, fields }, updateMask: { fieldPaths: mask },
+          currentDocument: { updateTime: game.updateTime },
+        }]);
+        if (!ok) return json({ error: "room_mines_changed_retry" }, 409, headers);
+        return json({ roomId, index, mine, safeCount, lost: mine, voteCounts: counts }, 200, headers);
+      }
+
       if (pathname === "/v1/room-games/mines/reveal") {
         if (game.fields?.ownerUid?.stringValue !== uid) {
           return json({ error: "only_round_owner_can_reveal" }, 403, headers);
