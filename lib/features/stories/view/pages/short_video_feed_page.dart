@@ -12,9 +12,9 @@ import 'package:resonate/features/profile/view/pages/profile_page.dart';
 import 'package:resonate/shared/model/resonate_user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const _navy = Color(0xFF087DBD);
+const _navy = Color(0xFF071326);
 const _gold = Color(0xFFFFC24A);
-const _cyan = Color(0xFF16B9F2);
+const _cyan = Color(0xFF6CEBFF);
 
 class ShortVideoFeedPage extends ConsumerStatefulWidget {
   const ShortVideoFeedPage({super.key});
@@ -457,7 +457,7 @@ class _StoryBubble extends StatelessWidget {
     child: SizedBox(width: 76, child: Column(children: [
       Container(
         width: 64, height: 64, padding: const EdgeInsets.all(2.5),
-        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF079FE8), const Color(0xFFFF35B8), _gold])),
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: isOwn ? [_cyan, _gold] : [const Color(0xFF6CEBFF), const Color(0xFFFF35B8), _gold])),
         child: Container(
           padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: _navy, shape: BoxShape.circle),
           child: ClipOval(child: imageUrl != null && imageUrl!.isNotEmpty
