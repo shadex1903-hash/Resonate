@@ -960,7 +960,7 @@ export default {
       try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
       const { roomId, capacity } = body || {};
       if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId) ||
-          !Number.isInteger(capacity) || capacity < 2 || capacity > 12) {
+          !Number.isInteger(capacity) || capacity < 1 || capacity > 12) {
         return json({ error: "invalid_room_capacity" }, 400, headers);
       }
       try {
