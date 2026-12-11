@@ -235,6 +235,12 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> sabotageSpaceSystem({required String roomId, required String system}) =>
       _post('/v1/space-game/sabotage', {'roomId': roomId, 'system': system});
 
+  Future<Map<String, dynamic>> repairSpaceSabotage(String roomId) =>
+      _post('/v1/space-game/repair', {'roomId': roomId});
+
+  Future<Map<String, dynamic>> eliminateSpacePlayer({required String roomId, required String targetUid}) =>
+      _post('/v1/space-game/kill', {'roomId': roomId, 'targetUid': targetUid});
+
   Future<Map<String, dynamic>> reportSpaceBody({required String roomId, required String targetUid}) =>
       _post('/v1/space-game/report', {'roomId': roomId, 'targetUid': targetUid});
 
