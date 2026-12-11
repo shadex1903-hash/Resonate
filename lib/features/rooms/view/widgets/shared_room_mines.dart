@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,31 @@ class SharedRoomMines extends ConsumerStatefulWidget {
 class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
   bool _busy = false;
   String? _message;
+  Timer? _resolveTimer;
+  DateTime? _scheduledDeadline;
+
+  void _scheduleResolution(bool active, DateTime? deadline) {
+    if (!active || deadline == null) {
+      _resolveTimer?.cancel();
+      _resolveTimer = null;
+      _scheduledDeadline = null;
+      return;
+    }
+    if (_scheduledDeadline == deadline) return;
+    _resolveTimer?.cancel();
+    _scheduledDeadline = deadline;
+    final delay = deadline.difference(DateTime.now());
+    _resolveTimer = Timer(delay.isNegative ? Duration.zero : delay, () {
+      if (!mounted) return;
+      _run((api) => api.resolveSharedRoomMines(widget.roomId));
+    });
+  }
+
+  @override
+  void dispose() {
+    _resolveTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _run(Future<Map<String, dynamic>> Function(AlphaApiClient api) action) async {
     if (_busy) return;
@@ -28,9 +55,12 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
       if (result['rewardGold'] != null) {
         setState(() => _message = '+${result['rewardGold']} Altın kazandın.');
       } else if (result['mine'] == true) {
-        setState(() => _message = 'Mayına bastın! Bu turun oyunu sona erdi.');
+        setState(() => _message = 'Mayın bulundu! Oda turu sona erdi.');
       } else if (result['safeCount'] != null) {
-        setState(() => _message = 'Güvenli hücre: ${result['safeCount']}');
+        final randomPick = result['noVotes'] == true;
+        setState(() => _message = randomPick
+            ? 'Oy kullanılmadı; sistem rastgele bir kutu açtı.'
+            : 'En çok oy alan kutu açıldı. Güvenli hücre: ${result['safeCount']}');
       } else {
         setState(() => _message = 'Oda mayın turu başlatıldı.');
       }
@@ -59,6 +89,13 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
         final ownerUid = data['ownerUid'] as String?;
         final myUid = ref.read(firebaseAuthProvider).currentUser?.uid;
         final isRoundOwner = ownerUid != null && ownerUid == myUid;
+        final rawDeadline = data['votingEndsAt'];
+        final voteDeadline = rawDeadline is Timestamp ? rawDeadline.toDate() : null;
+        _scheduleResolution(active, voteDeadline);
+        final votingOpen = active && voteDeadline != null && DateTime.now().isBefore(voteDeadline);
+        final voteCounts = (data['voteCounts'] as List<dynamic>? ?? const [])
+            .whereType<num>().map((value) => value.toInt()).toList();
+        final hasVoted = (data['voterUids'] as List<dynamic>? ?? const []).contains(myUid);
         final canCashOut = active && isRoundOwner && safeCount > 0;
         return Container(
           padding: const EdgeInsets.all(14),
@@ -85,7 +122,7 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                 Text(
                   !isMines || (!active && !lost)
                     ? 'Herkes aynı 3×3 tahtada oynar · Başlatma 1 Altın'
-                    : 'Tur #$round · Güvenli hücre: $safeCount · 2 mayın',
+                    : 'Tur #$round · Güvenli hücre: $safeCount · Herkes 5 sn oy verir',
                   style: const TextStyle(color: Color(0xFFB9D2E5), fontSize: 11),
                 ),
               ])),
@@ -109,10 +146,11 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                 ),
                 itemBuilder: (context, index) {
                   final opened = revealed.contains(index);
+                  final votes = index < voteCounts.length ? voteCounts[index] : 0;
                   return FilledButton(
-                    onPressed: _busy || !active || !isRoundOwner || opened
+                    onPressed: _busy || !active || !votingOpen || hasVoted || opened
                       ? null
-                      : () => _run((api) => api.revealSharedRoomMine(roomId: widget.roomId, index: index)),
+                      : () => _run((api) => api.voteSharedRoomMine(roomId: widget.roomId, index: index)),
                     style: FilledButton.styleFrom(
                       backgroundColor: opened
                         ? (mineHit && lastIndex == index ? const Color(0xFF8B3444) : const Color(0xFF1C806F))
@@ -122,15 +160,27 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
                         : const Color(0xFF24435D),
                       foregroundColor: Colors.white,
                     ),
-                    child: Icon(opened ? (mineHit && lastIndex == index ? Icons.close_rounded : Icons.check_rounded) : Icons.question_mark_rounded),
+                    child: opened
+                      ? Icon(mineHit && lastIndex == index ? Icons.close_rounded : Icons.check_rounded)
+                      : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          const Icon(Icons.how_to_vote_rounded, size: 18),
+                          const SizedBox(height: 2),
+                          Text('$votes oy', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                        ]),
                   );
                 },
               ),
-              if (active && !isRoundOwner)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text('Bu turu başlatan oyuncu hücreleri açar; diğer oda üyeleri canlı olarak izler.',
-                    style: TextStyle(color: Color(0xFFB9D2E5), fontSize: 11)),
+              if (active)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    hasVoted
+                      ? 'Oyunuz kaydedildi. Süre bitince en çok oy alan kutu açılacak.'
+                      : votingOpen
+                        ? 'Bir kutuya dokunarak oy ver. Her katılımcının bir oy hakkı var.'
+                        : 'Oy süresi doldu. Kutu otomatik açılıyor…',
+                    style: const TextStyle(color: Color(0xFFB9D2E5), fontSize: 11),
+                  ),
                 ),
               if (canCashOut) ...[
                 const SizedBox(height: 10),
