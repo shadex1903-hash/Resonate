@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { getAllowedPublishSources } from "../src/index.js";
-import { wheelRewardForRoll, minesCashoutReward, selectMinePositions } from "../src/games.js";
+import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
 
 test("health endpoint reports migration foundation without requiring secrets", async () => {
@@ -159,6 +159,8 @@ for (const [path, body] of [
   ["/v1/room-games/wheel/spin", { roomId: "alpha_public_1" }],
   ["/v1/room-games/mines/start", { roomId: "alpha_public_1" }],
   ["/v1/room-games/mines/reveal", { roomId: "alpha_public_1", index: 0 }],
+  ["/v1/room-games/mines/vote", { roomId: "alpha_public_1", index: 0 }],
+  ["/v1/room-games/mines/resolve", { roomId: "alpha_public_1" }],
   ["/v1/room-games/mines/cashout", { roomId: "alpha_public_1" }],
   ["/v1/games/wheel/play", {}],
   ["/v1/games/mines/start", {}],
@@ -186,6 +188,21 @@ test("mine positions are two distinct valid cells and are not client supplied", 
   assert.deepEqual(selectMinePositions(new Uint8Array([2, 2, 5, 8, 1, 3, 4, 6, 7])).sort(), [2, 5]);
   assert.throws(() => wheelRewardForRoll(100), RangeError);
 });
+
+test("shared mines opens the cell with the most participant votes", () => {
+  assert.equal(chooseMineVoteWinner([0, 1, 4, 0, 2, 0, 0, 0, 0], 3), 2);
+});
+
+test("shared mines breaks a voting tie randomly among the tied cells only", () => {
+  assert.equal(chooseMineVoteWinner([0, 2, 0, 2, 0, 0, 0, 0, 0], 0), 1);
+  assert.equal(chooseMineVoteWinner([0, 2, 0, 2, 0, 0, 0, 0, 0], 1), 3);
+});
+
+test("shared mines chooses a random cell when nobody voted", () => {
+  assert.equal(chooseMineVoteWinner(Array(9).fill(0), 7), 7);
+  assert.throws(() => chooseMineVoteWinner([0, 1], 0), TypeError);
+});
+
 
 for (const [path, body] of [
   ["/v1/users/daily-action", { action: "micEntries", roomId: "alpha_public_1" }],
