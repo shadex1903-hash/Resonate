@@ -129,6 +129,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     "/v1/games/mines/start",
     "/v1/games/mines/reveal",
     "/v1/games/mines/cashout",
+    "/v1/room-games/wheel/spin",
   ]);
   if (!routes.has(pathname) || request.method !== "POST") return null;
   const auth = await authenticate(request, headers, verifyFirebaseIdToken);
@@ -149,6 +150,54 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     const googleToken = await getGoogleToken(env);
     const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
     const uid = auth.user.uid;
+    if (pathname === "/v1/room-games/wheel/spin") {
+      const roomId = body?.roomId;
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) {
+        return json({ error: "invalid_room_id" }, 400, headers);
+      }
+      const roomMember = await readDocument(base,
+        "rooms/" + encodeURIComponent(roomId) + "/participants/" + encodeURIComponent(uid), googleToken);
+      if (!roomMember) return json({ error: "room_membership_required" }, 403, headers);
+      const profileUrl = base + "/users/" + encodeURIComponent(uid);
+      const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
+      if (!profile) return json({ error: "profile_not_found" }, 404, headers);
+      const balance = integerField(profile.fields, "goldBalance");
+      if (!Number.isSafeInteger(balance) || balance < 1) return json({ error: "insufficient_gold", required: 1 }, 409, headers);
+      const gameUrl = base + "/roomMiniGames/" + encodeURIComponent(roomId);
+      const game = await readDocument(base, "roomMiniGames/" + encodeURIComponent(roomId), googleToken);
+      const previousRound = game ? integerField(game.fields, "round") : 0;
+      if (!Number.isSafeInteger(previousRound) || previousRound < 0) return json({ error: "invalid_room_game_state" }, 409, headers);
+      let randomWord;
+      do { randomWord = crypto.getRandomValues(new Uint32Array(1))[0]; } while (randomWord >= 4294967200);
+      const roll = randomWord % 100;
+      const rewardGold = wheelRewardForRoll(roll);
+      const balanceAfter = balance - 1 + rewardGold;
+      const round = previousRound + 1;
+      const now = new Date().toISOString();
+      const gameFields = {
+        roomId: { stringValue: roomId }, game: { stringValue: "wheel" },
+        round: { integerValue: String(round) }, roll: { integerValue: String(roll) },
+        rewardGold: { integerValue: String(rewardGold) }, lastPlayerUid: { stringValue: uid },
+        updatedAt: { timestampValue: now },
+      };
+      const gameWrite = game
+        ? { update: { name: gameUrl, fields: gameFields }, updateMask: { fieldPaths: Object.keys(gameFields) }, currentDocument: { updateTime: game.updateTime } }
+        : { update: { name: gameUrl, fields: gameFields }, currentDocument: { exists: false } };
+      const transactionId = crypto.randomUUID().replaceAll("-", "");
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: profileUrl, fields: { goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: now } } },
+          updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+        gameWrite,
+        { update: { name: base + "/miniGameTransactions/" + transactionId, fields: {
+          uid: { stringValue: uid }, roomId: { stringValue: roomId }, game: { stringValue: "shared_wheel" },
+          entryGold: { integerValue: "1" }, rewardGold: { integerValue: String(rewardGold) },
+          round: { integerValue: String(round) }, createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+      ]);
+      if (!ok) return json({ error: "room_game_changed_retry" }, 409, headers);
+      return json({ roomId, game: "wheel", round, roll, rewardGold, balanceAfter }, 200, headers);
+    }
+
     const profileUrl = base + "/users/" + encodeURIComponent(uid);
     const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
     if (!profile) return json({ error: "profile_not_found" }, 404, headers);
