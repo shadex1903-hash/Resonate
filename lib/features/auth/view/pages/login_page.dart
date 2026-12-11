@@ -56,7 +56,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       onPopInvokedWithResult: (didPop, result) => _clearAndReset(),
       child: Scaffold(
         backgroundColor: const Color(0xFF071326),
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(backgroundColor: const Color(0xFF071326), elevation: 0, foregroundColor: Colors.white),
         body: Container(
           decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
@@ -65,11 +65,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             vertical: UiSizes.height_20,
           ),
           width: double.maxFinite,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 Column(
                   children: [
                     const AlphaAuthBrand(),
@@ -163,6 +164,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ),
                   ],
                 ),
+                SizedBox(height: UiSizes.height_40),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -182,7 +184,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ),
                   ],
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
