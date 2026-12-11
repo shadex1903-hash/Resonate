@@ -1,5 +1,6 @@
 import 'package:circular_countdown_timer/circular_countdown_timer.dart';
 import 'package:flutter/material.dart';
+import 'package:resonate/features/auth/view/widgets/alpha_auth_brand.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_otp_text_field/flutter_otp_text_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,8 +61,10 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
     final email = auth.value?.userOrNull?.email ?? '';
 
     return Scaffold(
-      appBar: AppBar(),
+      backgroundColor: const Color(0xFF071326),
+      appBar: AppBar(backgroundColor: const Color(0xFF071326), foregroundColor: Colors.white, elevation: 0),
       body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1C38), Color(0xFF071326), Color(0xFF050A17)])),
         padding: EdgeInsets.symmetric(
           horizontal: UiSizes.width_20,
           vertical: UiSizes.height_20,
@@ -70,6 +73,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
         child: Form(
           child: Column(
             children: [
+              const AlphaAuthBrand(compact: true),
               SizedBox(height: UiSizes.height_10),
               MergeSemantics(
                 child: Column(
@@ -78,7 +82,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.enterVerificationCode,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                     ),
                     SizedBox(height: UiSizes.height_20),
@@ -88,7 +92,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage> {
                         text: TextSpan(
                           style: TextStyle(
                             fontFamily: 'Poppins',
-                            color: Theme.of(context).colorScheme.onSurface,
+                            color: Colors.white.withValues(alpha: .75),
                           ),
                           children: [
                             TextSpan(text: l10n.verificationCodeSent),
