@@ -157,6 +157,9 @@ test("room leave endpoint requires Firebase authentication", async () => {
 
 for (const [path, body] of [
   ["/v1/room-games/wheel/spin", { roomId: "alpha_public_1" }],
+  ["/v1/room-games/mines/start", { roomId: "alpha_public_1" }],
+  ["/v1/room-games/mines/reveal", { roomId: "alpha_public_1", index: 0 }],
+  ["/v1/room-games/mines/cashout", { roomId: "alpha_public_1" }],
   ["/v1/games/wheel/play", {}],
   ["/v1/games/mines/start", {}],
   ["/v1/games/mines/reveal", { sessionId: "game_1", index: 0 }],
