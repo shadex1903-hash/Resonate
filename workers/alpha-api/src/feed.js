@@ -24,7 +24,6 @@ export async function handleFeedRequest(request, env, headers, pathname, verifyF
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
 
-  const uid = "";
   const postId = typeof body?.postId === "string" ? body.postId.trim() : "";
   const eventId = typeof body?.eventId === "string" ? body.eventId.trim() : "";
   const type = body?.type;
