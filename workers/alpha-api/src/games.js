@@ -281,6 +281,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
         const fields = {
           revealed: { arrayValue: { values: next.map((value) => ({ integerValue: String(value) })) } },
           safeCount: { integerValue: String(safeCount) }, mineHit: { booleanValue: mine },
+          lastIndex: { integerValue: String(body.index) },
           updatedAt: { timestampValue: now },
         };
         const mask = Object.keys(fields);
