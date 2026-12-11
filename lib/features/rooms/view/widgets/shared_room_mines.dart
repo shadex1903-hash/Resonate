@@ -61,6 +61,8 @@ class _SharedRoomMinesState extends ConsumerState<SharedRoomMines> {
         setState(() => _message = randomPick
             ? 'Oy kullanılmadı; sistem rastgele bir kutu açtı.'
             : 'En çok oy alan kutu açıldı. Güvenli hücre: ${result['safeCount']}');
+      } else if (result['accepted'] == true) {
+        setState(() => _message = 'Oyun kaydedildi. Oylama bitince kutu açılacak.');
       } else {
         setState(() => _message = 'Oda mayın turu başlatıldı.');
       }
