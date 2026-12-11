@@ -307,6 +307,8 @@ class _RoomPageState extends ConsumerState<RoomPage> {
               children: [
                 SharedRoomWheel(roomId: room.id),
                 SizedBox(height: UiSizes.height_10),
+                SharedRoomMines(roomId: room.id),
+                SizedBox(height: UiSizes.height_10),
                 SpaceGameEntry(roomId: room.id, roomName: room.name),
               ],
             ),
