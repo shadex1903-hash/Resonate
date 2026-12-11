@@ -3,6 +3,14 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// One shared player avoids creating an audio engine for every room seat.
+final roomGiftSoundServiceProvider = Provider<RoomGiftSoundService>((ref) {
+  final service = RoomGiftSoundService();
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 /// Plays the short local sound used when a voice gift arrives.
 class RoomGiftSoundService {
