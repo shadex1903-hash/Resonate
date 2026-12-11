@@ -131,6 +131,7 @@ class FirebasePurchaseService {
         continue;
       }
 
+      var serverVerified = false;
       try {
         final token = purchase.verificationData.serverVerificationData;
         if (token.isEmpty) throw StateError('Google Play satın alma doğrulama anahtarı boş.');
@@ -148,6 +149,7 @@ class FirebasePurchaseService {
         } else {
           throw StateError('Tanınmayan satın alma ürünü: ' + purchase.productID);
         }
+        serverVerified = true;
         _outcomes.add(PurchaseOutcome(
           productId: purchase.productID,
           success: true,
@@ -159,9 +161,20 @@ class FirebasePurchaseService {
           success: false,
           message: error.toString(),
         ));
-      } finally {
-        if (purchase.pendingCompletePurchase) {
+      }
+
+      // Never acknowledge a successful Play transaction until the server has
+      // verified and credited it. Keeping it pending allows retry/restore after
+      // a temporary network or backend failure; server receipt IDs are idempotent.
+      if (serverVerified && purchase.pendingCompletePurchase) {
+        try {
           await _billing.completePurchase(purchase);
+        } catch (error) {
+          _outcomes.add(PurchaseOutcome(
+            productId: purchase.productID,
+            success: true,
+            message: 'Ödeme doğrulandı; mağaza onayı tekrar denenecek: $error',
+          ));
         }
       }
     }
