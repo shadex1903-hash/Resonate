@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:resonate/core/providers/firebase_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
@@ -18,6 +19,7 @@ import 'package:resonate/shared/widgets/session_stage.dart';
 import 'package:resonate/shared/widgets/session_header.dart';
 import 'package:resonate/features/miniplayer/data/session_presented.dart';
 import 'package:resonate/features/rooms/data/room_launcher.dart';
+import 'package:resonate/features/rooms/data/alpha_api_client.dart';
 import 'package:resonate/features/rooms/data/repositories/rooms_repository.dart';
 import 'package:resonate/features/rooms/data/room_session.dart';
 import 'package:resonate/features/rooms/data/services/room_gift_sound_service.dart';
