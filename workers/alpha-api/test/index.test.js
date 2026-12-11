@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { getAllowedPublishSources, isValidPrivateRoomCapacity } from "../src/index.js";
+import worker, { getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
+
+test("private room creation accepts every capacity from one through twelve", () => {
+  for (let capacity = 1; capacity <= 12; capacity++) {
+    assert.equal(isValidRoomCreationCapacity("private", capacity), true);
+  }
+});
+
+test("standard room creation keeps its supported capacities", () => {
+  for (const capacity of [3, 4, 100]) {
+    assert.equal(isValidRoomCreationCapacity("standard", capacity), true);
+  }
+  for (const capacity of [1, 2, 5, 12]) {
+    assert.equal(isValidRoomCreationCapacity("standard", capacity), false);
+  }
+});
 
 test("private room capacity accepts every integer from one through twelve", () => {
   for (let capacity = 1; capacity <= 12; capacity++) {
