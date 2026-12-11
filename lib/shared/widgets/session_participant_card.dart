@@ -389,6 +389,17 @@ class _Card extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondary,
         borderRadius: BorderRadius.circular(UiSizes.width_16),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF071326).withValues(alpha: 0.07),
+            blurRadius: UiSizes.width_14,
+            offset: Offset(0, UiSizes.height_5),
+          ),
+        ],
       ),
       child: child,
     );
