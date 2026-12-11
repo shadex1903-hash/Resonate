@@ -573,6 +573,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Hidden mine positions are server-only; clients can never inspect the board seed.
+    match /roomMiniGamePrivate/{roomId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
