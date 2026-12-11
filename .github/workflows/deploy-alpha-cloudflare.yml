@@ -2,6 +2,9 @@ name: Deploy ALPHA Cloudflare API
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - alpha/cloudflare-migration
 
 permissions:
   contents: read
