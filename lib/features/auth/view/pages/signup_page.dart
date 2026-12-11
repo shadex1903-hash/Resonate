@@ -71,8 +71,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           width: double.maxFinite,
           child: Form(
             key: _formKey,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Column(
                   children: [
@@ -266,6 +267,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                   ],
                 ),
               ],
+            ),
             ),
           ),
         ),
