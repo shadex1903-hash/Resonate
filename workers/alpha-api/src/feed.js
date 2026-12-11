@@ -21,12 +21,10 @@ async function readDoc(base, path, token) {
 
 export async function handleFeedRequest(request, env, headers, pathname, verifyFirebaseIdToken) {
   if (pathname !== "/v1/feed/engagement" || request.method !== "POST") return null;
-  const auth = await authenticate(request, headers, verifyFirebaseIdToken);
-  if (auth.response) return auth.response;
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400, headers); }
 
-  const uid = auth.user.uid;
+  const uid = "";
   const postId = typeof body?.postId === "string" ? body.postId.trim() : "";
   const eventId = typeof body?.eventId === "string" ? body.eventId.trim() : "";
   const type = body?.type;
@@ -40,6 +38,10 @@ export async function handleFeedRequest(request, env, headers, pathname, verifyF
     return json({ error: "invalid_watch_seconds" }, 400, headers);
   }
   if (type !== "watch" && seconds !== 0) return json({ error: "unexpected_watch_seconds" }, 400, headers);
+
+  const auth = await authenticate(request, headers, verifyFirebaseIdToken);
+  if (auth.response) return auth.response;
+  const uid = auth.user.uid;
 
   try {
     const googleToken = await getGoogleToken(env);
