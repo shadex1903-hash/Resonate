@@ -1,5 +1,6 @@
 const PROJECT_ID = "alpha-86532";
 import { handleGameRequest } from "./games.js";
+import { handleVampireRequest } from "./vampire.js";
 import { handleFriendRelationship, handleFriendRequest, handleRoomEconomyRequest } from "./room_economy.js";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -1338,6 +1339,9 @@ export default {
 
     const economyResponse = await handleRoomEconomyRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
     if (economyResponse) return economyResponse;
+
+    const vampireResponse = await handleVampireRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
+    if (vampireResponse) return vampireResponse;
 
     const gameResponse = await handleGameRequest(request, env, headers, url.pathname, verifyFirebaseIdToken);
     if (gameResponse) return gameResponse;
