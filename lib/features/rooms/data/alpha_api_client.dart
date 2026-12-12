@@ -188,6 +188,12 @@ class AlphaApiClient {
   Future<Map<String, dynamic>> spinSharedRoomWheel(String roomId) =>
       _post('/v1/room-games/wheel/spin', {'roomId': roomId});
 
+  Future<Map<String, dynamic>> placeSharedRoomWheelBet({
+    required String roomId, required String color, required int chip,
+  }) => _post('/v1/room-games/wheel/bet', {
+    'roomId': roomId, 'color': color, 'chip': chip,
+  });
+
   Future<Map<String, dynamic>> startSharedRoomMines(String roomId) =>
       _post('/v1/room-games/mines/start', {'roomId': roomId});
 
