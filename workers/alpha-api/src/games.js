@@ -210,6 +210,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     "/v1/games/mines/reveal",
     "/v1/games/mines/cashout",
     "/v1/room-games/wheel/spin",
+    "/v1/room-games/wheel/bet",
     "/v1/room-games/mines/start",
     "/v1/room-games/mines/reveal",
     "/v1/room-games/mines/vote",
@@ -240,6 +241,84 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     const googleToken = await getGoogleToken(env);
     const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
     const uid = auth.user.uid;
+    if (pathname === "/v1/room-games/wheel/bet") {
+      const roomId = body?.roomId;
+      const color = body?.color;
+      const chip = body?.chip;
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) return json({ error: "invalid_room_id" }, 400, headers);
+      if (!SHARED_WHEEL_COLORS.includes(color)) return json({ error: "invalid_color" }, 400, headers);
+      if (!SHARED_WHEEL_CHIPS.includes(chip)) return json({ error: "invalid_chip" }, 400, headers);
+      const member = await readDocument(base, "rooms/" + encodeURIComponent(roomId) + "/participants/" + encodeURIComponent(uid), googleToken);
+      if (!member) return json({ error: "room_membership_required" }, 403, headers);
+      const gamePath = "roomMiniGames/" + encodeURIComponent(roomId);
+      const gameUrl = base + "/" + gamePath;
+      let game = await readDocument(base, gamePath, googleToken);
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
+      if (game?.fields?.game?.stringValue === "mines" && game.fields.status?.stringValue === "active") {
+        return json({ error: "room_mines_round_active" }, 409, headers);
+      }
+      if (!game || game.fields?.game?.stringValue !== "wheel" ||
+          game.fields?.status?.stringValue !== "betting" ||
+          Date.parse(game.fields?.bettingEndsAt?.timestampValue || "") <= nowMs) {
+        const previousRound = game ? integerField(game.fields, "round") : 0;
+        if (!Number.isSafeInteger(previousRound) || previousRound < 0) return json({ error: "invalid_room_game_state" }, 409, headers);
+        const multipliers = Object.fromEntries(SHARED_WHEEL_COLORS.map((key) => [key, 2 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9)]));
+        const round = previousRound + 1;
+        const fields = {
+          roomId: { stringValue: roomId }, game: { stringValue: "wheel" },
+          status: { stringValue: "betting" }, round: { integerValue: String(round) },
+          bettingEndsAt: { timestampValue: new Date(nowMs + 30000).toISOString() },
+          multipliers: { mapValue: { fields: Object.fromEntries(Object.entries(multipliers).map(([key, value]) => [key, { integerValue: String(value) }])) } },
+          updatedAt: { timestampValue: now },
+        };
+        const write = game
+          ? { update: { name: gameUrl, fields }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { updateTime: game.updateTime } }
+          : { update: { name: gameUrl, fields }, currentDocument: { exists: false } };
+        const opened = await commitWrites(base, googleToken, [write]);
+        if (!opened) return json({ error: "wheel_round_changed_retry" }, 409, headers);
+        game = { fields };
+      }
+      const round = integerField(game.fields, "round");
+      const betPath = "roomMiniGameBets/" + encodeURIComponent(roomId + "_" + round + "_" + uid);
+      const betUrl = base + "/" + betPath;
+      const previous = await readDocument(base, betPath, googleToken);
+      const bets = {};
+      for (const key of SHARED_WHEEL_COLORS) {
+        const amount = integerField(previous?.fields, key);
+        if (amount > 0) bets[key] = amount;
+      }
+      bets[color] = (bets[color] || 0) + chip;
+      const validation = validateSharedWheelBets(bets);
+      if (!validation.valid) return json({ error: validation.error }, 409, headers);
+      const profileUrl = base + "/users/" + encodeURIComponent(uid);
+      const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
+      if (!profile) return json({ error: "profile_not_found" }, 404, headers);
+      const balance = integerField(profile.fields, "goldBalance");
+      if (!Number.isSafeInteger(balance) || balance < chip) return json({ error: "insufficient_gold", required: chip }, 409, headers);
+      const betFields = {
+        roomId: { stringValue: roomId }, round: { integerValue: String(round) }, uid: { stringValue: uid },
+        ...Object.fromEntries(SHARED_WHEEL_COLORS.map((key) => [key, { integerValue: String(validation.bets[key] || 0) }])),
+        total: { integerValue: String(validation.total) }, updatedAt: { timestampValue: now },
+      };
+      const betWrite = previous
+        ? { update: { name: betUrl, fields: betFields }, updateMask: { fieldPaths: Object.keys(betFields) }, currentDocument: { updateTime: previous.updateTime } }
+        : { update: { name: betUrl, fields: betFields }, currentDocument: { exists: false } };
+      const ok = await commitWrites(base, googleToken, [
+        { update: { name: profileUrl, fields: { goldBalance: { integerValue: String(balance - chip) }, updatedAt: { timestampValue: now } } },
+          updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
+        betWrite,
+        { update: { name: base + "/miniGameTransactions/" + crypto.randomUUID().replaceAll("-", ""), fields: {
+          uid: { stringValue: uid }, roomId: { stringValue: roomId }, game: { stringValue: "shared_wheel_bet" },
+          entryGold: { integerValue: String(chip) }, rewardGold: { integerValue: "0" },
+          round: { integerValue: String(round) }, color: { stringValue: color }, createdAt: { timestampValue: now },
+        } }, currentDocument: { exists: false } },
+      ]);
+      if (!ok) return json({ error: "wheel_bet_changed_retry" }, 409, headers);
+      return json({ roomId, round, bets: validation.bets, total: validation.total, balanceAfter: balance - chip,
+        bettingEndsAt: game.fields.bettingEndsAt?.timestampValue || null }, 200, headers);
+    }
+
     if (pathname === "/v1/room-games/wheel/spin") {
       const roomId = body?.roomId;
       if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) {
