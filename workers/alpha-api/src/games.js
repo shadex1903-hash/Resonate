@@ -38,6 +38,66 @@ export function chooseMineVoteWinner(voteCounts, randomValue = 0) {
   return candidates[randomValue % candidates.length];
 }
 
+export const SHARED_WHEEL_COLORS = Object.freeze([
+  "red", "blue", "green", "yellow", "purple", "orange", "white",
+]);
+export const SHARED_WHEEL_CHIPS = Object.freeze([1, 5, 10, 50, 100]);
+export const SHARED_WHEEL_MAX_COLORS = 5;
+export const SHARED_WHEEL_MAX_STAKE = 500;
+
+/**
+ * Validate one player's complete per-round color stakes.
+ * Amounts are accumulated per color from the 1/5/10/50/100 Gold chips.
+ * The caller must still verify the user's balance and atomically persist stakes.
+ */
+export function validateSharedWheelBets(bets) {
+  if (!bets || typeof bets !== "object" || Array.isArray(bets)) {
+    return { valid: false, error: "invalid_bets" };
+  }
+  const entries = Object.entries(bets).filter(([, amount]) => amount !== 0);
+  if (entries.length < 1) return { valid: false, error: "empty_bets" };
+  if (entries.length > SHARED_WHEEL_MAX_COLORS) {
+    return { valid: false, error: "too_many_colors" };
+  }
+  let total = 0;
+  const normalized = {};
+  for (const [color, amount] of entries) {
+    if (!SHARED_WHEEL_COLORS.includes(color)) {
+      return { valid: false, error: "invalid_color" };
+    }
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      return { valid: false, error: "invalid_bet_amount" };
+    }
+    total += amount;
+    if (!Number.isSafeInteger(total) || total > SHARED_WHEEL_MAX_STAKE) {
+      return { valid: false, error: "stake_limit_exceeded" };
+    }
+    normalized[color] = amount;
+  }
+  return { valid: true, total, bets: normalized };
+}
+
+export function calculateSharedWheelPayout(bets, multipliers, winningColor) {
+  const validated = validateSharedWheelBets(bets);
+  if (!validated.valid) throw new TypeError(validated.error);
+  if (!SHARED_WHEEL_COLORS.includes(winningColor)) throw new TypeError("invalid_winning_color");
+  if (!multipliers || typeof multipliers !== "object" || Array.isArray(multipliers)) {
+    throw new TypeError("invalid_multipliers");
+  }
+  const multiplier = multipliers[winningColor];
+  if (!Number.isSafeInteger(multiplier) || multiplier < 1) {
+    throw new TypeError("invalid_winning_multiplier");
+  }
+  const winningStake = validated.bets[winningColor] || 0;
+  return {
+    winningColor,
+    multiplier,
+    winningStake,
+    payout: winningStake * multiplier,
+    net: winningStake * multiplier - validated.total,
+  };
+}
+
 export function wheelRewardForRoll(roll) {
   if (!Number.isInteger(roll) || roll < 0 || roll > 99) throw new RangeError("roll_must_be_0_to_99");
   if (roll < 35) return 0;
