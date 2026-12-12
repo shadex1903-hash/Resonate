@@ -258,9 +258,17 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       if (game?.fields?.game?.stringValue === "mines" && game.fields.status?.stringValue === "active") {
         return json({ error: "room_mines_round_active" }, 409, headers);
       }
+      const existingGame = game;
+      const isExpiredBettingRound = game?.fields?.game?.stringValue === "wheel" &&
+        game.fields?.status?.stringValue === "betting" &&
+        Date.parse(game.fields?.bettingEndsAt?.timestampValue || "") <= nowMs;
+      if (isExpiredBettingRound ||
+          (game?.fields?.game?.stringValue === "wheel" && game.fields?.status?.stringValue !== "settled" &&
+           game.fields?.status?.stringValue !== "betting")) {
+        return json({ error: "wheel_settlement_pending" }, 409, headers);
+      }
       if (!game || game.fields?.game?.stringValue !== "wheel" ||
-          game.fields?.status?.stringValue !== "betting" ||
-          Date.parse(game.fields?.bettingEndsAt?.timestampValue || "") <= nowMs) {
+          game.fields?.status?.stringValue === "settled") {
         const previousRound = game ? integerField(game.fields, "round") : 0;
         if (!Number.isSafeInteger(previousRound) || previousRound < 0) return json({ error: "invalid_room_game_state" }, 409, headers);
         const multipliers = Object.fromEntries(SHARED_WHEEL_COLORS.map((key) => [key, 2 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9)]));
