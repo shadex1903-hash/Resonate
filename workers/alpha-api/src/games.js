@@ -245,6 +245,8 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       const roomId = body?.roomId;
       const color = body?.color;
       const chip = body?.chip;
+      const requestId = body?.requestId;
+      if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
       if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) return json({ error: "invalid_room_id" }, 400, headers);
       if (!SHARED_WHEEL_COLORS.includes(color)) return json({ error: "invalid_color" }, 400, headers);
       if (!SHARED_WHEEL_CHIPS.includes(chip)) return json({ error: "invalid_chip" }, 400, headers);
@@ -299,6 +301,10 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
       bets[color] = (bets[color] || 0) + chip;
       const validation = validateSharedWheelBets(bets);
       if (!validation.valid) return json({ error: validation.error }, 409, headers);
+      const requestPath = "wheelBetRequests/" + encodeURIComponent(uid + "_" + requestId);
+      const requestUrl = base + "/" + requestPath;
+      const priorRequest = await readDocument(base, requestPath, googleToken);
+      if (priorRequest) return json({ error: "duplicate_bet_request" }, 409, headers);
       const profileUrl = base + "/users/" + encodeURIComponent(uid);
       const profile = await readDocument(base, "users/" + encodeURIComponent(uid), googleToken);
       if (!profile) return json({ error: "profile_not_found" }, 404, headers);
@@ -316,6 +322,7 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
         { update: { name: profileUrl, fields: { goldBalance: { integerValue: String(balance - chip) }, updatedAt: { timestampValue: now } } },
           updateMask: { fieldPaths: ["goldBalance", "updatedAt"] }, currentDocument: { updateTime: profile.updateTime } },
         betWrite,
+        { update: { name: requestUrl, fields: { uid: { stringValue: uid }, roomId: { stringValue: roomId }, round: { integerValue: String(round) }, createdAt: { timestampValue: now } } }, currentDocument: { exists: false } },
         { update: { name: base + "/miniGameTransactions/" + crypto.randomUUID().replaceAll("-", ""), fields: {
           uid: { stringValue: uid }, roomId: { stringValue: roomId }, game: { stringValue: "shared_wheel_bet" },
           entryGold: { integerValue: String(chip) }, rewardGold: { integerValue: "0" },
