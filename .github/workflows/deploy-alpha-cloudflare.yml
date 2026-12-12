@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+# Cloudflare deployments and secret updates must never overlap.
+concurrency:
+  group: alpha-cloudflare-production-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
