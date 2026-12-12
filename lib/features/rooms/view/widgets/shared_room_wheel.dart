@@ -51,7 +51,8 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
     setState(() { _busy = true; _message = null; });
     try {
       final result = await AlphaApiClient(auth: ref.read(firebaseAuthProvider))
-          .placeSharedRoomWheelBet(roomId: widget.roomId, color: color, chip: _selectedChip);
+          .placeSharedRoomWheelBet(roomId: widget.roomId, color: color, chip: _selectedChip,
+            requestId: DateTime.now().microsecondsSinceEpoch.toString());
       if (!mounted) return;
       final rawBets = result['bets'];
       setState(() {
