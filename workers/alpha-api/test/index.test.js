@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
-import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner } from "../src/games.js";
+import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner, validateSharedWheelBets, calculateSharedWheelPayout } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
 
 test("private room creation accepts every capacity from one through twelve", () => {
@@ -234,6 +234,41 @@ for (const [path, body] of [
     assert.deepEqual(await response.json(), { error: "unauthenticated" });
   });
 }
+
+
+test("shared wheel accepts chip-based stakes across up to five of seven colors", () => {
+  const result = validateSharedWheelBets({ red: 100, blue: 100, green: 100, yellow: 100, purple: 100 });
+  assert.equal(result.valid, true);
+  assert.equal(result.total, 500);
+  assert.equal(Object.keys(result.bets).length, 5);
+});
+
+test("shared wheel rejects more than five colors and stakes above 500 Gold", () => {
+  assert.equal(validateSharedWheelBets({
+    red: 1, blue: 1, green: 1, yellow: 1, purple: 1, orange: 1,
+  }).error, "too_many_colors");
+  assert.equal(validateSharedWheelBets({ red: 500, blue: 1 }).error, "stake_limit_exceeded");
+});
+
+test("shared wheel rejects unknown colors and invalid stake amounts", () => {
+  assert.equal(validateSharedWheelBets({ pink: 5 }).error, "invalid_color");
+  assert.equal(validateSharedWheelBets({ red: 2 }).valid, true);
+  assert.equal(validateSharedWheelBets({ red: -5 }).error, "invalid_bet_amount");
+  assert.equal(validateSharedWheelBets({ red: 1.5 }).error, "invalid_bet_amount");
+  assert.equal(validateSharedWheelBets({}).error, "empty_bets");
+});
+
+test("shared wheel pays only the stake placed on the winning color", () => {
+  assert.deepEqual(calculateSharedWheelPayout(
+    { red: 100, blue: 50, green: 25 },
+    { red: 3, blue: 7, green: 2, yellow: 5, purple: 4, orange: 8, white: 6 },
+    "blue",
+  ), { winningColor: "blue", multiplier: 7, winningStake: 50, payout: 350, net: 175 });
+});
+
+test("shared wheel payout rejects an invalid winning multiplier", () => {
+  assert.throws(() => calculateSharedWheelPayout({ red: 10 }, { red: 0 }, "red"), TypeError);
+});
 
 test("wheel payout odds retain the existing 1 Gold game table", () => {
   assert.deepEqual([0, 34, 35, 74, 75, 94, 95, 99].map(wheelRewardForRoll), [0, 0, 1, 1, 2, 2, 3, 3]);
