@@ -12,39 +12,76 @@ Stream<DocumentSnapshot<Map<String, dynamic>>>? _roomMiniGameStream(String roomI
   }
 }
 
-/// A single room-scoped wheel. Every participant watches the same Firestore
-/// document; the Worker is the only writer and charges the spinner atomically.
+const _wheelColors = <String, Color>{
+  'red': Color(0xFFE94B5F), 'blue': Color(0xFF4388F5),
+  'green': Color(0xFF31B982), 'yellow': Color(0xFFFFC247),
+  'purple': Color(0xFF9B70E8), 'orange': Color(0xFFF28A3B),
+  'white': Color(0xFFE7EDF4),
+};
+const _wheelNames = <String, String>{
+  'red': 'Kırmızı', 'blue': 'Mavi', 'green': 'Yeşil',
+  'yellow': 'Sarı', 'purple': 'Mor', 'orange': 'Turuncu', 'white': 'Beyaz',
+};
+
 class SharedRoomWheel extends ConsumerStatefulWidget {
   const SharedRoomWheel({super.key, required this.roomId});
   final String roomId;
-
   @override
   ConsumerState<SharedRoomWheel> createState() => _SharedRoomWheelState();
 }
 
 class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
+  static const _chips = [1, 5, 10, 50, 100];
+  int _selectedChip = 10;
   bool _busy = false;
   String? _message;
+  Map<String, int> _bets = {};
+  int get _total => _bets.values.fold(0, (sum, value) => sum + value);
 
-  Future<void> _spin() async {
+  Future<void> _bet(String color) async {
     if (_busy) return;
+    if (!_bets.containsKey(color) && _bets.length >= 5) {
+      setState(() => _message = 'En fazla 5 farklı renge bahis koyabilirsin.');
+      return;
+    }
+    if (_total + _selectedChip > 500) {
+      setState(() => _message = 'Tur başına en fazla 500 Altın yatırabilirsin.');
+      return;
+    }
     setState(() { _busy = true; _message = null; });
     try {
-      final result = await AlphaApiClient(
-        auth: ref.read(firebaseAuthProvider),
-      ).spinSharedRoomWheel(widget.roomId);
+      final result = await AlphaApiClient(auth: ref.read(firebaseAuthProvider))
+          .placeSharedRoomWheelBet(roomId: widget.roomId, color: color, chip: _selectedChip);
       if (!mounted) return;
+      final rawBets = result['bets'];
       setState(() {
-        _message = 'Bu turda +${result['rewardGold']} Altın kazandın. '
-            'Bakiye: ${result['balanceAfter']} Altın';
+        if (rawBets is Map) {
+          _bets = rawBets.map((key, value) => MapEntry(key.toString(), (value as num).toInt()));
+        }
+        _message = '${_wheelNames[color]} rengine +$_selectedChip Altın eklendi. Toplam: ${result['total']} Altın';
       });
     } catch (error) {
-      if (mounted) {
-        setState(() => _message = error.toString().replaceFirst('Exception: ', ''));
-      }
+      if (mounted) setState(() => _message = error.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _chipButton(int value) {
+    final selected = _selectedChip == value;
+    return Expanded(child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: OutlinedButton(
+        onPressed: _busy ? null : () => setState(() => _selectedChip = value),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: selected ? const Color(0xFFFFC451) : const Color(0xFF17334B),
+          foregroundColor: selected ? const Color(0xFF10263D) : Colors.white,
+          side: BorderSide(color: selected ? const Color(0xFFFFC451) : const Color(0xFF42617A)),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+        ),
+        child: Text('$value', style: const TextStyle(fontWeight: FontWeight.w900)),
+      ),
+    ));
   }
 
   @override
@@ -54,59 +91,85 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
       builder: (context, snapshot) {
         final data = snapshot.data?.data() ?? const <String, dynamic>{};
         final round = (data['round'] as num?)?.toInt() ?? 0;
-        final reward = (data['rewardGold'] as num?)?.toInt();
-        final roll = (data['roll'] as num?)?.toInt();
+        final status = data['status'] as String? ?? 'waiting';
+        final endsAt = data['bettingEndsAt'] is Timestamp
+            ? (data['bettingEndsAt'] as Timestamp).toDate() : null;
+        final multipliers = data['multipliers'] is Map ? data['multipliers'] as Map : const <String, dynamic>{};
+        final bettingOpen = status == 'betting' && endsAt != null && endsAt.isAfter(DateTime.now());
         return Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: const Color(0xFF10263D),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF2A526B)),
+            gradient: const LinearGradient(colors: [Color(0xFF10263D), Color(0xFF172E49)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFF34536D)),
           ),
-          child: Row(children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFD36A), Color(0xFFEE9B28)],
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 42, height: 42,
+                decoration: const BoxDecoration(shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [Color(0xFFFFD36A), Color(0xFFEE9B28)])),
+                child: const Icon(Icons.casino_rounded, color: Color(0xFF10263D))),
+              const SizedBox(width: 11),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('ALTIN ÇARKI', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                SizedBox(height: 3),
+                Text('7 renk · Ortak oda turu', style: TextStyle(color: Color(0xFFB9D2E5), fontSize: 11)),
+              ])),
+              Text('TUR #$round', style: const TextStyle(color: Color(0xFFFFD36A), fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 15),
+            const Text('BAHİS MİKTARI · ALTIN', style: TextStyle(color: Color(0xFFB9D2E5), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6)),
+            const SizedBox(height: 7),
+            Row(children: _chips.map(_chipButton).toList()),
+            const SizedBox(height: 14),
+            const Text('RENK SEÇ · EN FAZLA 5 RENK', style: TextStyle(color: Color(0xFFB9D2E5), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: _wheelColors.entries.map((entry) {
+              final amount = _bets[entry.key] ?? 0;
+              final multiplier = multipliers[entry.key];
+              return SizedBox(
+                width: (MediaQuery.sizeOf(context).width - 76) / 4,
+                child: InkWell(
+                  onTap: _busy || !bettingOpen ? null : () => _bet(entry.key),
+                  borderRadius: BorderRadius.circular(13),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
+                    decoration: BoxDecoration(color: entry.value.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: amount > 0 ? entry.value : entry.value.withValues(alpha: .5), width: amount > 0 ? 2 : 1)),
+                    child: Column(children: [
+                      Container(width: 23, height: 23, decoration: BoxDecoration(color: entry.value, shape: BoxShape.circle,
+                        border: entry.key == 'white' ? Border.all(color: const Color(0xFF9BAEC0)) : null)),
+                      const SizedBox(height: 5),
+                      Text(_wheelNames[entry.key]!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                      Text('$amount G', style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 11, fontWeight: FontWeight.w900)),
+                      if (multiplier != null) Text('x$multiplier', style: const TextStyle(color: Color(0xFF8EDDE2), fontSize: 10)),
+                    ]),
+                  ),
                 ),
-              ),
-              child: const Icon(Icons.casino_rounded, color: Color(0xFF10263D), size: 25),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('ODA ÇARKI', style: TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7,
-                )),
-                const SizedBox(height: 3),
-                Text(
-                  round == 0 ? 'Herkes aynı sonucu görür · Çevirme 1 Altın'
-                    : 'Son tur #$round · Son ödül: ${reward ?? 0} Altın',
-                  style: const TextStyle(color: Color(0xFFB9D2E5), fontSize: 11),
-                ),
-                if (roll != null)
-                  Text('Son çevirme kodu: $roll', style: const TextStyle(
-                    color: Color(0xFF72DCE5), fontSize: 10,
-                  )),
-                if (_message != null)
-                  Text(_message!, style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 10)),
-              ],
-            )),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: _busy ? null : _spin,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFC451),
-                foregroundColor: const Color(0xFF10263D),
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-              ),
-              child: _busy
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('ÇEVİR'),
-            ),
+              );
+            }).toList()),
+            const SizedBox(height: 13),
+            Row(children: [
+              const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFFFD36A), size: 17),
+              const SizedBox(width: 6),
+              Text('Toplam bahis: $_total / 500 Altın', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+              const Spacer(),
+              Text('${_bets.length}/5 renk', style: const TextStyle(color: Color(0xFFB9D2E5), fontSize: 11)),
+            ]),
+            if (_message != null) ...[
+              const SizedBox(height: 8),
+              Text(_message!, style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 11)),
+            ],
+            if (!bettingOpen) ...[
+              const SizedBox(height: 8),
+              const Text('Bahis kabulü kapalı. Tur sonucu sunucuda kesinleşmeyi bekliyor.',
+                style: TextStyle(color: Color(0xFFFFC979), fontSize: 11)),
+            ],
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(minHeight: 2)),
           ]),
         );
       },
