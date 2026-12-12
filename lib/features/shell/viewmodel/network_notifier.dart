@@ -50,15 +50,22 @@ class Network extends _$Network {
   }
 
   Future<void> tryAgain() async {
+    if (state) return;
     state = true;
-
-    var status = await _connectivity.internetStatus;
-
-    log(status.toString());
-    if (status == InternetStatus.connected) {
-      _dismissNoConnectionDialog();
+    try {
+      final status = await _connectivity.internetStatus.timeout(
+        const Duration(seconds: 8),
+      );
+      log(status.toString());
+      if (status == InternetStatus.connected) {
+        _dismissNoConnectionDialog();
+      }
+    } on TimeoutException {
+      log('Network status check timed out.');
+    } catch (error) {
+      log('Network status check failed: $error');
+    } finally {
+      state = false;
     }
-
-    state = false;
   }
 }
