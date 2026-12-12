@@ -104,12 +104,21 @@ async function getGoogleAccessToken(env) {
 
 async function liveKitAdminRequest(env, method, path, body) {
   const now = Math.floor(Date.now() / 1000);
-  const token = await signJwt({
+  // LiveKit API secrets are symmetric HS256 secrets, not RSA private-key PEMs.
+  // signJwt() is reserved for Firebase service-account RS256 assertions.
+  const encode = (value) => base64Url(new TextEncoder().encode(JSON.stringify(value)));
+  const input = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({
     iss: env.LIVEKIT_API_KEY,
     nbf: now - 5,
     exp: now + 300,
     video: { roomCreate: true, roomList: true, roomAdmin: true },
-  }, env.LIVEKIT_API_SECRET);
+  });
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input));
+  const token = input + "." + base64Url(new Uint8Array(signature));
   const apiUrl = env.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
   const response = await fetch(apiUrl + path, {
     method: "POST",
@@ -398,75 +407,70 @@ export default {
         const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
         const authHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
         const lookupResponse = await fetch(base + ":runQuery", {
-          method: "POST",
-          headers: authHeaders,
-          body: JSON.stringify({
-            structuredQuery: {
-              from: [{ collectionId: "users" }],
-              where: {
-                fieldFilter: {
-                  field: { fieldPath: "username" },
-                  op: "EQUAL",
-                  value: { stringValue: username },
-                },
-              },
-              limit: 2,
-            },
-          }),
+          method: "POST", headers: authHeaders,
+          body: JSON.stringify({ structuredQuery: {
+            from: [{ collectionId: "users" }],
+            where: { fieldFilter: { field: { fieldPath: "username" }, op: "EQUAL", value: { stringValue: username } } },
+            limit: 2,
+          } }),
         });
         if (!lookupResponse.ok) throw new Error("admin_username_lookup_failed");
         const lookupRows = await lookupResponse.json();
         const matches = lookupRows.map((row) => row.document).filter(Boolean);
         if (matches.length === 0) return json({ error: "user_not_found" }, 404, headers);
         if (matches.length > 1) return json({ error: "username_not_unique" }, 409, headers);
-        const profile = matches[0];
-        const targetUid = profile.name.split("/").pop();
+        const targetUid = matches[0].name.split("/").pop();
         const profileUrl = base + "/users/" + encodeURIComponent(targetUid);
-        const fields = profile.fields || {};
-        const oldGold = Number(fields.goldBalance?.integerValue || fields.goldBalance?.doubleValue || 0);
-        const oldCrystal = Number(fields.crystalBalance?.integerValue || fields.crystalBalance?.doubleValue || 0);
-        if (!Number.isSafeInteger(oldGold) || !Number.isSafeInteger(oldCrystal) ||
-            oldGold + gold > Number.MAX_SAFE_INTEGER || oldCrystal + crystal > Number.MAX_SAFE_INTEGER) {
-          return json({ error: "invalid_existing_balance" }, 409, headers);
+
+        // Re-read the current profile after every optimistic-concurrency conflict.
+        // This avoids asking the founder to retry for normal balance updates.
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const profileResponse = await fetch(profileUrl, { headers: authHeaders });
+          if (profileResponse.status === 404) return json({ error: "user_not_found" }, 404, headers);
+          if (!profileResponse.ok) throw new Error("admin_profile_read_failed");
+          const profile = await profileResponse.json();
+          const fields = profile.fields || {};
+          const oldGold = Number(fields.goldBalance?.integerValue || fields.goldBalance?.doubleValue || 0);
+          const oldCrystal = Number(fields.crystalBalance?.integerValue || fields.crystalBalance?.doubleValue || 0);
+          if (!Number.isSafeInteger(oldGold) || !Number.isSafeInteger(oldCrystal) ||
+              oldGold + gold > Number.MAX_SAFE_INTEGER || oldCrystal + crystal > Number.MAX_SAFE_INTEGER) {
+            return json({ error: "invalid_existing_balance" }, 409, headers);
+          }
+          const now = new Date().toISOString();
+          const updatedFields = { updatedAt: { timestampValue: now } };
+          const masks = ["updatedAt"];
+          if (gold > 0) { updatedFields.goldBalance = { integerValue: String(oldGold + gold) }; masks.push("goldBalance"); }
+          if (crystal > 0) { updatedFields.crystalBalance = { integerValue: String(oldCrystal + crystal) }; masks.push("crystalBalance"); }
+          let plusExpiresAt = fields.plusExpiresAt?.timestampValue || null;
+          if (plusDays > 0) {
+            const oldExpiry = fields.plusActive?.booleanValue === true && plusExpiresAt && Date.parse(plusExpiresAt) > Date.now()
+              ? Date.parse(plusExpiresAt) : Date.now();
+            plusExpiresAt = new Date(oldExpiry + plusDays * 86400000).toISOString();
+            updatedFields.plusActive = { booleanValue: true };
+            updatedFields.plusExpiresAt = { timestampValue: plusExpiresAt };
+            masks.push("plusActive", "plusExpiresAt");
+          }
+          const auditId = crypto.randomUUID().replaceAll("-", "");
+          const writes = [
+            { update: { name: profileUrl, fields: updatedFields }, updateMask: { fieldPaths: masks },
+              currentDocument: { updateTime: profile.updateTime } },
+            { update: { name: base + "/adminAuditLogs/" + auditId, fields: {
+              adminUid: { stringValue: admin.uid }, targetUid: { stringValue: targetUid },
+              gold: { integerValue: String(gold) }, crystal: { integerValue: String(crystal) },
+              plusDays: { integerValue: String(plusDays) }, reason: { stringValue: reason },
+              createdAt: { timestampValue: now },
+            } }, currentDocument: { exists: false } },
+          ];
+          const commit = await fetch(base + ":commit", {
+            method: "POST", headers: authHeaders, body: JSON.stringify({ writes }),
+          });
+          if (commit.status === 409 || commit.status === 400) continue;
+          if (!commit.ok) throw new Error("admin_grant_commit_failed");
+          return json({ ok: true, targetUid, goldBalance: oldGold + gold,
+            crystalBalance: oldCrystal + crystal, plusActive: plusDays > 0 || fields.plusActive?.booleanValue === true,
+            plusExpiresAt }, 200, headers);
         }
-        const now = new Date().toISOString();
-        const writes = [];
-        const updatedFields = { updatedAt: { timestampValue: now } };
-        const masks = ["updatedAt"];
-        if (gold > 0) { updatedFields.goldBalance = { integerValue: String(oldGold + gold) }; masks.push("goldBalance"); }
-        if (crystal > 0) { updatedFields.crystalBalance = { integerValue: String(oldCrystal + crystal) }; masks.push("crystalBalance"); }
-        let plusExpiresAt = fields.plusExpiresAt?.timestampValue || null;
-        if (plusDays > 0) {
-          const oldExpiry = fields.plusActive?.booleanValue === true && plusExpiresAt && Date.parse(plusExpiresAt) > Date.now()
-            ? Date.parse(plusExpiresAt) : Date.now();
-          plusExpiresAt = new Date(oldExpiry + plusDays * 86400000).toISOString();
-          updatedFields.plusActive = { booleanValue: true };
-          updatedFields.plusExpiresAt = { timestampValue: plusExpiresAt };
-          masks.push("plusActive", "plusExpiresAt");
-        }
-        writes.push({
-          update: { name: profileUrl, fields: updatedFields },
-          updateMask: { fieldPaths: masks },
-          currentDocument: { updateTime: profile.updateTime },
-        });
-        const auditId = crypto.randomUUID().replaceAll("-", "");
-        writes.push({
-          update: { name: base + "/adminAuditLogs/" + auditId, fields: {
-            adminUid: { stringValue: admin.uid }, targetUid: { stringValue: targetUid },
-            gold: { integerValue: String(gold) }, crystal: { integerValue: String(crystal) },
-            plusDays: { integerValue: String(plusDays) }, reason: { stringValue: reason },
-            createdAt: { timestampValue: now },
-          } },
-          currentDocument: { exists: false },
-        });
-        const commit = await fetch(base + ":commit", {
-          method: "POST", headers: authHeaders, body: JSON.stringify({ writes }),
-        });
-        if (commit.status === 409 || commit.status === 400) return json({ error: "balance_changed_retry" }, 409, headers);
-        if (!commit.ok) throw new Error("admin_grant_commit_failed");
-        return json({ ok: true, targetUid, goldBalance: oldGold + gold,
-          crystalBalance: oldCrystal + crystal, plusActive: plusDays > 0 || fields.plusActive?.booleanValue === true,
-          plusExpiresAt }, 200, headers);
+        return json({ error: "balance_changed_retry" }, 409, headers);
       } catch (error) {
         return json({ error: "admin_grant_failed", cause: String(error?.message || error).slice(0, 120) }, 502, headers);
       }
