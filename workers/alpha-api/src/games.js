@@ -307,12 +307,13 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
         }, 200, headers);
       }
       if (game.fields.status?.stringValue === "settled") {
+        const receipt = await readDocument(base,
+          "wheelSettlementReceipts/" + encodeURIComponent(roomId + "_" + round + "_" + uid), googleToken);
         return json({
           roomId, round, status: "settled",
           winningColor: game.fields.winningColor?.stringValue || null,
           winningMultiplier: integerField(game.fields, "winningMultiplier"),
-          payoutGold: integerField(await readDocument(base,
-            "wheelSettlementReceipts/" + encodeURIComponent(roomId + "_" + round + "_" + uid), googleToken)?.fields, "payoutGold"),
+          payoutGold: integerField(receipt?.fields, "payoutGold"),
         }, 200, headers);
       }
       if (game.fields.status?.stringValue !== "betting") {
