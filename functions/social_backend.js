@@ -118,7 +118,9 @@ async function notify(uid, data) {
       return;
     }
   }
-  await Promise.all(deletes);
+  try { await Promise.all(deletes); } catch (_) {
+    // Stale-token cleanup is best effort and never blocks user actions.
+  }
 }
 async function notifyFollowers(uid, payload) {
   const docs = await db.collection('followers').where('followingUserId', '==', uid).get();
@@ -126,7 +128,9 @@ async function notifyFollowers(uid, payload) {
   // Bound fan-out concurrency so a creator with a large audience cannot
   // overwhelm Firestore or FCM when publishing a single item.
   for (let offset = 0; offset < ids.length; offset += 25) {
-    await Promise.all(ids.slice(offset, offset + 25).map((id) => notify(id, payload)));
+    await Promise.all(ids.slice(offset, offset + 25).map(async (id) => {
+      try { await notify(id, payload); } catch (_) { /* Continue fan-out for other followers. */ }
+    }));
   }
 }
 
