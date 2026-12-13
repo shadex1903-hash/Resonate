@@ -4,12 +4,40 @@ import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Client for the Cloudflare-hosted ALPHA API. Configure ALPHA_API_BASE_URL
-/// at build time after the Worker is deployed. Server secrets never ship in the app.
-String normalizeAlphaApiBaseUrl(String? value) =>
-    (value ?? const String.fromEnvironment('ALPHA_API_BASE_URL'))
-        .trim()
-        .replaceFirst(RegExp(r'/+
+/// Accept only HTTPS API origins so Firebase ID tokens cannot be sent over
+/// an unencrypted connection. A trailing slash is removed for safe joining.
+String normalizeAlphaApiBaseUrl(String? value) {
+  final candidate =
+      (value ?? const String.fromEnvironment('ALPHA_API_BASE_URL')).trim();
+  if (candidate.isEmpty) return '';
+  final uri = Uri.tryParse(candidate);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return '';
+  }
+  var normalized = candidate;
+  while (normalized.endsWith('/')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  return normalized;
+}
+
+class AlphaApiClient {
+  AlphaApiClient({
+    FirebaseAuth? auth,
+    String? baseUrl,
+    Duration requestTimeout = const Duration(seconds: 20),
+  }) : _auth = auth,
+       _baseUrl = normalizeAlphaApiBaseUrl(baseUrl),
+       _requestTimeout = requestTimeout;
+
+  final FirebaseAuth? _auth;
+  final String _baseUrl;
+  final Duration _requestTimeout;
 
   bool get isConfigured => _baseUrl.isNotEmpty;
 
