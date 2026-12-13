@@ -1,8 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
+import worker, { adminGrantRetryDelayMs, canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner, validateSharedWheelBets, calculateSharedWheelPayout } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
+
+test("admin reward retry backoff is bounded and increases between conflicts", () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7].map(adminGrantRetryDelayMs),
+    [40, 80, 160, 320, 640, 640, 640, 640],
+  );
+  assert.equal(adminGrantRetryDelayMs(-1), 40);
+  assert.equal(adminGrantRetryDelayMs("2"), 40);
+});
 
 test("private room creation accepts every capacity from one through twelve", () => {
   for (let capacity = 1; capacity <= 12; capacity++) {
