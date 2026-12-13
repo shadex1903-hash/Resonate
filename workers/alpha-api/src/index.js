@@ -124,14 +124,27 @@ async function liveKitAdminRequest(env, method, path, body) {
   );
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input));
   const token = input + "." + base64Url(new Uint8Array(signature));
-  const apiUrl = env.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
-  const response = await fetch(apiUrl + path, {
-    method: "POST",
-    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-    body: JSON.stringify(body || {}),
-  });
-  if (!response.ok) throw new Error("livekit_admin_request_failed");
-  return response.json();
+  const apiUrl = env.LIVEKIT_URL.trim().replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\\/+$/, "");
+  let response;
+  try {
+    response = await fetch(apiUrl + path, {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+  } catch (_) {
+    throw new Error("livekit_network_error");
+  }
+  if (!response.ok) {
+    // Keep provider response text out of client responses; HTTP status is enough
+    // to distinguish bad credentials, wrong endpoint, and provider outages.
+    throw new Error("livekit_http_" + response.status);
+  }
+  try {
+    return await response.json();
+  } catch (_) {
+    throw new Error("livekit_invalid_response");
+  }
 }
 
 function json(data, status = 200, extraHeaders = {}) {
