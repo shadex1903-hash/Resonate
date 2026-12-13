@@ -800,18 +800,64 @@ exports.purchaseCurrencyPack = onCall({ secrets: [playServiceAccount] }, async (
   const tokenHash = crypto.createHash('sha256').update(purchaseToken).digest('hex');
   const receiptRef = db.collection('verifiedPurchases').doc(tokenHash);
   const walletRef = user(uid);
+  const ledgerRef = db.collection('currencyTransactions').doc('purchase_' + tokenHash);
+  let credited = false;
+
   await db.runTransaction(async (tx) => {
-    const [receipt, wallet] = await Promise.all([tx.get(receiptRef), tx.get(walletRef)]);
+    const [receipt, wallet] = await Promise.all([
+      tx.get(receiptRef),
+      tx.get(walletRef),
+    ]);
+
     if (receipt.exists) {
-      if (receipt.data().uid !== uid) throw new HttpsError('already-exists', 'Purchase token already used.');
+      const prior = receipt.data();
+      if (prior.uid !== uid || prior.productId !== productId ||
+          prior.currency !== pack.currency || prior.amount !== pack.amount) {
+        throw new HttpsError('already-exists', 'This Google Play purchase token is already linked to a different account or product.');
+      }
       return;
     }
+
     if (!wallet.exists) throw new HttpsError('not-found', 'Profile not found.');
-    tx.set(receiptRef, { uid, productId, currency: pack.currency, amount: pack.amount, createdAt: FieldValue.serverTimestamp() });
-    tx.set(walletRef, { [pack.currency]: FieldValue.increment(pack.amount), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    const currentBalance = Number(wallet.data()[pack.currency] || 0);
+    if (!Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
+        currentBalance > Number.MAX_SAFE_INTEGER - pack.amount) {
+      throw new HttpsError('failed-precondition', 'Wallet balance is invalid or exceeds the supported limit.');
+    }
+    const balanceAfter = currentBalance + pack.amount;
+
+    tx.create(receiptRef, {
+      uid,
+      productId,
+      currency: pack.currency,
+      amount: pack.amount,
+      tokenHash,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(walletRef, {
+      [pack.currency]: balanceAfter,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(ledgerRef, {
+      uid,
+      type: 'store_purchase',
+      productId,
+      currency: pack.currency,
+      amount: pack.amount,
+      balanceAfter,
+      purchaseTokenHash: tokenHash,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    credited = true;
   });
-  await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath + ':consume', method: 'POST' });
-  return { currency: pack.currency, amount: pack.amount };
+
+  // Consume after the durable receipt and credit commit. A retry after a
+  // transient consume failure is safe: the receipt prevents a second credit.
+  await client.request({
+    url: base + encodeURIComponent(productId) + '/tokens/' + tokenPath + ':consume',
+    method: 'POST',
+  });
+  return { currency: pack.currency, amount: pack.amount, credited };
 });
 
 
