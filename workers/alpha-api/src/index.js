@@ -7,6 +7,11 @@ import { handleFeedRequest } from "./feed.js";
 const ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
+export function adminGrantRetryDelayMs(attempt) {
+  const safeAttempt = Number.isInteger(attempt) ? Math.max(0, attempt) : 0;
+  return Math.min(40 * (2 ** safeAttempt), 640);
+}
+
 export function isValidPrivateRoomCapacity(capacity) {
   return Number.isInteger(capacity) && capacity >= 1 && capacity <= 12;
 }
@@ -424,7 +429,7 @@ export default {
 
         // Re-read the current profile after every optimistic-concurrency conflict.
         // This avoids asking the founder to retry for normal balance updates.
-        for (let attempt = 0; attempt < 4; attempt++) {
+        for (let attempt = 0; attempt < 8; attempt++) {
           const profileResponse = await fetch(profileUrl, { headers: authHeaders });
           if (profileResponse.status === 404) return json({ error: "user_not_found" }, 404, headers);
           if (!profileResponse.ok) throw new Error("admin_profile_read_failed");
@@ -464,7 +469,14 @@ export default {
           const commit = await fetch(base + ":commit", {
             method: "POST", headers: authHeaders, body: JSON.stringify({ writes }),
           });
-          if (commit.status === 409 || commit.status === 400) continue;
+          if (commit.status === 409 || commit.status === 400) {
+            // Concurrent wallet changes are normal under load. Back off before
+            // re-reading the latest Firestore updateTime and retrying.
+            if (attempt < 7) {
+              await new Promise((resolve) => setTimeout(resolve, adminGrantRetryDelayMs(attempt)));
+            }
+            continue;
+          }
           if (!commit.ok) throw new Error("admin_grant_commit_failed");
           return json({ ok: true, targetUid, goldBalance: oldGold + gold,
             crystalBalance: oldCrystal + crystal, plusActive: plusDays > 0 || fields.plusActive?.booleanValue === true,
