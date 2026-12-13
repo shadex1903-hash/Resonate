@@ -124,7 +124,7 @@ async function liveKitAdminRequest(env, method, path, body) {
   );
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input));
   const token = input + "." + base64Url(new Uint8Array(signature));
-  const apiUrl = env.LIVEKIT_URL.trim().replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\\/+$/, "");
+  const apiUrl = env.LIVEKIT_URL.trim().replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/+$/, "");
   let response;
   try {
     response = await fetch(apiUrl + path, {
