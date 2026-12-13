@@ -38,6 +38,57 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
   Map<String, int> _bets = {};
   int get _total => _bets.values.fold(0, (sum, value) => sum + value);
 
+  int? _lastLoadedRound;
+  int? _settlingRound;
+
+  void _syncRoundState(int round) {
+    if (round < 1 || _lastLoadedRound == round) return;
+    _lastLoadedRound = round;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        final result = await AlphaApiClient(auth: ref.read(firebaseAuthProvider))
+            .getSharedRoomWheelState(widget.roomId);
+        final rawBets = result['bets'];
+        if (!mounted) return;
+        setState(() {
+          _bets = rawBets is Map
+              ? rawBets.map((key, value) => MapEntry(key.toString(), (value as num).toInt()))
+              : <String, int>{};
+          if (result['status'] == 'settled') {
+            final color = result['winningColor'] as String?;
+            final multiplier = result['winningMultiplier'];
+            _message = color == null
+                ? 'Tur tamamlandı.'
+                : 'Tur sonucu: ${_wheelNames[color] ?? color} · x$multiplier';
+          }
+        });
+      } catch (_) {
+        if (mounted) _lastLoadedRound = null;
+      }
+    });
+  }
+
+  void _settleExpiredRound(int round) {
+    if (round < 1 || _settlingRound == round) return;
+    _settlingRound = round;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final result = await AlphaApiClient(auth: ref.read(firebaseAuthProvider))
+            .settleSharedRoomWheel(widget.roomId);
+        if (!mounted) return;
+        final color = result['winningColor'] as String?;
+        setState(() {
+          _message = color == null
+              ? 'Tur tamamlandı.'
+              : 'Tur sonucu: ${_wheelNames[color] ?? color} · x${result['winningMultiplier']}';
+        });
+      } catch (_) {
+        if (mounted) _settlingRound = null;
+      }
+    });
+  }
+
   Future<void> _bet(String color) async {
     if (_busy) return;
     if (!_bets.containsKey(color) && _bets.length >= 5) {
@@ -97,6 +148,12 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
             ? (data['bettingEndsAt'] as Timestamp).toDate() : null;
         final multipliers = data['multipliers'] is Map ? data['multipliers'] as Map : const <String, dynamic>{};
         final bettingOpen = status == 'betting' && endsAt != null && endsAt.isAfter(DateTime.now());
+        _syncRoundState(round);
+        if (status == 'betting' && endsAt != null && !endsAt.isAfter(DateTime.now())) {
+          _settleExpiredRound(round);
+        }
+        final winningColor = data['winningColor'] as String?;
+        final winningMultiplier = data['winningMultiplier'];
         return Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
@@ -152,6 +209,22 @@ class _SharedRoomWheelState extends ConsumerState<SharedRoomWheel> {
                 ),
               );
             }).toList()),
+            if (status == 'settled' && winningColor != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1D604F).withValues(alpha: .35),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF48C99A)),
+                ),
+                child: Text(
+                  'Kazanan: ${_wheelNames[winningColor] ?? winningColor} · x$winningMultiplier',
+                  style: const TextStyle(color: Color(0xFF9AF0C8), fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
             const SizedBox(height: 13),
             Row(children: [
               const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFFFD36A), size: 17),
