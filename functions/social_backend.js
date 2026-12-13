@@ -633,23 +633,110 @@ exports.grantDailyAction = onCall(async (request) => {
 });
 
 exports.verifyPlusPurchase = onCall({ secrets: [playServiceAccount] }, async (request) => {
-  const uid = uidOf(request), productId = required(request.data?.productId, 'productId', 100), token = required(request.data?.purchaseToken, 'purchaseToken', 4096);
+  const uid = uidOf(request);
+  const productId = required(request.data?.productId, 'productId', 100);
+  const token = required(request.data?.purchaseToken, 'purchaseToken', 4096);
   if (!PLUS_PRODUCTS.has(productId)) throw new HttpsError('invalid-argument', 'Unknown Plus product.');
-  let credentials; try { credentials = JSON.parse(playServiceAccount.value()); } catch (_) { throw new HttpsError('failed-precondition', 'Play credentials not configured.'); }
-  const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/androidpublisher'] }), client = await auth.getClient();
+
+  let credentials;
+  try {
+    credentials = JSON.parse(playServiceAccount.value());
+  } catch (_) {
+    throw new HttpsError('failed-precondition', 'Play credentials not configured.');
+  }
+
+  const auth = new GoogleAuth({
+    credentials,
+    scopes: ['https://www.googleapis.com/auth/androidpublisher'],
+  });
+  const client = await auth.getClient();
   const url = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token);
-  const response = await client.request({ url, method: 'GET' }), purchase = response.data;
-  const line = (purchase.lineItems || []).find((x) => x.productId === productId), expiry = Date.parse(line?.expiryTime || '');
+  const response = await client.request({ url, method: 'GET' });
+  const purchase = response.data;
+  const line = (purchase.lineItems || []).find((item) => item.productId === productId);
+  const expiry = Date.parse(line?.expiryTime || '');
   const expectedAccount = crypto.createHash('sha256').update(uid).digest('hex');
   const linkedAccount = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId;
-  if (linkedAccount !== expectedAccount) throw new HttpsError('permission-denied', 'Purchase is not linked to this ALPHA account.');
-  if (!line || purchase.subscriptionState !== 'SUBSCRIPTION_STATE_ACTIVE' || !Number.isFinite(expiry) || expiry <= Date.now()) throw new HttpsError('permission-denied', 'No active verified Plus purchase.');
-  await user(uid).set({ plusActive: true, plusProductId: productId, plusExpiresAt: Timestamp.fromMillis(expiry), plusPurchaseTokenHash: crypto.createHash('sha256').update(token).digest('hex'), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  if (purchase.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING') {
-    const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptions/';
-    await client.request({ url: base + encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(token) + ':acknowledge', method: 'POST', data: {} });
+
+  if (linkedAccount !== expectedAccount) {
+    throw new HttpsError('permission-denied', 'Purchase is not linked to this ALPHA account.');
   }
-  return { active: true, expiresAt: new Date(expiry).toISOString() };
+  if (!line || purchase.subscriptionState !== 'SUBSCRIPTION_STATE_ACTIVE' ||
+      !Number.isFinite(expiry) || expiry <= Date.now()) {
+    throw new HttpsError('permission-denied', 'No active verified Plus purchase.');
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const receiptRef = db.collection('verifiedPurchases').doc(tokenHash);
+  const profileRef = user(uid);
+  const welcomeTransactionRef = db.collection('goldTransactions').doc('plus_welcome_' + uid);
+  let welcomeGoldGranted = false;
+
+  await db.runTransaction(async (tx) => {
+    const [receipt, profile] = await Promise.all([
+      tx.get(receiptRef),
+      tx.get(profileRef),
+    ]);
+    if (!profile.exists) throw new HttpsError('not-found', 'ALPHA profile not found.');
+
+    if (receipt.exists) {
+      const prior = receipt.data();
+      if (prior.uid !== uid || prior.productId !== productId || prior.type !== 'plus_subscription') {
+        throw new HttpsError('already-exists', 'This Google Play purchase token has already been used.');
+      }
+    } else {
+      tx.create(receiptRef, {
+        uid,
+        productId,
+        type: 'plus_subscription',
+        tokenHash,
+        verifiedAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    const profileData = profile.data() || {};
+    const update = {
+      plusActive: true,
+      plusProductId: productId,
+      plusExpiresAt: Timestamp.fromMillis(expiry),
+      plusPurchaseTokenHash: tokenHash,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+
+    // ALPHA's one-time 100 Gold welcome credit is protected by a user-level
+    // flag and a deterministic ledger entry, not by a client-side purchase event.
+    if (profileData.plusWelcomeGoldGranted !== true) {
+      const balance = Number(profileData.goldBalance || 0);
+      if (!Number.isSafeInteger(balance) || balance < 0 || balance > Number.MAX_SAFE_INTEGER - 100) {
+        throw new HttpsError('failed-precondition', 'Invalid Gold balance.');
+      }
+      update.goldBalance = balance + 100;
+      update.plusWelcomeGoldGranted = true;
+      tx.create(welcomeTransactionRef, {
+        uid,
+        type: 'plus_welcome_credit',
+        amount: 100,
+        balanceAfter: balance + 100,
+        purchaseTokenHash: tokenHash,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      welcomeGoldGranted = true;
+    }
+    tx.set(profileRef, update, { merge: true });
+  });
+
+  if (purchase.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING') {
+    const acknowledgeUrl = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.alpha.app/purchases/subscriptions/' +
+      encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(token) + ':acknowledge';
+    await client.request({ url: acknowledgeUrl, method: 'POST', data: {} });
+  }
+
+  return {
+    active: true,
+    expiresAt: new Date(expiry).toISOString(),
+    welcomeGoldGranted,
+    welcomeGold: welcomeGoldGranted ? 100 : 0,
+  };
 });
 exports.expirePlusEntitlements = onSchedule('every 60 minutes', async () => {
   const docs = await db.collection('users').where('plusActive', '==', true).where('plusExpiresAt', '<=', Timestamp.now()).limit(400).get();
