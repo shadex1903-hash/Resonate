@@ -18,6 +18,9 @@ class NotificationService {
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<User?>? _authSubscription;
+  Future<void> _tokenSyncQueue = Future<void>.value();
+  String? _activeUid;
+  String? _activeTokenId;
 
   static const _androidChannel = AndroidNotificationDetails(
     'alpha_notifications',
@@ -46,11 +49,15 @@ class NotificationService {
     );
 
     await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
-    await _saveCurrentPushToken();
     await _tokenRefreshSubscription?.cancel();
-    _tokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((_) => unawaited(_saveCurrentPushToken()));
+    _tokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen(
+      (_) => unawaited(_queueTokenSync(FirebaseAuth.instance.currentUser)),
+    );
     await _authSubscription?.cancel();
-    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) => unawaited(_saveCurrentPushToken()));
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen(
+      (user) => unawaited(_queueTokenSync(user)),
+    );
+    await _queueTokenSync(FirebaseAuth.instance.currentUser);
     await _foregroundSubscription?.cancel();
     _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
       final title = message.notification?.title;
@@ -64,22 +71,57 @@ class NotificationService {
     });
   }
 
-  Future<void> _saveCurrentPushToken() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null || token.isEmpty) return;
-    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .collection('pushTokens')
-        .doc(tokenId)
-        .set({
-          'token': token,
-          'platform': 'android',
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+  Future<void> _queueTokenSync(User? user) {
+    // Serialize auth changes and token refreshes so an older async operation
+    // cannot re-register this device under a user who has already signed out.
+    _tokenSyncQueue = _tokenSyncQueue
+        .then((_) => _syncPushToken(user))
+        .catchError((Object _) {});
+    return _tokenSyncQueue;
+  }
+
+  Future<void> _syncPushToken(User? user) async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      final tokenId = token == null || token.isEmpty
+          ? null
+          : base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+      final previousUid = _activeUid;
+      final previousTokenId = _activeTokenId;
+
+      if (previousUid != null &&
+          previousTokenId != null &&
+          (user?.uid != previousUid || tokenId != previousTokenId)) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(previousUid)
+            .collection('pushTokens')
+            .doc(previousTokenId)
+            .delete();
+      }
+
+      _activeUid = null;
+      _activeTokenId = null;
+      if (user == null || token == null || token.isEmpty || tokenId == null) {
+        return;
+      }
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('pushTokens')
+          .doc(tokenId)
+          .set({
+            'token': token,
+            'platform': 'android',
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      _activeUid = user.uid;
+      _activeTokenId = tokenId;
+    } catch (_) {
+      // Push registration is best-effort; notification setup must not crash
+      // app startup or surface an unhandled async error.
+    }
   }
 
   Future<void> dispose() async {
