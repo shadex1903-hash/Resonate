@@ -69,7 +69,7 @@ async function enforceSocialRateLimit(uid, action, limit, windowMs) {
     const activeWindow = Number.isSafeInteger(start) && start > 0 &&
       now - start >= 0 && now - start < windowMs;
     const nextCount = activeWindow ? count + 1 : 1;
-    if (activeWindow && (!Number.isSafeInteger(count) || count >= limit)) {
+    if (activeWindow && (!Number.isSafeInteger(count) || count < 0 || count >= limit)) {
       throw new HttpsError('resource-exhausted', 'Bu işlemi çok sık yapıyorsun. Biraz sonra tekrar dene.');
     }
     const value = { action, windowStartedAtMs: activeWindow ? start : now,
@@ -85,15 +85,29 @@ async function notify(uid, data) {
   const tokenDocs = await user(uid).collection('pushTokens').get();
   const tokens = tokenDocs.docs.map((d) => d.data().token).filter(Boolean);
   if (!tokens.length) return;
-  const result = await getMessaging().sendEachForMulticast({
-    tokens, notification: { title: data.title || 'ALPHA', body: data.body || '' },
-    data: Object.fromEntries(Object.entries(data.data || {}).map(([k, v]) => [k, String(v)])),
-    android: { priority: 'high', notification: { channelId: 'alpha_notifications' } },
-  });
+  const notification = {
+    title: data.title || 'ALPHA',
+    body: data.body || '',
+  };
+  const payload = Object.fromEntries(
+    Object.entries(data.data || {}).map(([k, v]) => [k, String(v)]),
+  );
   const deletes = [];
-  result.responses.forEach((r, i) => {
-    if (!r.success && ['messaging/invalid-registration-token', 'messaging/registration-token-not-registered'].includes(r.error?.code)) deletes.push(tokenDocs.docs[i].ref.delete());
-  });
+  // FCM multicast accepts at most 500 registration tokens per request.
+  for (let offset = 0; offset < tokenDocs.docs.length; offset += 500) {
+    const batchDocs = tokenDocs.docs.slice(offset, offset + 500);
+    const batchTokens = batchDocs.map((d) => d.data().token).filter(Boolean);
+    if (!batchTokens.length) continue;
+    const result = await getMessaging().sendEachForMulticast({
+      tokens: batchTokens, notification, data: payload,
+      android: { priority: 'high', notification: { channelId: 'alpha_notifications' } },
+    });
+    result.responses.forEach((r, i) => {
+      if (!r.success && ['messaging/invalid-registration-token', 'messaging/registration-token-not-registered'].includes(r.error?.code)) {
+        deletes.push(batchDocs[i].ref.delete());
+      }
+    });
+  }
   await Promise.all(deletes);
 }
 async function notifyFollowers(uid, payload) {
