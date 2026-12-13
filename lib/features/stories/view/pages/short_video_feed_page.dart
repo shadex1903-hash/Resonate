@@ -113,7 +113,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
         throw StateError('Yalnızca MP4 veya MOV video yükleyebilirsin.');
       }
       final fileSize = await file.length();
-      if (fileSize <= 0 || fileSize > 200 * 1024 * 1024) {
+      if (fileSize <= 0 || fileSize >= 200 * 1024 * 1024) {
         throw StateError('Video boş olamaz ve 200 MB sınırını aşamaz.');
       }
       final refStorage = ref.read(firebaseStorageProvider).ref('shortVideos/$uid/$id.$ext');
@@ -292,7 +292,7 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       }
       final fileSize = await file.length();
       final maxBytes = choice == 'video' ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
-      if (fileSize <= 0 || fileSize > maxBytes) {
+      if (fileSize <= 0 || fileSize >= maxBytes) {
         throw StateError(choice == 'video'
             ? 'Video hikâyesi 50 MB sınırını aşamaz.'
             : 'Fotoğraf hikâyesi 15 MB sınırını aşamaz.');
