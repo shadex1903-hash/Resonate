@@ -270,6 +270,23 @@ test("shared wheel payout rejects an invalid winning multiplier", () => {
   assert.throws(() => calculateSharedWheelPayout({ red: 10 }, { red: 0 }, "red"), TypeError);
 });
 
+test("shared wheel stakes are limited to five colors and 500 Gold", () => {
+  assert.equal(validateSharedWheelBets({ red: 100, blue: 100, green: 100, yellow: 100, purple: 100 }).valid, true);
+  assert.equal(validateSharedWheelBets({ red: 100, blue: 100, green: 100, yellow: 100, purple: 100, white: 1 }).error, "too_many_colors");
+  assert.equal(validateSharedWheelBets({ red: 500, blue: 1 }).error, "stake_limit_exceeded");
+});
+
+for (const path of ["/v1/room-games/wheel/state", "/v1/room-games/wheel/settle"]) {
+  test(path + " requires Firebase authentication", async () => {
+    const response = await worker.fetch(new Request("https://alpha-api.test" + path, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ roomId: "alpha_public_1" }),
+    }), {});
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+  });
+}
+
 test("wheel payout odds retain the existing 1 Gold game table", () => {
   assert.deepEqual([0, 34, 35, 74, 75, 94, 95, 99].map(wheelRewardForRoll), [0, 0, 1, 1, 2, 2, 3, 3]);
 });
