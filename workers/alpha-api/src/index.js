@@ -1204,15 +1204,18 @@ export default {
         return json({ error: "livekit_not_configured" }, 503, headers);
       }
       if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return json({ error: "firebase_admin_not_configured" }, 503, headers);
+      let stage = "firebase_admin_auth";
       try {
         const googleToken = await getGoogleAccessToken(env);
         const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
         const firestoreHeaders = { authorization: "Bearer " + googleToken, "content-type": "application/json" };
+        stage = "livekit_list_rooms";
         const listed = await liveKitAdminRequest(env, "/twirp/livekit.RoomService/ListRooms", { names: ALPHA_ROOM_DEFINITIONS.map((room) => room.id) });
         const liveRooms = new Set((listed.rooms || []).map((room) => room.name));
         for (const room of ALPHA_ROOM_DEFINITIONS) {
           let liveRoomMissing = !liveRooms.has(room.id);
           if (liveRoomMissing) {
+            stage = "livekit_create_room";
             try {
               await liveKitAdminRequest(env, "/twirp/livekit.RoomService/CreateRoom", {
                 name: room.id, empty_timeout: 31536000, max_participants: room.capacity,
@@ -1224,6 +1227,7 @@ export default {
             }
           }
 
+          stage = "firestore_read_room";
           const docUrl = base + "/rooms/" + room.id;
           let existing = await fetch(docUrl, { headers: firestoreHeaders });
           if (!existing.ok && existing.status !== 404) throw new Error("firestore_read_failed");
@@ -1255,6 +1259,7 @@ export default {
           };
 
           if (liveRoomMissing) {
+            stage = "firestore_cleanup_stale_participants";
             const staleMembers = await fetch(docUrl + "/participants?pageSize=100", { headers: firestoreHeaders });
             if (staleMembers.status !== 404 && !staleMembers.ok) throw new Error("firestore_participant_list_failed");
             const staleData = staleMembers.ok ? await staleMembers.json() : {};
@@ -1270,6 +1275,7 @@ export default {
           }
 
           if (existing.status === 404) {
+            stage = "firestore_create_room_document";
             fields.createdAt = { timestampValue: now };
             const created = await fetch(docUrl + "?currentDocument.exists=false", {
               method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
@@ -1280,6 +1286,7 @@ export default {
               if (!retry.ok) throw new Error("alpha_room_document_race_recovery_failed");
             }
           } else {
+            stage = "firestore_repair_room_document";
             const updateMask = Object.keys(fields).map((field) => "updateMask.fieldPaths=" + encodeURIComponent(field)).join("&");
             const updated = await fetch(docUrl + "?" + updateMask, {
               method: "PATCH", headers: firestoreHeaders, body: JSON.stringify({ fields }),
@@ -1291,7 +1298,12 @@ export default {
       } catch (error) {
         const reason = String(error?.message || error);
         const status = reason.includes("not_configured") ? 503 : 502;
-        return json({ error: status === 503 ? reason : "alpha_rooms_setup_failed" }, status, headers);
+        const safeCause = reason.replace(/[^A-Za-z0-9_:\-]/g, "").slice(0, 100) || "unknown";
+        return json({
+          error: status === 503 ? reason : "alpha_rooms_setup_failed",
+          stage,
+          cause: safeCause,
+        }, status, headers);
       }
     }
 
