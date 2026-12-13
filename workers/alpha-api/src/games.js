@@ -165,6 +165,41 @@ async function commitWrites(base, googleToken, writes) {
   return true;
 }
 
+async function queryWheelBets(base, googleToken, roomId, round) {
+  const response = await fetch(base + ":runQuery", {
+    method: "POST",
+    headers: { authorization: "Bearer " + googleToken, "content-type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "roomMiniGameBets" }],
+        where: {
+          compositeFilter: {
+            op: "AND",
+            filters: [
+              { fieldFilter: { field: { fieldPath: "roomId" }, op: "EQUAL", value: { stringValue: roomId } } },
+              { fieldFilter: { field: { fieldPath: "round" }, op: "EQUAL", value: { integerValue: String(round) } } },
+            ],
+          },
+        },
+        limit: 100,
+      },
+    }),
+  });
+  if (!response.ok) throw new Error("wheel_bets_query_failed");
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error("wheel_bets_query_invalid");
+  const documents = rows.map((row) => row?.document).filter(Boolean);
+  if (documents.length >= 100) throw new Error("wheel_bet_participant_limit_exceeded");
+  return documents;
+}
+
+function mapIntegerFields(fields, name) {
+  const nested = fields?.[name]?.mapValue?.fields || {};
+  return Object.fromEntries(Object.entries(nested).map(([key, value]) => [
+    key, Number(value.integerValue ?? value.doubleValue),
+  ]));
+}
+
 export async function getGoogleToken(env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("firebase_admin_not_configured");
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
@@ -211,6 +246,8 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     "/v1/games/mines/cashout",
     "/v1/room-games/wheel/spin",
     "/v1/room-games/wheel/bet",
+    "/v1/room-games/wheel/settle",
+    "/v1/room-games/wheel/state",
     "/v1/room-games/mines/start",
     "/v1/room-games/mines/reveal",
     "/v1/room-games/mines/vote",
@@ -241,6 +278,119 @@ export async function handleGameRequest(request, env, headers, pathname, verifyF
     const googleToken = await getGoogleToken(env);
     const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
     const uid = auth.user.uid;
+    if (pathname === "/v1/room-games/wheel/state" || pathname === "/v1/room-games/wheel/settle") {
+      const roomId = body?.roomId;
+      if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) {
+        return json({ error: "invalid_room_id" }, 400, headers);
+      }
+      const member = await readDocument(base,
+        "rooms/" + encodeURIComponent(roomId) + "/participants/" + encodeURIComponent(uid), googleToken);
+      if (!member) return json({ error: "room_membership_required" }, 403, headers);
+      const gamePath = "roomMiniGames/" + encodeURIComponent(roomId);
+      const game = await readDocument(base, gamePath, googleToken);
+      if (!game || game.fields?.game?.stringValue !== "wheel") {
+        return json({ error: "wheel_round_not_found" }, 404, headers);
+      }
+      const round = integerField(game.fields, "round");
+      if (!Number.isSafeInteger(round) || round < 1) return json({ error: "invalid_room_game_state" }, 409, headers);
+      const ownBet = await readDocument(base,
+        "roomMiniGameBets/" + encodeURIComponent(roomId + "_" + round + "_" + uid), googleToken);
+      if (pathname === "/v1/room-games/wheel/state") {
+        return json({
+          roomId, round, status: game.fields.status?.stringValue || "unknown",
+          bettingEndsAt: game.fields.bettingEndsAt?.timestampValue || null,
+          winningColor: game.fields.winningColor?.stringValue || null,
+          winningMultiplier: integerField(game.fields, "winningMultiplier"),
+          multipliers: mapIntegerFields(game.fields, "multipliers"),
+          bets: Object.fromEntries(SHARED_WHEEL_COLORS.map((color) => [color, integerField(ownBet?.fields, color)]).filter(([, amount]) => amount > 0)),
+          total: integerField(ownBet?.fields, "total"),
+        }, 200, headers);
+      }
+      if (game.fields.status?.stringValue === "settled") {
+        return json({
+          roomId, round, status: "settled",
+          winningColor: game.fields.winningColor?.stringValue || null,
+          winningMultiplier: integerField(game.fields, "winningMultiplier"),
+          payoutGold: integerField(await readDocument(base,
+            "wheelSettlementReceipts/" + encodeURIComponent(roomId + "_" + round + "_" + uid), googleToken)?.fields, "payoutGold"),
+        }, 200, headers);
+      }
+      if (game.fields.status?.stringValue !== "betting") {
+        return json({ error: "wheel_round_not_settleable" }, 409, headers);
+      }
+      const endsAt = Date.parse(game.fields.bettingEndsAt?.timestampValue || "");
+      if (!Number.isFinite(endsAt) || Date.now() < endsAt) {
+        return json({ error: "wheel_betting_still_open", bettingEndsAt: game.fields.bettingEndsAt?.timestampValue || null }, 409, headers);
+      }
+      const multipliers = mapIntegerFields(game.fields, "multipliers");
+      if (SHARED_WHEEL_COLORS.some((color) =>
+        !Number.isSafeInteger(multipliers[color]) || multipliers[color] < 2 || multipliers[color] > 10)) {
+        return json({ error: "invalid_wheel_multipliers" }, 409, headers);
+      }
+      const random = crypto.getRandomValues(new Uint32Array(1))[0];
+      const winningColor = SHARED_WHEEL_COLORS[random % SHARED_WHEEL_COLORS.length];
+      const winningMultiplier = multipliers[winningColor];
+      const betDocuments = await queryWheelBets(base, googleToken, roomId, round);
+      const writes = [];
+      const payoutByUid = new Map();
+      for (const betDocument of betDocuments) {
+        const fields = betDocument.fields || {};
+        const bettorUid = fields.uid?.stringValue;
+        if (typeof bettorUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(bettorUid)) {
+          return json({ error: "invalid_wheel_bet_owner" }, 409, headers);
+        }
+        const amounts = Object.fromEntries(SHARED_WHEEL_COLORS.map((color) => [color, integerField(fields, color)]).filter(([, amount]) => amount > 0));
+        const validation = validateSharedWheelBets(amounts);
+        if (!validation.valid || integerField(fields, "total") !== validation.total ||
+            fields.roomId?.stringValue !== roomId || integerField(fields, "round") !== round) {
+          return json({ error: "invalid_wheel_bet_record" }, 409, headers);
+        }
+        const payout = (validation.bets[winningColor] || 0) * winningMultiplier;
+        if (!Number.isSafeInteger(payout)) return json({ error: "wheel_payout_overflow" }, 409, headers);
+        payoutByUid.set(bettorUid, payout);
+        const profile = await readDocument(base, "users/" + encodeURIComponent(bettorUid), googleToken);
+        const balance = integerField(profile?.fields, "goldBalance");
+        const balanceAfter = balance + payout;
+        if (!profile || !Number.isSafeInteger(balance) || balance < 0 || !Number.isSafeInteger(balanceAfter)) {
+          return json({ error: "wheel_bettor_wallet_invalid" }, 409, headers);
+        }
+        if (payout > 0) {
+          writes.push({
+            update: { name: base + "/users/" + encodeURIComponent(bettorUid), fields: {
+              goldBalance: { integerValue: String(balanceAfter) }, updatedAt: { timestampValue: new Date().toISOString() },
+            } },
+            updateMask: { fieldPaths: ["goldBalance", "updatedAt"] },
+            currentDocument: { updateTime: profile.updateTime },
+          });
+        }
+        const receiptPath = "wheelSettlementReceipts/" + encodeURIComponent(roomId + "_" + round + "_" + bettorUid);
+        writes.push({
+          update: { name: base + "/" + receiptPath, fields: {
+            uid: { stringValue: bettorUid }, roomId: { stringValue: roomId },
+            round: { integerValue: String(round) }, winningColor: { stringValue: winningColor },
+            winningMultiplier: { integerValue: String(winningMultiplier) },
+            payoutGold: { integerValue: String(payout) }, createdAt: { timestampValue: new Date().toISOString() },
+          } },
+          currentDocument: { exists: false },
+        });
+      }
+      writes.push({
+        update: { name: base + "/" + gamePath, fields: {
+          status: { stringValue: "settled" }, winningColor: { stringValue: winningColor },
+          winningMultiplier: { integerValue: String(winningMultiplier) },
+          settledAt: { timestampValue: new Date().toISOString() },
+        } },
+        updateMask: { fieldPaths: ["status", "winningColor", "winningMultiplier", "settledAt"] },
+        currentDocument: { updateTime: game.updateTime },
+      });
+      const settled = await commitWrites(base, googleToken, writes);
+      if (!settled) return json({ error: "wheel_settlement_conflict_retry" }, 409, headers);
+      return json({
+        roomId, round, status: "settled", winningColor, winningMultiplier,
+        payoutGold: payoutByUid.get(uid) || 0,
+      }, 200, headers);
+    }
+
     if (pathname === "/v1/room-games/wheel/bet") {
       const roomId = body?.roomId;
       const color = body?.color;
