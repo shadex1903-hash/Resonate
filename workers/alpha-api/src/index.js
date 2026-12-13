@@ -107,6 +107,13 @@ async function getGoogleAccessToken(env) {
   return data.access_token;
 }
 
+export function liveKitAdminGrants(path, body = {}) {
+  if (path.endsWith("/ListRooms")) return { roomList: true };
+  if (path.endsWith("/CreateRoom") || path.endsWith("/DeleteRoom")) return { roomCreate: true };
+  if (typeof body.room !== "string" || !body.room) throw new Error("livekit_admin_room_required");
+  return { roomAdmin: true, room: body.room };
+}
+
 async function liveKitAdminRequest(env, path, body) {
   const now = Math.floor(Date.now() / 1000);
   // LiveKit API secrets are symmetric HS256 secrets, not RSA private-key PEMs.
@@ -116,7 +123,7 @@ async function liveKitAdminRequest(env, path, body) {
     iss: env.LIVEKIT_API_KEY,
     nbf: now - 5,
     exp: now + 300,
-    video: { roomCreate: true, roomList: true, roomAdmin: true },
+    video: liveKitAdminGrants(path, body),
   });
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET),

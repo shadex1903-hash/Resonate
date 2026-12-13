@@ -1,8 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { adminGrantRetryDelayMs, canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
+import worker, { liveKitAdminGrants, adminGrantRetryDelayMs, canGrantRoomCameraPermission, getAllowedPublishSources, isValidPrivateRoomCapacity, isValidRoomCreationCapacity } from "../src/index.js";
 import { wheelRewardForRoll, minesCashoutReward, selectMinePositions, chooseMineVoteWinner, validateSharedWheelBets, calculateSharedWheelPayout } from "../src/games.js";
 import { dailyLimitFor, extensionSeconds } from "../src/room_economy.js";
+
+test("LiveKit ListRooms token gets only the roomList grant", () => {
+  assert.deepEqual(liveKitAdminGrants("/twirp/livekit.RoomService/ListRooms", { names: ["alpha_public_1"] }), { roomList: true });
+});
+
+test("LiveKit room creation and deletion use roomCreate grant", () => {
+  assert.deepEqual(liveKitAdminGrants("/twirp/livekit.RoomService/CreateRoom", { name: "alpha_public_1" }), { roomCreate: true });
+  assert.deepEqual(liveKitAdminGrants("/twirp/livekit.RoomService/DeleteRoom", { room: "alpha_public_1" }), { roomCreate: true });
+});
+
+test("LiveKit room administration is scoped to the requested room", () => {
+  assert.deepEqual(liveKitAdminGrants("/twirp/livekit.RoomService/ListParticipants", { room: "alpha_public_1" }), { roomAdmin: true, room: "alpha_public_1" });
+  assert.throws(() => liveKitAdminGrants("/twirp/livekit.RoomService/ListParticipants", {}), /livekit_admin_room_required/);
+});
 
 test("admin reward retry backoff is bounded and increases between conflicts", () => {
   assert.deepEqual(
