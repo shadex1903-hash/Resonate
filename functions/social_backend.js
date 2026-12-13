@@ -82,9 +82,13 @@ async function notify(uid, data) {
   const profile = await user(uid).get();
   if (!profile.exists || profile.data().notificationsEnabled === false) return;
   await user(uid).collection('notifications').add({ ...data, read: false, createdAt: FieldValue.serverTimestamp() });
-  const tokenDocs = await user(uid).collection('pushTokens').get();
-  const tokens = tokenDocs.docs.map((d) => d.data().token).filter(Boolean);
-  if (!tokens.length) return;
+  let tokenDocs;
+  try {
+    tokenDocs = await user(uid).collection('pushTokens').get();
+  } catch (_) {
+    return; // The in-app notification is already saved.
+  }
+  if (!tokenDocs.docs.some((d) => typeof d.data().token === 'string' && d.data().token)) return;
   const notification = {
     title: data.title || 'ALPHA',
     body: data.body || '',
@@ -95,25 +99,35 @@ async function notify(uid, data) {
   const deletes = [];
   // FCM multicast accepts at most 500 registration tokens per request.
   for (let offset = 0; offset < tokenDocs.docs.length; offset += 500) {
-    const batchDocs = tokenDocs.docs.slice(offset, offset + 500);
-    const batchTokens = batchDocs.map((d) => d.data().token).filter(Boolean);
+    const batchDocs = tokenDocs.docs.slice(offset, offset + 500)
+      .filter((d) => typeof d.data().token === 'string' && d.data().token);
+    const batchTokens = batchDocs.map((d) => d.data().token);
     if (!batchTokens.length) continue;
-    const result = await getMessaging().sendEachForMulticast({
-      tokens: batchTokens, notification, data: payload,
-      android: { priority: 'high', notification: { channelId: 'alpha_notifications' } },
-    });
-    result.responses.forEach((r, i) => {
-      if (!r.success && ['messaging/invalid-registration-token', 'messaging/registration-token-not-registered'].includes(r.error?.code)) {
-        deletes.push(batchDocs[i].ref.delete());
-      }
-    });
+    try {
+      const result = await getMessaging().sendEachForMulticast({
+        tokens: batchTokens, notification, data: payload,
+        android: { priority: 'high', notification: { channelId: 'alpha_notifications' } },
+      });
+      result.responses.forEach((r, i) => {
+        if (!r.success && ['messaging/invalid-registration-token', 'messaging/registration-token-not-registered'].includes(r.error?.code)) {
+          deletes.push(batchDocs[i].ref.delete());
+        }
+      });
+    } catch (_) {
+      // Push is best effort; the in-app notification is durable.
+      return;
+    }
   }
   await Promise.all(deletes);
 }
 async function notifyFollowers(uid, payload) {
   const docs = await db.collection('followers').where('followingUserId', '==', uid).get();
   const ids = [...new Set(docs.docs.map((d) => d.data().followerUserId).filter((v) => typeof v === 'string' && v !== uid))];
-  await Promise.all(ids.map((id) => notify(id, payload)));
+  // Bound fan-out concurrency so a creator with a large audience cannot
+  // overwhelm Firestore or FCM when publishing a single item.
+  for (let offset = 0; offset < ids.length; offset += 25) {
+    await Promise.all(ids.slice(offset, offset + 25).map((id) => notify(id, payload)));
+  }
 }
 
 exports.createFirebaseStory = onCall(async (request) => {
