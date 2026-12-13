@@ -107,7 +107,7 @@ async function getGoogleAccessToken(env) {
   return data.access_token;
 }
 
-async function liveKitAdminRequest(env, method, path, body) {
+async function liveKitAdminRequest(env, path, body) {
   const now = Math.floor(Date.now() / 1000);
   // LiveKit API secrets are symmetric HS256 secrets, not RSA private-key PEMs.
   // signJwt() is reserved for Firebase service-account RS256 assertions.
