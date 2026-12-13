@@ -109,6 +109,13 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final file = File(picked.path);
       final ext = picked.path.split('.').last.toLowerCase();
+      if (!const ['mp4', 'mov'].contains(ext)) {
+        throw StateError('Yalnızca MP4 veya MOV video yükleyebilirsin.');
+      }
+      final fileSize = await file.length();
+      if (fileSize <= 0 || fileSize > 200 * 1024 * 1024) {
+        throw StateError('Video boş olamaz ve 200 MB sınırını aşamaz.');
+      }
       final refStorage = ref.read(firebaseStorageProvider).ref('shortVideos/$uid/$id.$ext');
       final uploaded = await refStorage.putFile(file, SettableMetadata(contentType: ext == 'mov' ? 'video/quicktime' : 'video/mp4'));
       // Read the URL from the completed upload snapshot, not a stale reference.
@@ -275,8 +282,30 @@ class _ShortVideoFeedPageState extends ConsumerState<ShortVideoFeedPage> {
       final uid = ref.read(firebaseAuthProvider).currentUser!.uid;
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final ext = picked.path.split('.').last.toLowerCase();
+      final file = File(picked.path);
+      final imageExtensions = const ['jpg', 'jpeg', 'png', 'webp'];
+      final videoExtensions = const ['mp4', 'mov'];
+      if (choice == 'video' ? !videoExtensions.contains(ext) : !imageExtensions.contains(ext)) {
+        throw StateError(choice == 'video'
+            ? 'Hikâye videosu MP4 veya MOV olmalı.'
+            : 'Hikâye fotoğrafı JPG, PNG veya WEBP olmalı.');
+      }
+      final fileSize = await file.length();
+      final maxBytes = choice == 'video' ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (fileSize <= 0 || fileSize > maxBytes) {
+        throw StateError(choice == 'video'
+            ? 'Video hikâyesi 50 MB sınırını aşamaz.'
+            : 'Fotoğraf hikâyesi 15 MB sınırını aşamaz.');
+      }
+      final contentType = switch (ext) {
+        'mov' => 'video/quicktime',
+        'mp4' => 'video/mp4',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
       final storageRef = ref.read(firebaseStorageProvider).ref('socialStories/$uid/$id.$ext');
-      final uploaded = await storageRef.putFile(File(picked.path), SettableMetadata(contentType: choice == 'video' ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4') : (ext == 'png' ? 'image/png' : 'image/jpeg')));
+      final uploaded = await storageRef.putFile(file, SettableMetadata(contentType: contentType));
       final metadata = await uploaded.ref.getMetadata();
       if ((metadata.size ?? 0) <= 0) throw StateError('Yüklenen hikâye boş görünüyor.');
       final url = await uploaded.ref.getDownloadURL();
@@ -489,6 +518,13 @@ class _VideoPostCard extends StatelessWidget {
   final VoidCallback onTogglePlayback, onToggleMute, onLike, onComments, onSave, onReport, onOpenCreator;
   final bool isSaved;
 
+  String _compactCount(Object? raw) {
+    final value = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '') ?? 0;
+    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)} Mn';
+    if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)} B';
+    return value.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = data['authorName'] as String? ?? 'ALPHA kullanıcısı';
@@ -503,9 +539,9 @@ class _VideoPostCard extends StatelessWidget {
                 : const Center(child: CircularProgressIndicator(color: _cyan))),
         Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(.18), Colors.transparent, Colors.black.withOpacity(.76)]))))),
         Positioned(right: 12, bottom: 28, child: Column(children: [
-          _Action(icon: Icons.favorite_rounded, label: 'Beğen', onTap: onLike, color: const Color(0xFFFF477E)),
+          _Action(icon: Icons.favorite_rounded, label: 'Beğen ${_compactCount(data['likeCount'])}', onTap: onLike, color: const Color(0xFFFF477E)),
           const SizedBox(height: 18),
-          _Action(icon: Icons.mode_comment_outlined, label: 'Yorumlar', onTap: onComments),
+          _Action(icon: Icons.mode_comment_outlined, label: 'Yorum ${_compactCount(data['commentCount'])}', onTap: onComments),
           const SizedBox(height: 18),
           _Action(icon: isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: isSaved ? 'Kaydedildi' : 'Kaydet', onTap: onSave, color: isSaved ? _gold : Colors.white),
           const SizedBox(height: 18),
@@ -529,7 +565,15 @@ class _VideoPostCard extends StatelessWidget {
           InkWell(onTap: onOpenCreator, child: Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
           if (caption.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14))),
           const SizedBox(height: 8),
-          const Row(children: [Icon(Icons.graphic_eq, color: _cyan, size: 15), SizedBox(width: 5), Text('ALPHA kısa video', style: TextStyle(color: Colors.white70, fontSize: 11))]),
+          Row(children: [
+            const Icon(Icons.graphic_eq, color: _cyan, size: 15),
+            const SizedBox(width: 5),
+            const Text('ALPHA kısa video', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            const SizedBox(width: 10),
+            const Icon(Icons.visibility_outlined, color: Colors.white70, size: 14),
+            const SizedBox(width: 4),
+            Text(_compactCount(data['viewCount']), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ]),
         ])),
         if (controller != null && !controller!.value.isPlaying)
           const Center(child: Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 64)),
