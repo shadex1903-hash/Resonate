@@ -16,6 +16,7 @@ class FriendsNotifier extends _$FriendsNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _friendsSub;
 
   final Set<String> _requestsInFlight = <String>{};
+  final Set<String> _relationshipMutationsInFlight = <String>{};
   bool _pendingRealtimeRefresh = false;
 
   @override
@@ -78,51 +79,74 @@ class FriendsNotifier extends _$FriendsNotifier {
   }
 
   Future<void> acceptFriendRequest(FriendsModel friendModel) async {
-    final updated = await ref
-        .read(friendsRepositoryProvider)
-        .acceptFriendRequest(friendModel);
+    final mutationKey = 'accept:${friendModel.docId}';
+    if (!_relationshipMutationsInFlight.add(mutationKey)) return;
+    try {
+      final updated = await ref
+          .read(friendsRepositoryProvider)
+          .acceptFriendRequest(friendModel);
 
-    final current = state.value;
-    if (current == null || !ref.mounted) return;
-    state = AsyncData(
-      current.copyWith(
-        friends: [...current.friends, updated],
-        friendRequests: current.friendRequests
-            .where((request) => request.docId != friendModel.docId)
-            .toList(),
-      ),
-    );
+      final current = state.value;
+      if (current == null || !ref.mounted) return;
+      final friends = [
+        for (final friend in current.friends)
+          if (friend.docId != updated.docId) friend,
+        updated,
+      ];
+      state = AsyncData(
+        current.copyWith(
+          friends: friends,
+          friendRequests: current.friendRequests
+              .where((request) => request.docId != friendModel.docId)
+              .toList(),
+        ),
+      );
+    } finally {
+      _relationshipMutationsInFlight.remove(mutationKey);
+    }
   }
 
   Future<void> declineFriendRequest(FriendsModel friendModel) async {
-    await ref.read(friendsRepositoryProvider).deleteFriendRow(friendModel.docId);
+    final mutationKey = 'decline:${friendModel.docId}';
+    if (!_relationshipMutationsInFlight.add(mutationKey)) return;
+    try {
+      await ref.read(friendsRepositoryProvider).deleteFriendRow(friendModel.docId);
 
-    final current = state.value;
-    if (current == null || !ref.mounted) return;
-    state = AsyncData(
-      current.copyWith(
-        friendRequests: current.friendRequests
-            .where((request) => request.docId != friendModel.docId)
-            .toList(),
-      ),
-    );
+      final current = state.value;
+      if (current == null || !ref.mounted) return;
+      state = AsyncData(
+        current.copyWith(
+          friendRequests: current.friendRequests
+              .where((request) => request.docId != friendModel.docId)
+              .toList(),
+        ),
+      );
+    } finally {
+      _relationshipMutationsInFlight.remove(mutationKey);
+    }
   }
 
   Future<void> removeFriend(FriendsModel friendModel) async {
-    await ref.read(friendsRepositoryProvider).deleteFriendRow(friendModel.docId);
+    final mutationKey = 'remove:${friendModel.docId}';
+    if (!_relationshipMutationsInFlight.add(mutationKey)) return;
+    try {
+      await ref.read(friendsRepositoryProvider).deleteFriendRow(friendModel.docId);
 
-    final current = state.value;
-    if (current == null || !ref.mounted) return;
-    state = AsyncData(
-      current.copyWith(
-        friends: current.friends
-            .where((friend) => friend.docId != friendModel.docId)
-            .toList(),
-        friendRequests: current.friendRequests
-            .where((request) => request.docId != friendModel.docId)
-            .toList(),
-      ),
-    );
+      final current = state.value;
+      if (current == null || !ref.mounted) return;
+      state = AsyncData(
+        current.copyWith(
+          friends: current.friends
+              .where((friend) => friend.docId != friendModel.docId)
+              .toList(),
+          friendRequests: current.friendRequests
+              .where((request) => request.docId != friendModel.docId)
+              .toList(),
+        ),
+      );
+    } finally {
+      _relationshipMutationsInFlight.remove(mutationKey);
+    }
   }
 
   // Realtime sync
