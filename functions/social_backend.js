@@ -53,7 +53,30 @@ const PLUS_PRODUCTS = new Set(['alpha_plus_monthly', 'alpha_plus_yearly']);
 const uidOf = (r) => { if (!r.auth) throw new HttpsError('unauthenticated', 'Sign in required.'); return r.auth.uid; };
 const required = (v, n, max = 500) => { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new HttpsError('invalid-argument', 'Invalid ' + n); return v.trim(); };
 const user = (uid) => db.collection('users').doc(uid);
+
 const dayKey = () => new Date().toISOString().slice(0, 10);
+
+// Server-enforced social quotas protect the feed from spam and accidental
+// retry storms. Each action has an independent fixed window per account.
+async function enforceSocialRateLimit(uid, action, limit, windowMs) {
+  const ref = user(uid).collection('socialRateLimits').doc(action);
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? snap.data() : {};
+    const start = Number(data.windowStartedAtMs || 0);
+    const count = Number(data.count || 0);
+    const activeWindow = Number.isSafeInteger(start) && start > 0 &&
+      now - start >= 0 && now - start < windowMs;
+    const nextCount = activeWindow ? count + 1 : 1;
+    if (activeWindow && (!Number.isSafeInteger(count) || count >= limit)) {
+      throw new HttpsError('resource-exhausted', 'Bu işlemi çok sık yapıyorsun. Biraz sonra tekrar dene.');
+    }
+    const value = { action, windowStartedAtMs: activeWindow ? start : now,
+      count: nextCount, updatedAt: FieldValue.serverTimestamp() };
+    if (snap.exists) tx.set(ref, value); else tx.create(ref, value);
+  });
+}
 
 async function notify(uid, data) {
   const profile = await user(uid).get();
@@ -1393,6 +1416,7 @@ exports.publishShortVideo = onCall(async (request) => {
   if (!ownedStorageUrl(mediaUrl, 'shortVideos', uid, postId)) {
     throw new HttpsError('permission-denied', 'Video must be uploaded to your own account storage.');
   }
+  await enforceSocialRateLimit(uid, 'video_publish', 5, 60 * 60 * 1000);
   const profile = await user(uid).get();
   if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
   const p = profile.data() || {};
@@ -1406,7 +1430,9 @@ exports.publishShortVideo = onCall(async (request) => {
     caption,
     status: 'published',
     likeCount: 0,
+    commentCount: 0,
     viewCount: 0,
+    moderationStatus: 'approved',
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
@@ -1466,19 +1492,50 @@ exports.toggleShortVideoSave = onCall(async (request) => {
 exports.addShortVideoComment = onCall(async (request) => {
   const uid = uidOf(request);
   const postId = required(request.data?.postId, 'postId', 150);
-  const text = required(request.data?.text, 'text', 300).trim();
+  const text = required(request.data?.text, 'text', 300)
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '')
+    .trim();
   if (!text) throw new HttpsError('invalid-argument', 'Yorum boş olamaz.');
+  await enforceSocialRateLimit(uid, 'video_comment', 30, 60 * 60 * 1000);
   const postRef = db.collection('videoPosts').doc(postId);
-  const [post, profile] = await Promise.all([postRef.get(), user(uid).get()]);
-  if (!post.exists || post.data().status !== 'published') throw new HttpsError('not-found', 'Video bulunamadı.');
-  if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
-  const p = profile.data() || {};
+  const profileRef = user(uid);
   const commentRef = postRef.collection('comments').doc();
-  await commentRef.create({
-    uid, authorName: p.displayName || p.name || 'ALPHA kullanıcısı',
-    username: p.username || '', text, createdAt: FieldValue.serverTimestamp(),
+  let creatorUid = '';
+  const result = await db.runTransaction(async (tx) => {
+    const [post, profile] = await Promise.all([tx.get(postRef), tx.get(profileRef)]);
+    if (!post.exists || post.data().status !== 'published' ||
+        post.data().moderationStatus === 'review') {
+      throw new HttpsError('not-found', 'Video bulunamadı.');
+    }
+    if (!profile.exists) throw new HttpsError('failed-precondition', 'Kullanıcı profili bulunamadı.');
+    const p = profile.data() || {};
+    creatorUid = post.data().uid || '';
+    tx.create(commentRef, {
+      uid, authorUid: uid,
+      authorName: p.displayName || p.name || 'ALPHA kullanıcısı',
+      username: p.username || '',
+      avatarUrl: p.profileImageUrl || p.photoUrl || '',
+      text, createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(postRef, {
+      commentCount: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { commentId: commentRef.id };
   });
-  return { commentId: commentRef.id };
+  if (creatorUid && creatorUid !== uid) {
+    try {
+      const p = (await profileRef.get()).data() || {};
+      await notify(creatorUid, {
+        type: 'videoComment', title: 'Videona yorum yapıldı',
+        body: (p.username || p.displayName || 'Bir kullanıcı') + ' videona yorum yaptı.',
+        data: { postId, commentId: result.commentId, uid, type: 'videoComment' },
+      });
+    } catch (_) {
+      // Notification delivery must not undo a successfully posted comment.
+    }
+  }
+  return result;
 });
 
 exports.recordShortVideoView = onCall(async (request) => {
@@ -1489,10 +1546,11 @@ exports.recordShortVideoView = onCall(async (request) => {
   let counted = false;
   await db.runTransaction(async (tx) => {
     const [post, view] = await Promise.all([tx.get(postRef), tx.get(viewRef)]);
-    if (!post.exists || post.data().status !== 'published') {
+    if (!post.exists || post.data().status !== 'published' ||
+        post.data().moderationStatus === 'review') {
       throw new HttpsError('not-found', 'Video bulunamadı.');
     }
-    if (view.exists) return;
+    if (post.data().uid === uid || view.exists) return;
     tx.create(viewRef, { uid, createdAt: FieldValue.serverTimestamp() });
     tx.update(postRef, {
       viewCount: FieldValue.increment(1),
@@ -1511,6 +1569,7 @@ exports.reportShortVideo = onCall(async (request) => {
   if (!allowedReasons.includes(reason)) {
     throw new HttpsError('invalid-argument', 'Geçersiz şikâyet nedeni.');
   }
+  await enforceSocialRateLimit(uid, 'video_report', 10, 24 * 60 * 60 * 1000);
   const postRef = db.collection('videoPosts').doc(postId);
   const reportRef = postRef.collection('reports').doc(uid);
   let reportCount = 0;
@@ -1539,7 +1598,11 @@ exports.reportShortVideo = onCall(async (request) => {
       reportCount,
       updatedAt: FieldValue.serverTimestamp(),
     };
-    if (reportCount >= 5) update.moderationStatus = 'review';
+    if (reportCount >= 5) {
+      update.moderationStatus = 'review';
+      update.status = 'review';
+      update.reviewQueuedAt = FieldValue.serverTimestamp();
+    }
     tx.update(postRef, update);
   });
   return { reported: true, reportCount };
@@ -1555,6 +1618,7 @@ exports.publishSocialStory = onCall(async (request) => {
       !ownedStorageUrl(mediaUrl, 'socialStories', uid, storyId)) {
     throw new HttpsError('permission-denied', 'Hikâye medyası kendi hesabına yüklenmelidir.');
   }
+  await enforceSocialRateLimit(uid, 'story_publish', 20, 24 * 60 * 60 * 1000);
   const profile = await user(uid).get();
   if (!profile.exists) throw new HttpsError('failed-precondition', 'Complete your profile first.');
   const p = profile.data() || {};
