@@ -95,47 +95,68 @@ class FirebaseSocialRepository {
     );
   }
 
-  Future<List<Story>> fetchRecommendedStories(String currentUid) async {
-    final result = await _db.collection('stories').orderBy('createdAt', descending: true).limit(10).get();
+  /// Loads per-viewer like state in small concurrent batches. The previous
+  /// serial N+1 reads made a 100-story profile take up to 100 network round trips.
+  /// Batching keeps ordering stable while limiting bursts against Firestore.
+  Future<List<Story>> _loadStoriesWithLikeState(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents, {
+    required String likedByUid,
+    String? viewerUid,
+    bool onlyLiked = false,
+  }) async {
+    const batchSize = 10;
     final stories = <Story>[];
-    for (final doc in result.docs) {
-      final liked = await doc.reference.collection('likes').doc(currentUid).get();
-      stories.add(_storyFromDoc(doc, viewerUid: currentUid).copyWith(isLikedByCurrentUser: liked.exists));
+    for (var start = 0; start < documents.length; start += batchSize) {
+      final end = (start + batchSize < documents.length)
+          ? start + batchSize
+          : documents.length;
+      final batch = documents.sublist(start, end);
+      final likes = await Future.wait(
+        batch.map((doc) => doc.reference.collection('likes').doc(likedByUid).get()),
+      );
+      for (var index = 0; index < batch.length; index++) {
+        final liked = likes[index].exists;
+        if (onlyLiked && !liked) continue;
+        stories.add(
+          _storyFromDoc(batch[index], viewerUid: viewerUid)
+              .copyWith(isLikedByCurrentUser: liked),
+        );
+      }
     }
     return stories;
+  }
+
+  Future<List<Story>> fetchRecommendedStories(String currentUid) async {
+    final result = await _db.collection('stories')
+        .orderBy('createdAt', descending: true).limit(10).get();
+    return _loadStoriesWithLikeState(result.docs, likedByUid: currentUid, viewerUid: currentUid);
   }
 
   Future<List<Story>> fetchStoriesByCategory(String category, String currentUid) async {
     final result = await _db.collection('stories').where('category', isEqualTo: category)
         .orderBy('createdAt', descending: true).limit(30).get();
-    final stories = <Story>[];
-    for (final doc in result.docs) {
-      final liked = await doc.reference.collection('likes').doc(currentUid).get();
-      stories.add(_storyFromDoc(doc, viewerUid: currentUid).copyWith(isLikedByCurrentUser: liked.exists));
-    }
-    return stories;
+    return _loadStoriesWithLikeState(result.docs, likedByUid: currentUid, viewerUid: currentUid);
   }
 
   Future<List<Story>> fetchCreatedStories(String creatorUid, {String? viewerUid}) async {
     final result = await _db.collection('stories').where('creatorId', isEqualTo: creatorUid)
         .orderBy('createdAt', descending: true).limit(100).get();
-    final stories = <Story>[];
-    for (final doc in result.docs) {
-      final liked = await doc.reference.collection('likes').doc(viewerUid ?? _uid).get();
-      stories.add(_storyFromDoc(doc, viewerUid: viewerUid).copyWith(isLikedByCurrentUser: liked.exists));
-    }
-    return stories;
+    return _loadStoriesWithLikeState(
+      result.docs,
+      likedByUid: viewerUid ?? _uid,
+      viewerUid: viewerUid,
+    );
   }
 
   Future<List<Story>> fetchLikedStories(String uid, {String? viewerUid}) async {
-    final result = await _db.collection('stories').orderBy('createdAt', descending: true).limit(100).get();
-    final stories = <Story>[];
-    for (final doc in result.docs) {
-      final liked = await doc.reference.collection('likes').doc(uid).get();
-      if (!liked.exists) continue;
-      stories.add(_storyFromDoc(doc, viewerUid: viewerUid).copyWith(isLikedByCurrentUser: true));
-    }
-    return stories;
+    final result = await _db.collection('stories')
+        .orderBy('createdAt', descending: true).limit(100).get();
+    return _loadStoriesWithLikeState(
+      result.docs,
+      likedByUid: uid,
+      viewerUid: viewerUid,
+      onlyLiked: true,
+    );
   }
 
   Future<List<Chapter>> fetchStoryChapters(String storyId) async {
