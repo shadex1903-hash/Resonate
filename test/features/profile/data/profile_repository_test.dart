@@ -412,7 +412,7 @@ void main() {
       expect(await repo.isUsernameAvailable('taken'), false);
     });
 
-    test('returns true when the lookup throws (row not found)', () async {
+    test('returns true only when the lookup explicitly returns 404', () async {
       when(
         tables.getRow(
           databaseId: databaseId,
@@ -421,6 +421,39 @@ void main() {
         ),
       ).thenThrow(AppwriteException('not found', 404));
       expect(await repo.isUsernameAvailable('free'), true);
+    });
+
+    test('fails closed when the lookup is denied', () async {
+      when(
+        tables.getRow(
+          databaseId: databaseId,
+          tableId: usernameTableID,
+          rowId: 'unknown',
+        ),
+      ).thenThrow(AppwriteException('permission denied', 403));
+      expect(await repo.isUsernameAvailable('unknown'), false);
+    });
+
+    test('fails closed when the lookup has a server error', () async {
+      when(
+        tables.getRow(
+          databaseId: databaseId,
+          tableId: usernameTableID,
+          rowId: 'unknown',
+        ),
+      ).thenThrow(AppwriteException('server error', 500));
+      expect(await repo.isUsernameAvailable('unknown'), false);
+    });
+
+    test('rejects an empty username before querying the backend', () async {
+      expect(await repo.isUsernameAvailable('   '), false);
+      verifyNever(
+        tables.getRow(
+          databaseId: anyNamed('databaseId'),
+          tableId: anyNamed('tableId'),
+          rowId: anyNamed('rowId'),
+        ),
+      );
     });
   });
 
