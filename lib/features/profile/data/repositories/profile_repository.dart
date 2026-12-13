@@ -248,16 +248,23 @@ class ProfileRepository {
     if (currentUsername != null && username.trim() == currentUsername.trim()) {
       return true;
     }
+    final normalizedUsername = username.trim();
+    if (normalizedUsername.isEmpty) return false;
     try {
       await _tables.getRow(
         databaseId: databaseId,
         tableId: usernameTableID,
-        rowId: username,
+        rowId: normalizedUsername,
       );
       return false;
-    } catch (e) {
-      log(e.toString());
-      return true;
+    } on AppwriteException catch (error) {
+      // A username is free only when the backend explicitly confirms 404.
+      // Permission, network, and server errors must never fail open.
+      log('Username availability lookup failed: ${error.message}');
+      return error.code == 404;
+    } catch (error) {
+      log('Username availability lookup failed: $error');
+      return false;
     }
   }
 
