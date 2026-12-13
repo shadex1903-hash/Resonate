@@ -21,5 +21,16 @@ void main() {
         isTrue,
       );
     });
+
+    test('rejects insecure HTTP API URLs', () {
+      expect(normalizeAlphaApiBaseUrl('http://alpha-api.example.com'), isEmpty);
+      expect(AlphaApiClient(baseUrl: 'http://alpha-api.example.com').isConfigured, isFalse);
+    });
+
+    test('rejects URLs containing credentials, query, or fragment', () {
+      expect(normalizeAlphaApiBaseUrl('https://user:pass@example.com'), isEmpty);
+      expect(normalizeAlphaApiBaseUrl('https://example.com?token=secret'), isEmpty);
+      expect(normalizeAlphaApiBaseUrl('https://example.com#fragment'), isEmpty);
+    });
   });
 }
