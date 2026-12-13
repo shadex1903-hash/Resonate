@@ -1436,12 +1436,16 @@ exports.publishShortVideo = onCall(async (request) => {
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  await notifyFollowers(uid, {
-    type: 'shortVideo',
-    title: 'Yeni video',
-    body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir video paylaştı.',
-    data: { postId, type: 'shortVideo' },
-  });
+  try {
+    await notifyFollowers(uid, {
+      type: 'shortVideo',
+      title: 'Yeni video',
+      body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir video paylaştı.',
+      data: { postId, type: 'shortVideo' },
+    });
+  } catch (_) {
+    // Publishing is committed; temporary push failures must not make clients retry.
+  }
   return { postId, published: true };
 });
 
@@ -1452,12 +1456,19 @@ exports.toggleShortVideoLike = onCall(async (request) => {
   const likeRef = postRef.collection('likes').doc(uid);
   let liked = false;
   let likeCount = 0;
+  let creatorUid = '';
   await db.runTransaction(async (tx) => {
     const [post, like] = await Promise.all([tx.get(postRef), tx.get(likeRef)]);
-    if (!post.exists || post.data().status !== 'published') {
+    if (!post.exists || post.data().status !== 'published' ||
+        post.data().moderationStatus === 'review') {
       throw new HttpsError('not-found', 'Video bulunamadı.');
     }
-    likeCount = Math.max(0, Number(post.data().likeCount || 0));
+    creatorUid = post.data().uid || '';
+    const storedCount = Number(post.data().likeCount || 0);
+    if (!Number.isSafeInteger(storedCount) || storedCount < 0) {
+      throw new HttpsError('failed-precondition', 'Beğeni sayısı doğrulanamadı.');
+    }
+    likeCount = storedCount;
     if (like.exists) {
       tx.delete(likeRef);
       likeCount = Math.max(0, likeCount - 1);
@@ -1468,6 +1479,18 @@ exports.toggleShortVideoLike = onCall(async (request) => {
     }
     tx.update(postRef, { likeCount, updatedAt: FieldValue.serverTimestamp() });
   });
+  if (liked && creatorUid && creatorUid !== uid) {
+    try {
+      const p = (await user(uid).get()).data() || {};
+      await notify(creatorUid, {
+        type: 'videoLike', title: 'Videon beğenildi',
+        body: (p.username || p.displayName || 'Bir kullanıcı') + ' videonu beğendi.',
+        data: { postId, uid, type: 'videoLike' },
+      });
+    } catch (_) {
+      // A push failure must not roll back a committed like.
+    }
+  }
   return { liked, likeCount };
 });
 
@@ -1493,7 +1516,7 @@ exports.addShortVideoComment = onCall(async (request) => {
   const uid = uidOf(request);
   const postId = required(request.data?.postId, 'postId', 150);
   const text = required(request.data?.text, 'text', 300)
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim();
   if (!text) throw new HttpsError('invalid-argument', 'Yorum boş olamaz.');
   await enforceSocialRateLimit(uid, 'video_comment', 30, 60 * 60 * 1000);
@@ -1636,12 +1659,16 @@ exports.publishSocialStory = onCall(async (request) => {
     createdAt: FieldValue.serverTimestamp(),
     expiresAt: Timestamp.fromMillis(now + 24 * 60 * 60 * 1000),
   });
-  await notifyFollowers(uid, {
-    type: 'socialStory',
-    title: 'Yeni hikâye',
-    body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir hikâye paylaştı.',
-    data: { storyId, type: 'socialStory' },
-  });
+  try {
+    await notifyFollowers(uid, {
+      type: 'socialStory',
+      title: 'Yeni hikâye',
+      body: (p.displayName || p.username || 'Bir kullanıcı') + ' yeni bir hikâye paylaştı.',
+      data: { storyId, type: 'socialStory' },
+    });
+  } catch (_) {
+    // Story creation must remain successful when push delivery is unavailable.
+  }
   return { storyId, expiresInHours: 24 };
 });
 
